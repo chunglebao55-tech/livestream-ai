@@ -14,6 +14,10 @@ DEFAULT_SETTINGS: dict = {
     "window": {},  # vị trí/cỡ cửa sổ lần trước {x, y, w, h}
     "overlay_enabled": True,
     "overlay_port": 17890,
+    # Avatar trên overlay (nhẹ, không cần card đồ họa)
+    "avatar_idle": "",  # ảnh ngậm miệng (link hoặc local:...); trống = nhân vật mặc định
+    "avatar_talk": "",  # ảnh há miệng (không bắt buộc)
+    "avatar_bounce": 60,  # độ nhún khi nói, 0-100
     "license_key": "",
     "trial_started": 0,
     # Kết nối

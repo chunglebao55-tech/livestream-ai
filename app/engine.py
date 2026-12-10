@@ -12,7 +12,7 @@ from typing import Callable
 
 from . import history
 from .ai import AIResponder, describe_error
-from .audio import AudioOut, decode, sfx_path
+from .audio import AudioOut, decode, envelope, sfx_path
 from .config import Settings
 from .facebook_source import FacebookSource
 from .overlay import OverlayServer, image_url
@@ -87,6 +87,10 @@ class Engine:
             if s["overlay_enabled"] and not self.overlay.running:
                 self.overlay.start(int(s["overlay_port"] or 17890))
                 self._emit_pin()
+            if self.overlay.running:
+                self.emit("avatar", {"idle": image_url(s.get("avatar_idle", "")),
+                                     "talk": image_url(s.get("avatar_talk", "")),
+                                     "bounce": int(s.get("avatar_bounce", 60))})
             elif not s["overlay_enabled"] and self.overlay.running:
                 self.overlay.stop()
         except Exception as exc:  # noqa: BLE001
@@ -98,7 +102,7 @@ class Engine:
             return {"running": False}
         base = f"http://127.0.0.1:{self.overlay.port}/overlay"
         return {"running": True, "port": self.overlay.port,
-                "urls": {w: f"{base}?w={w}" for w in ("all", "product", "subtitle", "alerts")}}
+                "urls": {w: f"{base}?w={w}" for w in ("all", "product", "subtitle", "alerts", "avatar")}}
 
     def _run_loop(self) -> None:
         asyncio.set_event_loop(self.loop)
@@ -544,7 +548,7 @@ class Engine:
         if not mp3:
             return
         samples, sr = decode(mp3)
-        self.emit("speaking", {"on": True})
+        self.emit("speaking", {"on": True, "env": envelope(samples, sr), "frame_ms": 50})
         try:
             await asyncio.to_thread(self.audio.play, samples, sr, "speech")
         finally:

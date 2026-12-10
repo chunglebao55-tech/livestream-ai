@@ -381,6 +381,7 @@ function fillForm() {
   $("#rateVal").textContent = settings.rate;
   $("#volVal").textContent = settings.volume;
   $("#sfxVolVal").textContent = settings.sfx_volume;
+  $("#bounceVal").textContent = settings.avatar_bounce;
   $("#username").value = settings.tiktok_username || "";
   $("#generalLines").value = (settings.general_lines || []).join("\n");
   renderProducts();
@@ -409,7 +410,7 @@ async function save() {
 }
 
 // ---------- overlay ----------
-const OL_LABEL = { all: "Tất cả", product: "Sản phẩm", subtitle: "Phụ đề AI", alerts: "Thông báo" };
+const OL_LABEL = { all: "Tất cả", product: "Sản phẩm", subtitle: "Phụ đề AI", alerts: "Thông báo", avatar: "Avatar" };
 function renderOverlay(info) {
   const box = $("#overlayLinks");
   if (!info.running) { box.innerHTML = `<span class="hint">Overlay đang tắt.</span>`; return; }
@@ -699,3 +700,12 @@ $("#reportCsv").addEventListener("click", async () => {
   log(`Đã xuất đơn hàng: ${r.path}`, "success");
   api.open_path(r.path.replace(/[\\/][^\\/]+$/, ""));
 });
+
+// ---------- avatar ----------
+$$(".pickAv").forEach((b) => b.addEventListener("click", async () => {
+  const r = await api.pick_image();
+  if (r && r.ok) { $(`[data-key=${b.dataset.target}]`).value = r.value; await save(); }
+  else if (r && r.error) toast(r.error);
+}));
+$("[data-key=avatar_bounce]").addEventListener("input", (e) => ($("#bounceVal").textContent = e.target.value));
+$("[data-key=avatar_bounce]").addEventListener("change", save);

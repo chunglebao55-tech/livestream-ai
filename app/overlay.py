@@ -17,7 +17,7 @@ from .config import config_dir
 
 IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif"}
 
-PUBLISHED = {"pinned", "reply", "event"}
+PUBLISHED = {"pinned", "reply", "event", "speaking", "avatar"}
 
 
 def images_dir() -> Path:
@@ -147,7 +147,7 @@ class OverlayServer:
     def publish(self, kind: str, data: dict) -> None:
         if kind not in PUBLISHED or not self._server:
             return
-        if kind == "pinned":
+        if kind in ("pinned", "avatar"):
             self.state[kind] = data
         with self._lock:
             for q in list(self._clients):

@@ -72,6 +72,17 @@ def decode(data: bytes | Path) -> tuple[np.ndarray, int]:
     return samples.mean(axis=1), sr  # mono
 
 
+def envelope(samples: np.ndarray, sr: int, frame_ms: int = 50) -> list[float]:
+    """Loudness per frame (0..1, 2 decimals) so the overlay avatar can move its mouth in sync."""
+    n = max(1, int(sr * frame_ms / 1000))
+    frames = len(samples) // n
+    if frames == 0:
+        return []
+    rms = np.sqrt(np.mean(samples[: frames * n].reshape(frames, n) ** 2, axis=1))
+    peak = float(np.percentile(rms, 95)) or 1.0
+    return [round(float(v), 2) for v in np.clip(rms / peak, 0, 1)]
+
+
 def _host_api() -> int:
     try:
         return sd.query_devices(kind="output")["hostapi"]

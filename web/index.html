@@ -338,6 +338,13 @@
           <label>Cổng (port)<input type="number" data-key="overlay_port" min="1024" max="65000"></label>
         </div>
         <div class="overlay-links" id="overlayLinks"></div>
+        <h2 style="margin-top:16px">🧑‍🎤 Avatar nói chuyện</h2>
+        <p class="hint">Nhân vật mấp máy miệng theo giọng AI (link "Avatar" ở trên). Để trống ảnh = dùng nhân vật mặc định. Dùng ảnh PNG nền trong suốt: 1 ảnh ngậm miệng + 1 ảnh há miệng.</p>
+        <div class="form-grid">
+          <label>Ảnh ngậm miệng<span class="inline"><input data-key="avatar_idle" placeholder="trống = nhân vật mặc định"><button class="btn sm pickAv" data-target="avatar_idle" type="button">🖼</button></span></label>
+          <label>Ảnh há miệng (không bắt buộc)<span class="inline"><input data-key="avatar_talk"><button class="btn sm pickAv" data-target="avatar_talk" type="button">🖼</button></span></label>
+          <label>Độ nhún khi nói (<span id="bounceVal">60</span>)<input type="range" data-key="avatar_bounce" min="0" max="100" step="10"></label>
+        </div>
         <div class="inline" style="margin-top:10px"><button class="btn" id="overlayTest" type="button">✨ Gửi thử lên overlay</button></div>
         <details class="guide">
           <summary>Cách thêm vào phần mềm live</summary>
