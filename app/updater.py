@@ -22,15 +22,19 @@ def _resource(rel: str) -> Path:
     return base / rel
 
 
+def release_config() -> dict:
+    """release_config.json bundled at build time (update link, trial days, seller contact)."""
+    try:
+        return json.loads(_resource("release_config.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
 def manifest_url() -> str:
     """URL of latest.json: env override (for testing) or release_config.json bundled at build time."""
     if os.environ.get("LIVESTREAMAI_UPDATE_URL"):
         return os.environ["LIVESTREAMAI_UPDATE_URL"]
-    try:
-        cfg = json.loads(_resource("release_config.json").read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return ""
-    return to_direct_url(cfg.get("manifest_link", ""))
+    return to_direct_url(release_config().get("manifest_link", ""))
 
 
 def to_direct_url(link: str) -> str:

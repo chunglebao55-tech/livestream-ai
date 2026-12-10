@@ -24,6 +24,7 @@
       <button class="nav-item" data-page="settings"><span class="ico">⚙</span>Cài đặt</button>
     </nav>
     <div class="sidebar-foot">
+      <div class="trial-pill hidden" id="trialPill" data-goto="settings"></div>
       <div class="status-pill" id="statusPill"><span class="dot"></span><span id="statusText">Chưa kết nối</span></div>
     </div>
   </aside>
@@ -222,6 +223,15 @@
       <header class="page-head"><h1>Cài đặt</h1><button class="btn primary save-btn">Lưu</button></header>
 
       <div class="card">
+        <h2>Bản quyền</h2>
+        <div class="lic-status" id="licStatus"></div>
+        <div class="lock-row"><span>Mã máy</span>
+          <div class="machine"><code class="machineCode"></code><button class="btn sm copyMachine" type="button">Copy</button></div></div>
+        <p class="contact"></p>
+        <div class="inline" style="margin-top:8px"><input id="licKey" placeholder="Dán key bản quyền (LSAI-...)"><button class="btn" id="licActivate" type="button">Kích hoạt</button></div>
+      </div>
+
+      <div class="card">
         <h2>Cập nhật</h2>
         <div class="update-row">
           <div>Phiên bản hiện tại: <b id="curVersion"></b><div class="hint" id="updateMsg">App tự kiểm tra bản mới mỗi khi mở.</div></div>
@@ -339,6 +349,19 @@
       </div>
     </section>
   </main>
+</div>
+<div class="lock hidden" id="lockScreen">
+  <div class="lock-box">
+    <img src="logo.png" alt="" class="lock-logo">
+    <h1>Kích hoạt Livestream AI</h1>
+    <p class="hint" id="lockReason">Thời gian dùng thử đã hết. Nhập key bản quyền để tiếp tục.</p>
+    <div class="lock-row"><span>Mã máy của bạn</span>
+      <div class="machine"><code class="machineCode"></code><button class="btn sm copyMachine" type="button">Copy</button></div></div>
+    <p class="hint">Gửi mã máy này cho người bán để nhận key.</p>
+    <p class="contact"></p>
+    <textarea id="lockKey" rows="3" placeholder="Dán key bản quyền (LSAI-...)"></textarea>
+    <button class="btn primary" id="lockActivate" type="button">Kích hoạt</button>
+  </div>
 </div>
 <div class="toast" id="toast"></div>
 <script src="app.js"></script>

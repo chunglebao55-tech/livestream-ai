@@ -6,3 +6,5 @@ dist/
 *.log
 installer_output/
 release_output/
+license_private.pem
+license_issued.csv

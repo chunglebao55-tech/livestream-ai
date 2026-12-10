@@ -296,9 +296,42 @@ function renderPinTimer() {
   el.textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 setInterval(renderPinTimer, 1000);
-$("#btnAuto").addEventListener("click", () => {
-  api.set_auto(!autoOn);
+$("#btnAuto").addEventListener("click", async () => {
+  const r = await api.set_auto(!autoOn);
+  if (r && !r.ok) toast(r.error);
 });
+
+// ---------- bản quyền ----------
+function renderLicense(st) {
+  $$(".machineCode").forEach((el) => (el.textContent = st.machine));
+  $$(".contact").forEach((el) => (el.textContent = st.contact ? "Liên hệ người bán: " + st.contact : ""));
+  const box = $("#licStatus");
+  box.className = "lic-status " + st.state;
+  box.textContent = st.state === "active"
+    ? `✓ Đã kích hoạt${st.name ? " cho " + st.name : ""}: ` + (st.forever ? "vĩnh viễn" : `đến ${st.expires} (còn ${st.days_left} ngày)`)
+    : st.state === "trial" ? `Đang dùng thử: còn ${st.days_left} ngày` : "Chưa kích hoạt: app đang bị khóa";
+  const pill = $("#trialPill");
+  const soon = st.state === "active" && !st.forever && st.days_left <= 7;
+  pill.classList.toggle("hidden", !(st.state === "trial" || soon));
+  pill.textContent = st.state === "trial" ? `Dùng thử: còn ${st.days_left} ngày` : `Bản quyền còn ${st.days_left} ngày`;
+  $("#lockScreen").classList.toggle("hidden", st.state !== "locked");
+  if (st.state === "locked" && st.error) $("#lockReason").textContent = st.error;
+}
+async function activate(key) {
+  if (!key.trim()) { toast("Dán key vào trước"); return; }
+  const r = await api.activate(key);
+  if (!r.ok) { toast(r.error); return; }
+  renderLicense(r.status);
+  toast(`Kích hoạt thành công${r.name ? " cho " + r.name : ""}!`);
+}
+$("#lockActivate").addEventListener("click", () => activate($("#lockKey").value));
+$("#licActivate").addEventListener("click", () => activate($("#licKey").value));
+$$(".copyMachine").forEach((b) => b.addEventListener("click", async () => {
+  const code = $(".machineCode").textContent;
+  try { await navigator.clipboard.writeText(code); toast("Đã copy mã máy"); }
+  catch { toast("Mã máy: " + code); }
+}));
+setInterval(async () => { if (api) renderLicense(await api.license_status()); }, 60 * 60 * 1000);
 $("#pinPrev").addEventListener("click", () => api.move_pin(-1, null));
 $("#pinNext").addEventListener("click", () => api.move_pin(1, null));
 
@@ -539,6 +572,7 @@ window.addEventListener("pywebviewready", async () => {
   renderTaught();
   fillForm();
   showProvider();
+  renderLicense(init.license);
   renderDevices(init.devices, init.cable);
   renderStats(init.stats);
   api.move_pin(0, 0); // hiện sản phẩm đầu tiên trên thanh ghim

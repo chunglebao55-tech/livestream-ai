@@ -19,6 +19,7 @@ args = [
     f"--add-data=web{sep}web",
     f"--add-data=release_config.json{sep}.",
     f"--add-data=assets/sfx{sep}assets/sfx",
+    f"--add-data=app/license_public.txt{sep}app",
     "--collect-all=TikTokLive",
     "--collect-all=edge_tts",
     "--collect-submodules=webview",

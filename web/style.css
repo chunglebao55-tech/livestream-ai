@@ -212,6 +212,27 @@ main > .page { flex: 1; min-height: 0; height: auto; }
 .faq .k, .faq .a { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
 .faq .a b, .faq .k b { color: var(--text); font-weight: 500; }
 
+.lock { position: fixed; inset: 0; z-index: 50; background: radial-gradient(circle at 50% 30%, #241a3a, var(--bg) 70%);
+  display: grid; place-items: center; padding: 24px; }
+.lock-box { width: min(480px, 100%); background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+  padding: 28px; display: flex; flex-direction: column; gap: 12px; text-align: center; box-shadow: 0 20px 60px #0008; }
+.lock-logo { width: 88px; height: 88px; margin: 0 auto; border-radius: 20px; }
+.lock-box textarea { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; resize: none;
+  font: 12px Consolas, monospace; outline: 0; }
+.lock-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.lock-row > span { color: var(--muted); font-size: 13px; }
+.machine { display: flex; align-items: center; gap: 8px; }
+.machine code { font-size: 16px; letter-spacing: 1px; color: var(--accent2); background: var(--bg2); padding: 6px 10px; }
+.contact { margin: 0; color: var(--text); }
+.contact:empty { display: none; }
+.lic-status { padding: 8px 12px; border-radius: 8px; margin-bottom: 10px; font-size: 13px; }
+.lic-status.active { background: #2ecc7122; color: var(--ok); }
+.lic-status.trial { background: #f5a62322; color: var(--warn); }
+.lic-status.locked { background: #ff547022; color: var(--err); }
+.trial-pill { margin-bottom: 8px; padding: 6px 12px; border-radius: 8px; background: #f5a62322; color: var(--warn);
+  font-size: 12px; cursor: pointer; text-align: center; }
+#licKey { flex: 1; background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; outline: 0; }
+
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--panel2);
   border: 1px solid var(--border); padding: 10px 18px; border-radius: 10px; transition: .25s; opacity: 0; pointer-events: none; }
 .toast.show { transform: translateX(-50%); opacity: 1; }

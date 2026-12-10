@@ -45,6 +45,17 @@ Windows có thêm bộ cài: chạy `tao-bo-cai.bat` (tự cài Inno Setup, buil
 
 macOS: app chưa ký nên lần đầu mở bằng chuột phải → **Open**. Linux: `chmod +x LivestreamAI-Linux-x86_64.AppImage` rồi chạy.
 
+## Bán app cho khách
+
+**Bản quyền (key):** khách mới được dùng thử `trial_days` ngày (sửa trong `release_config.json`, kèm `contact` = Zalo/SĐT của bạn hiện trên màn hình kích hoạt). Hết hạn, app khóa và hiện **mã máy**.
+1. Khách gửi mã máy cho bạn.
+2. Bấm đúp `tao-key-ban-quyen.bat`: nhập mã máy (hoặc `*` cho mọi máy), tên khách, số ngày (0 = vĩnh viễn). Key tự copy vào clipboard và lưu vào `license_issued.csv`.
+3. Gửi key cho khách, dán vào màn hình kích hoạt (hoặc Cài đặt > Bản quyền).
+
+`license_private.pem` là **khóa bí mật**: chỉ ở máy bạn, đã bị loại khỏi Git. **Sao lưu riêng** (USB/Drive cá nhân); mất file này thì không tạo được key cho các bản đã phát hành.
+
+**Cập nhật:** `phat-hanh-ban-moi.bat` (xem mục Đóng gói). Khách bấm "Cập nhật ngay" trong app.
+
 ## Cấu hình
 
 - Claude API key: nhập trong **Cài đặt**, hoặc đặt biến môi trường `ANTHROPIC_API_KEY`.

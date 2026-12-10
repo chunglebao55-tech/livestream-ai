@@ -9,7 +9,7 @@ from pathlib import Path
 
 import webview
 
-from app import __version__, audio, updater
+from app import __version__, audio, license, updater
 from app.ai import describe_error
 from app.config import Settings
 from app.engine import Engine
@@ -65,15 +65,40 @@ class Api:
     def init(self):
         s = self._settings.all()
         return {"version": __version__, "settings": s, "voices": VOICES, "stats": self._engine.stats,
-                "sfx": audio.list_sfx(), "devices": audio.output_devices(), "cable": audio.find_cable()}
+                "sfx": audio.list_sfx(), "devices": audio.output_devices(), "cable": audio.find_cable(),
+                "license": self.license_status()}
+
+    # ---------- bản quyền ----------
+    def license_status(self):
+        cfg = updater.release_config()
+        st = license.status(self._settings, int(cfg.get("trial_days", 3)))
+        st["contact"] = cfg.get("contact", "")
+        return st
+
+    def activate(self, key: str):
+        try:
+            data = license.verify(key)
+        except license.LicenseError as exc:
+            return {"ok": False, "error": str(exc)}
+        self._settings.update({"license_key": "".join(key.split())})
+        return {"ok": True, "name": data.get("n", ""), "status": self.license_status()}
+
+    def _locked(self) -> dict | None:
+        if self.license_status()["state"] == "locked":
+            return {"ok": False, "error": "App chưa được kích hoạt. Vào Cài đặt > Bản quyền để nhập key."}
+        return None
 
     def save_settings(self, values: dict):
+        values = {k: v for k, v in (values or {}).items() if k not in ("license_key", "trial_started")}
         result = self._settings.update(values)
         self._engine.refresh_pin()
         return result
 
     def set_auto(self, on: bool):
+        if on and (err := self._locked()):
+            return err
         self._engine.set_auto(bool(on))
+        return {"ok": True}
 
     def move_pin(self, step: int = 0, index: int | None = None):
         self._engine.move_pin(int(step), None if index is None else int(index))
@@ -91,6 +116,8 @@ class Api:
         username = (username or "").strip()
         if not username:
             return {"ok": False, "error": "Nhập tên tài khoản TikTok."}
+        if err := self._locked():
+            return err
         self._engine.connect(username)
         return {"ok": True}
 
@@ -127,6 +154,8 @@ class Api:
     def connect_facebook(self, token: str, live: str = ""):
         if not (token or "").strip():
             return {"ok": False, "error": "Nhập token Trang Facebook."}
+        if err := self._locked():
+            return err
         self._engine.connect_facebook(token.strip(), (live or "").strip())
         return {"ok": True}
 
@@ -161,6 +190,8 @@ class Api:
     def web_start(self, tab_id: str):
         if not tab_id:
             return {"ok": False, "error": "Chọn tab đang mở trang live."}
+        if err := self._locked():
+            return err
         self._engine.web_start(tab_id)
         return {"ok": True}
 

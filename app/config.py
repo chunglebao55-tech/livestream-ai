@@ -12,6 +12,8 @@ APP_NAME = "LivestreamAI"
 
 DEFAULT_SETTINGS: dict = {
     "window": {},  # vị trí/cỡ cửa sổ lần trước {x, y, w, h}
+    "license_key": "",
+    "trial_started": 0,
     # Kết nối
     "tiktok_username": "",
     "fb_page_token": "",
