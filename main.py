@@ -1,0 +1,114 @@
+"""Livestream AI - desktop entry point."""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import webview
+
+from app import __version__
+from app.ai import describe_error
+from app.config import Settings
+from app.engine import Engine
+from app.tts import VOICES
+
+
+def resource_path(rel: str) -> str:
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+    return str(base / rel)
+
+
+class Api:
+    """Methods callable from JavaScript as window.pywebview.api.<name>()."""
+
+    def __init__(self, settings: Settings, engine: Engine) -> None:
+        self._settings = settings
+        self._engine = engine
+
+    def init(self):
+        s = self._settings.all()
+        return {"version": __version__, "settings": s, "voices": VOICES, "stats": self._engine.stats}
+
+    def save_settings(self, values: dict):
+        result = self._settings.update(values)
+        self._engine.refresh_pin()
+        return result
+
+    def set_auto(self, on: bool):
+        self._engine.set_auto(bool(on))
+
+    def move_pin(self, step: int = 0, index: int | None = None):
+        self._engine.move_pin(int(step), None if index is None else int(index))
+
+    def generate_script(self, product: dict):
+        try:
+            lines = self._engine.generate_script(product or {})
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": describe_error(exc)}
+        if not lines:
+            return {"ok": False, "error": "AI không trả về kịch bản."}
+        return {"ok": True, "lines": lines}
+
+    def connect(self, username: str):
+        username = (username or "").strip()
+        if not username:
+            return {"ok": False, "error": "Nhập tên tài khoản TikTok."}
+        self._engine.connect(username)
+        return {"ok": True}
+
+    def disconnect(self):
+        self._engine.disconnect()
+        return {"ok": True}
+
+    def simulate_comment(self, name: str, text: str):
+        self._engine.simulate_comment(name, text)
+
+    def speak(self, text: str):
+        if text and text.strip():
+            self._engine.speak(text.strip())
+
+    def set_paused(self, paused: bool):
+        self._engine.set_paused(bool(paused))
+
+    def clear_queue(self):
+        self._engine.clear_queue()
+
+    def audio_finished(self, audio_id: int):
+        self._engine.audio_finished(int(audio_id))
+
+    def test_voice(self, text: str):
+        self._engine.test_voice(text or "Xin chào, đây là giọng đọc thử của Livestream AI.")
+
+    def test_ai(self):
+        self._engine.test_ai()
+
+
+def main() -> None:
+    settings = Settings()
+    window_ref: dict = {}
+
+    def emit(kind: str, data: dict) -> None:
+        w = window_ref.get("w")
+        if w is not None:
+            w.evaluate_js(f"window.onBackend && window.onBackend({json.dumps({'type': kind, 'data': data})})")
+
+    engine = Engine(settings, emit)
+    engine.start()
+    window = webview.create_window(
+        "Livestream AI",
+        url=resource_path("web/index.html"),
+        js_api=Api(settings, engine),
+        width=1280,
+        height=820,
+        min_size=(980, 640),
+        background_color="#0f1115",
+    )
+    window_ref["w"] = window
+    # Linux: Qt WebEngine được đóng gói sẵn, máy người dùng không cần cài WebKitGTK.
+    gui = "qt" if sys.platform.startswith("linux") else None
+    webview.start(gui=gui, debug="--debug" in sys.argv)
+
+
+if __name__ == "__main__":
+    main()

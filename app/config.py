@@ -1,0 +1,109 @@
+"""Load and save user settings as JSON in the per-OS config folder."""
+from __future__ import annotations
+
+import copy
+import json
+import os
+import sys
+import threading
+from pathlib import Path
+
+APP_NAME = "LivestreamAI"
+
+DEFAULT_SETTINGS: dict = {
+    # Kết nối
+    "tiktok_username": "",
+    # AI
+    "ai_enabled": True,
+    "anthropic_api_key": "",
+    "model": "claude-opus-5-5",
+    "effort": "low",
+    "reply_mode": "all",  # all | questions
+    "max_reply_chars": 220,
+    # Hàng đợi
+    "cooldown_sec": 2,
+    "max_queue": 15,
+    "blocked_words": "",
+    # Giọng đọc
+    "tts_enabled": True,
+    "voice": "vi-VN-HoaiMyNeural",
+    "rate": 0,  # phần trăm, -50..+50
+    "volume": 100,
+    "read_comment_before_reply": False,
+    # Tương tác
+    "thank_gifts": True,
+    "thank_follows": True,
+    "welcome_joins": False,
+    "gift_template": "Cảm ơn {name} đã tặng {gift} nha, thương lắm luôn!",
+    "follow_template": "Cảm ơn {name} đã follow kênh nha!",
+    "join_template": "Chào mừng {name} vào live nha!",
+    # Live tự động (đọc kịch bản khi không có bình luận)
+    "auto_gap_sec": 6,  # im lặng bao lâu thì đọc câu kịch bản tiếp theo
+    "auto_ai_rewrite": False,  # AI diễn đạt lại câu kịch bản để đỡ lặp
+    "general_lines": [],  # câu chung, dùng {product} cho sản phẩm đang ghim
+    "general_every": 3,  # cứ N câu sản phẩm thì chen 1 câu chung
+    "rotation_enabled": True,  # tự chuyển sản phẩm ghim theo thời gian
+    "default_pin_minutes": 5,
+    # Kịch bản bán hàng
+    "shop_name": "",
+    "host_name": "",
+    "persona": "Bạn là trợ lý bán hàng livestream thân thiện, nói chuyện tự nhiên, xưng 'shop' và gọi khách là 'bạn' hoặc tên của họ.",
+    "shop_info": "",
+    "products": [],  # [{name, price, desc, script, pin_minutes}]
+    "rules": [],  # [{keywords, answer}]
+}
+
+
+def config_dir() -> Path:
+    if sys.platform == "win32":
+        base = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    else:
+        base = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+    d = base / APP_NAME
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+class Settings:
+    def __init__(self) -> None:
+        self.path = config_dir() / "settings.json"
+        self._lock = threading.Lock()
+        self._data = copy.deepcopy(DEFAULT_SETTINGS)
+        self.load()
+
+    def load(self) -> None:
+        if not self.path.exists():
+            return
+        try:
+            saved = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return
+        with self._lock:
+            for k, v in saved.items():
+                if k in DEFAULT_SETTINGS:
+                    self._data[k] = v
+
+    def save(self) -> None:
+        with self._lock:
+            text = json.dumps(self._data, ensure_ascii=False, indent=2)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(text, encoding="utf-8")
+        tmp.replace(self.path)
+
+    def all(self) -> dict:
+        with self._lock:
+            return copy.deepcopy(self._data)
+
+    def get(self, key: str):
+        with self._lock:
+            return copy.deepcopy(self._data.get(key, DEFAULT_SETTINGS.get(key)))
+
+    def update(self, values: dict) -> dict:
+        with self._lock:
+            for k, v in values.items():
+                if k in DEFAULT_SETTINGS:
+                    self._data[k] = v
+        self.save()
+        return self.all()

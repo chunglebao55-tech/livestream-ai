@@ -1,0 +1,29 @@
+"""Build a standalone app for the current OS with PyInstaller.
+
+    python build.py
+
+Output: dist/LivestreamAI/ (Windows/Linux) or dist/LivestreamAI.app (macOS).
+PyInstaller cannot cross-compile: build on each OS you want to ship.
+"""
+import os
+import sys
+
+import PyInstaller.__main__
+
+sep = ";" if sys.platform == "win32" else ":"
+args = [
+    "main.py",
+    "--name=LivestreamAI",
+    "--noconfirm",
+    "--windowed",
+    f"--add-data=web{sep}web",
+    "--collect-all=TikTokLive",
+    "--collect-all=edge_tts",
+    "--collect-submodules=webview",
+]
+if os.path.exists("icon.ico") and sys.platform == "win32":
+    args.append("--icon=icon.ico")
+if os.path.exists("icon.icns") and sys.platform == "darwin":
+    args.append("--icon=icon.icns")
+
+PyInstaller.__main__.run(args)

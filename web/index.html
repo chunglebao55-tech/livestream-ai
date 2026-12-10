@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Livestream AI</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <img class="logo" src="logo.png" alt="">
+      <div>
+        <div class="brand-name">Livestream AI</div>
+        <div class="brand-ver" id="version">v1.0.0</div>
+      </div>
+    </div>
+    <nav>
+      <button class="nav-item active" data-page="live"><span class="ico">●</span>Livestream</button>
+      <button class="nav-item" data-page="script"><span class="ico">▤</span>Kịch bản bán hàng</button>
+      <button class="nav-item" data-page="rules"><span class="ico">⚡</span>Trả lời nhanh</button>
+      <button class="nav-item" data-page="settings"><span class="ico">⚙</span>Cài đặt</button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="status-pill" id="statusPill"><span class="dot"></span><span id="statusText">Chưa kết nối</span></div>
+    </div>
+  </aside>
+
+  <main>
+    <!-- LIVE -->
+    <section class="page active" id="page-live">
+      <header class="page-head">
+        <div class="connect">
+          <span class="at">@</span>
+          <input id="username" placeholder="tên tài khoản TikTok đang live" autocomplete="off">
+          <button class="btn primary" id="btnConnect">Kết nối</button>
+          <button class="btn danger hidden" id="btnDisconnect">Ngắt</button>
+        </div>
+        <div class="head-actions">
+          <label class="switch"><input type="checkbox" id="pauseAi"><span></span>Tạm dừng AI</label>
+          <button class="btn ghost" id="btnSkip" title="Bỏ qua câu đang đọc">⏭ Bỏ qua</button>
+          <button class="btn ghost" id="btnClearQ">Xóa hàng đợi (<span id="qSize">0</span>)</button>
+        </div>
+      </header>
+
+      <div class="autobar" id="autobar">
+        <button class="btn auto-btn" id="btnAuto">▶ Bật live tự động</button>
+        <div class="pin-card">
+          <button class="btn ghost sm" id="pinPrev" title="Sản phẩm trước">◀</button>
+          <div class="pin-info">
+            <div class="pin-label">Đang ghim <span id="pinPos"></span></div>
+            <div class="pin-name" id="pinName">Chưa có sản phẩm. Thêm ở mục Kịch bản bán hàng.</div>
+          </div>
+          <div class="pin-timer" id="pinTimer" title="Thời gian còn lại trước khi chuyển sản phẩm"></div>
+          <button class="btn ghost sm" id="pinNext" title="Sản phẩm tiếp theo">▶</button>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><div class="stat-label">Người xem</div><div class="stat-val" id="stViewers">0</div></div>
+        <div class="stat"><div class="stat-label">Bình luận</div><div class="stat-val" id="stComments">0</div></div>
+        <div class="stat"><div class="stat-label">AI đã trả lời</div><div class="stat-val" id="stReplies">0</div></div>
+        <div class="stat"><div class="stat-label">Lượt thích</div><div class="stat-val" id="stLikes">0</div></div>
+        <div class="stat"><div class="stat-label">Quà</div><div class="stat-val" id="stGifts">0</div></div>
+        <div class="stat"><div class="stat-label">Follow</div><div class="stat-val" id="stFollows">0</div></div>
+      </div>
+
+      <div class="grid2">
+        <div class="panel">
+          <div class="panel-head">Bình luận & sự kiện</div>
+          <div class="feed" id="commentFeed"><div class="empty">Chưa có bình luận. Kết nối live hoặc gửi bình luận thử bên dưới.</div></div>
+          <form class="composer" id="simForm">
+            <input id="simName" placeholder="Tên" value="Khách test" class="w-name">
+            <input id="simText" placeholder="Gửi bình luận thử để kiểm tra AI..." autocomplete="off">
+            <button class="btn">Gửi thử</button>
+          </form>
+        </div>
+        <div class="panel">
+          <div class="panel-head">AI trả lời <span class="speaking hidden" id="speaking">🔊 đang đọc</span></div>
+          <div class="feed" id="replyFeed"><div class="empty">Câu trả lời của AI sẽ hiện ở đây.</div></div>
+          <form class="composer" id="speakForm">
+            <input id="speakText" placeholder="Nhập câu để AI đọc ngay..." autocomplete="off">
+            <button class="btn primary">Đọc</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="panel log-panel">
+        <div class="panel-head">Nhật ký</div>
+        <div class="log" id="log"></div>
+      </div>
+    </section>
+
+    <!-- SCRIPT -->
+    <section class="page" id="page-script">
+      <header class="page-head"><h1>Kịch bản bán hàng</h1><button class="btn primary save-btn">Lưu</button></header>
+      <div class="form-grid">
+        <label>Tên shop<input data-key="shop_name" placeholder="VD: Shop Thời Trang Mai"></label>
+        <label>Người dẫn live<input data-key="host_name" placeholder="VD: Chị Mai"></label>
+        <label class="full">Tính cách / cách nói chuyện của AI
+          <textarea data-key="persona" rows="3"></textarea></label>
+        <label class="full">Thông tin shop (ship, đổi trả, khuyến mãi, cách đặt hàng...)
+          <textarea data-key="shop_info" rows="4" placeholder="VD: Freeship đơn từ 300k. Đổi trả trong 7 ngày. Đặt hàng bấm giỏ hàng góc trái."></textarea></label>
+      </div>
+      <div class="sub-head"><h2>Sản phẩm</h2><button class="btn" id="addProduct">+ Thêm sản phẩm</button></div>
+      <p class="hint">Mỗi dòng trong ô kịch bản là một câu. Khi live tự động, app đọc lần lượt các câu của sản phẩm đang ghim. Dùng <code>{name}</code>, <code>{price}</code> để chèn tên, giá.</p>
+      <div id="productList" class="rows"></div>
+
+      <div class="card">
+        <h2>Live tự động</h2>
+        <div class="form-grid">
+          <label>Im lặng bao lâu thì đọc câu tiếp (giây)<input type="number" data-key="auto_gap_sec" min="1" max="120"></label>
+          <label>Chen 1 câu chung sau mỗi … câu sản phẩm<input type="number" data-key="general_every" min="0" max="20"></label>
+          <label class="switch-row"><input type="checkbox" data-key="rotation_enabled"> Tự chuyển sản phẩm ghim theo thời gian</label>
+          <label>Thời gian ghim mặc định (phút)<input type="number" data-key="default_pin_minutes" min="0.5" max="120" step="0.5"></label>
+          <label class="switch-row full"><input type="checkbox" data-key="auto_ai_rewrite"> AI diễn đạt lại câu kịch bản mỗi lần đọc để đỡ lặp (tốn thêm phí AI, chậm hơn 1-3 giây)</label>
+          <label class="full"><span class="label-row">Câu chung (mỗi dòng một câu, <code>{product}</code> = sản phẩm đang ghim)
+            <button class="btn sm" id="sampleGeneral" type="button">Chèn câu mẫu</button></span>
+            <textarea id="generalLines" rows="6" placeholder="Bạn nào mới vào live thì thả tim và follow shop nha."></textarea></label>
+        </div>
+      </div>
+    </section>
+
+    <!-- RULES -->
+    <section class="page" id="page-rules">
+      <header class="page-head"><h1>Trả lời nhanh</h1><button class="btn primary save-btn">Lưu</button></header>
+      <p class="hint">Khi bình luận chứa từ khóa, app trả lời ngay bằng câu có sẵn, không cần gọi AI (nhanh và miễn phí). Từ khóa cách nhau bằng dấu phẩy, không phân biệt dấu. Dùng <code>{name}</code> để chèn tên khách.</p>
+      <div class="sub-head"><h2>Quy tắc</h2><button class="btn" id="addRule">+ Thêm quy tắc</button></div>
+      <div id="ruleList" class="rows"></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="page" id="page-settings">
+      <header class="page-head"><h1>Cài đặt</h1><button class="btn primary save-btn">Lưu</button></header>
+
+      <div class="card">
+        <h2>AI (Claude)</h2>
+        <div class="form-grid">
+          <label class="switch-row"><input type="checkbox" data-key="ai_enabled"> Bật AI trả lời bình luận</label>
+          <label>Chế độ trả lời
+            <select data-key="reply_mode">
+              <option value="all">Trả lời mọi bình luận</option>
+              <option value="questions">Chỉ trả lời câu hỏi</option>
+            </select></label>
+          <label class="full">Claude API key
+            <div class="inline"><input type="password" data-key="anthropic_api_key" placeholder="sk-ant-... (để trống nếu đã đặt biến môi trường ANTHROPIC_API_KEY)"><button class="btn" id="testAi" type="button">Kiểm tra</button></div></label>
+          <label>Model<input data-key="model"></label>
+          <label>Mức suy nghĩ (effort)
+            <select data-key="effort">
+              <option value="low">Thấp (nhanh, rẻ)</option>
+              <option value="medium">Trung bình</option>
+              <option value="high">Cao</option>
+            </select></label>
+          <label>Độ dài trả lời tối đa (ký tự)<input type="number" data-key="max_reply_chars" min="60" max="600"></label>
+          <label>Từ cấm (cách nhau dấu phẩy)<input data-key="blocked_words" placeholder="VD: lừa đảo, spam"></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Giọng đọc</h2>
+        <div class="form-grid">
+          <label class="switch-row"><input type="checkbox" data-key="tts_enabled"> Đọc to câu trả lời</label>
+          <label class="switch-row"><input type="checkbox" data-key="read_comment_before_reply"> Đọc lại bình luận trước khi trả lời</label>
+          <label>Giọng<select data-key="voice" id="voiceSelect"></select></label>
+          <label>Tốc độ (<span id="rateVal">0</span>%)<input type="range" data-key="rate" min="-50" max="50" step="5"></label>
+          <label>Âm lượng (<span id="volVal">100</span>%)<input type="range" data-key="volume" min="10" max="200" step="10"></label>
+          <label>&nbsp;<button class="btn" id="testVoice" type="button">▶ Nghe thử</button></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Hàng đợi & tương tác</h2>
+        <div class="form-grid">
+          <label>Nghỉ giữa các câu (giây)<input type="number" data-key="cooldown_sec" min="0" max="60"></label>
+          <label>Hàng đợi tối đa<input type="number" data-key="max_queue" min="1" max="100"></label>
+          <label class="switch-row"><input type="checkbox" data-key="thank_gifts"> Cảm ơn khi được tặng quà</label>
+          <label class="full">Mẫu cảm ơn quà<input data-key="gift_template"></label>
+          <label class="switch-row"><input type="checkbox" data-key="thank_follows"> Cảm ơn khi có người follow</label>
+          <label class="full">Mẫu cảm ơn follow<input data-key="follow_template"></label>
+          <label class="switch-row"><input type="checkbox" data-key="welcome_joins"> Chào người mới vào live</label>
+          <label class="full">Mẫu chào<input data-key="join_template"></label>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

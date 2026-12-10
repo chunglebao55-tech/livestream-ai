@@ -1,0 +1,422 @@
+"""Core loop: receive live events, decide what to say, generate speech, send to the UI."""
+from __future__ import annotations
+
+import asyncio
+import base64
+import itertools
+import re
+import threading
+import time
+import unicodedata
+from collections import deque
+from dataclasses import dataclass
+from typing import Callable
+
+from .ai import AIResponder, describe_error
+from .config import Settings
+from .tiktok_source import TikTokSource
+from .tts import synthesize
+
+QUESTION_HINTS = (
+    "?", "không", "ko", "k ", "khong", "bao nhiêu", "bn", "giá", "gia", "sao", "gì", "gi ",
+    "nào", "nao", "size", "ship", "còn", "con hang", "có ", "co ", "mấy", "may ", "ở đâu", "đâu",
+    "khi nào", "bao lâu", "được không", "dc ko", "đc ko", "mua", "đặt", "order",
+)
+
+
+def _fold(text: str) -> str:
+    """Lowercase and strip Vietnamese accents for loose keyword matching."""
+    text = unicodedata.normalize("NFD", text.lower()).replace("đ", "d")
+    return "".join(c for c in text if unicodedata.category(c) != "Mn")
+
+
+@dataclass
+class Job:
+    kind: str  # comment | gift | follow | join | manual | promo
+    name: str = ""
+    text: str = ""
+    reply: str | None = None  # prebuilt text (skip AI)
+    created: float = 0.0
+
+
+class Engine:
+    def __init__(self, settings: Settings, emit: Callable[[str, dict], None]) -> None:
+        self.settings = settings
+        self._emit = emit
+        self.ai = AIResponder()
+        self.loop = asyncio.new_event_loop()
+        self._thread = threading.Thread(target=self._run_loop, name="engine", daemon=True)
+        self.queue: asyncio.Queue[Job] | None = None
+        self.source: TikTokSource | None = None
+        self.paused = False
+        self.recent: deque[str] = deque(maxlen=20)
+        self.stats = {"comments": 0, "replies": 0, "likes": 0, "gifts": 0, "follows": 0, "viewers": 0}
+        self._audio_ids = itertools.count(1)
+        self._audio_done: dict[int, asyncio.Event] = {}
+        self._last_activity = time.monotonic()
+        self._started = threading.Event()
+        # Live tự động + ghim sản phẩm
+        self.auto_on = False
+        self._busy = False
+        self._last_speech_end = time.monotonic()
+        self.pin_index = 0
+        self._pin_started = time.monotonic()
+        self._line_counter = 0
+        self._product_line_idx: dict[str, int] = {}
+        self._general_idx = 0
+
+    # ---------- lifecycle ----------
+    def start(self) -> None:
+        self._thread.start()
+        self._started.wait(5)
+
+    def _run_loop(self) -> None:
+        asyncio.set_event_loop(self.loop)
+        self.queue = asyncio.Queue()
+        self.source = TikTokSource(self._on_live_event)
+        self.loop.create_task(self._worker())
+        self.loop.create_task(self._auto_loop())
+        self._started.set()
+        self.loop.run_forever()
+
+    def call(self, coro):
+        """Run a coroutine on the engine loop from another thread."""
+        return asyncio.run_coroutine_threadsafe(coro, self.loop)
+
+    def emit(self, kind: str, data: dict) -> None:
+        try:
+            self._emit(kind, data)
+        except Exception:  # noqa: BLE001 - UI may be closing
+            pass
+
+    def log(self, message: str, level: str = "info") -> None:
+        self.emit("log", {"level": level, "message": message, "time": time.strftime("%H:%M:%S")})
+
+    # ---------- public API (called from UI threads) ----------
+    def connect(self, username: str) -> None:
+        self.settings.update({"tiktok_username": username})
+        self.log(f"Đang kết nối tới live của @{username.lstrip('@')}...")
+        self.emit("status", {"state": "connecting"})
+        self.call(self.source.start(username))
+
+    def disconnect(self) -> None:
+        self.call(self.source.stop())
+        self.emit("status", {"state": "disconnected"})
+
+    def simulate_comment(self, name: str, text: str) -> None:
+        self.call(self._on_live_event("comment", {"name": name or "Khách test", "text": text}))
+
+    def speak(self, text: str) -> None:
+        self.call(self._enqueue(Job("manual", text=text, reply=text), force=True))
+
+    def set_paused(self, paused: bool) -> None:
+        self.paused = paused
+        self.log("Đã tạm dừng AI trả lời." if paused else "AI tiếp tục trả lời.")
+
+    def clear_queue(self) -> None:
+        async def _clear():
+            n = 0
+            while not self.queue.empty():
+                self.queue.get_nowait()
+                n += 1
+            self.emit("queue", {"size": 0})
+            self.log(f"Đã xóa {n} mục trong hàng đợi.")
+        self.call(_clear())
+
+    def audio_finished(self, audio_id: int) -> None:
+        def _set():
+            ev = self._audio_done.get(audio_id)
+            if ev:
+                ev.set()
+        self.loop.call_soon_threadsafe(_set)
+
+    def test_voice(self, text: str) -> None:
+        async def _t():
+            try:
+                await self._say(text, wait=False)
+            except Exception as exc:  # noqa: BLE001
+                self.log(f"Lỗi giọng đọc: {exc}", "error")
+        self.call(_t())
+
+    def set_auto(self, on: bool) -> None:
+        def _set():
+            self.auto_on = on
+            if on:
+                products = self._products()
+                if not products:
+                    self.log("Chưa có sản phẩm nào. Live tự động sẽ chỉ đọc câu chung.", "warn")
+                self.pin_index = min(self.pin_index, max(0, len(products) - 1))
+                self._pin_started = time.monotonic()
+                self._last_speech_end = 0  # nói ngay câu đầu tiên
+                self._emit_pin()
+            self.emit("auto", {"on": on})
+            self.log("Đã bật live tự động." if on else "Đã tắt live tự động.", "success" if on else "info")
+        self.loop.call_soon_threadsafe(_set)
+
+    def move_pin(self, step: int = 0, index: int | None = None) -> None:
+        def _move():
+            products = self._products()
+            if not products:
+                return
+            self.pin_index = (index if index is not None else self.pin_index + step) % len(products)
+            self._pin_started = time.monotonic()
+            self._product_line_idx.pop(products[self.pin_index]["name"], None)
+            self._emit_pin()
+            self.log(f"Đang ghim: {products[self.pin_index]['name']}")
+        self.loop.call_soon_threadsafe(_move)
+
+    def refresh_pin(self) -> None:
+        self.loop.call_soon_threadsafe(self._emit_pin)
+
+    def generate_script(self, product: dict) -> list[str]:
+        """Blocking call from a UI thread: ask the AI to write script lines for one product."""
+        return self.call(self.ai.generate_script(self.settings.all(), product)).result(timeout=120)
+
+    def test_ai(self) -> None:
+        async def _t():
+            s = self.settings.all()
+            try:
+                reply = await self.ai.reply_comment(s, "Khách test", "Shop ơi giá bao nhiêu vậy?", [])
+                self.log(f"Kết nối Claude OK. Trả lời thử: {reply or '(bỏ qua)'}", "success")
+            except Exception as exc:  # noqa: BLE001
+                self.log(describe_error(exc), "error")
+        self.call(_t())
+
+    # ---------- live events ----------
+    async def _on_live_event(self, kind: str, data: dict) -> None:
+        s = self.settings.all()
+        if kind == "connected":
+            self.emit("status", {"state": "connected", "username": data.get("username")})
+            self.log(f"Đã kết nối live {data.get('username')}.", "success")
+        elif kind in ("disconnected", "live_end"):
+            self.emit("status", {"state": "disconnected"})
+            if kind == "live_end":
+                self.log("Buổi live đã kết thúc.", "warn")
+        elif kind == "error":
+            self.emit("status", {"state": "disconnected"})
+            self.log(data["message"], "error")
+        elif kind == "viewers":
+            if data.get("count") is not None:
+                self.stats["viewers"] = data["count"]
+                self.emit("stats", self.stats)
+        elif kind == "like":
+            self.stats["likes"] = data.get("total") or self.stats["likes"] + (data.get("count") or 1)
+            self.emit("stats", self.stats)
+        elif kind == "comment":
+            await self._handle_comment(s, data["name"], data["text"])
+        elif kind == "gift":
+            self.stats["gifts"] += 1
+            self.emit("stats", self.stats)
+            label = f"{data['gift']} x{data['count']}" if data.get("count", 1) > 1 else data["gift"]
+            self.emit("event", {"type": "gift", "name": data["name"], "text": label})
+            if s["thank_gifts"]:
+                text = s["gift_template"].format(name=data["name"], gift=data["gift"], count=data.get("count", 1))
+                await self._enqueue(Job("gift", data["name"], label, reply=text))
+        elif kind == "follow":
+            self.stats["follows"] += 1
+            self.emit("stats", self.stats)
+            self.emit("event", {"type": "follow", "name": data["name"], "text": "đã follow"})
+            if s["thank_follows"]:
+                await self._enqueue(Job("follow", data["name"], reply=s["follow_template"].format(name=data["name"])))
+        elif kind == "join":
+            if s["welcome_joins"]:
+                await self._enqueue(Job("join", data["name"], reply=s["join_template"].format(name=data["name"])))
+
+    async def _handle_comment(self, s: dict, name: str, text: str) -> None:
+        text = (text or "").strip()
+        if not text:
+            return
+        self.stats["comments"] += 1
+        self.emit("stats", self.stats)
+        self.emit("comment", {"name": name, "text": text, "time": time.strftime("%H:%M:%S")})
+        self.recent.append(f"{name}: {text}")
+        self._last_activity = time.monotonic()
+
+        folded = _fold(text)
+        blocked = [w.strip() for w in (s.get("blocked_words") or "").split(",") if w.strip()]
+        if any(_fold(w) in folded for w in blocked):
+            return
+        rule_answer = self._match_rule(s, folded, name)
+        if rule_answer:
+            await self._enqueue(Job("comment", name, text, reply=rule_answer))
+            return
+        if self.paused or not s["ai_enabled"]:
+            return
+        if s["reply_mode"] == "questions" and not any(_fold(h) in folded + " " for h in QUESTION_HINTS):
+            return
+        await self._enqueue(Job("comment", name, text))
+
+    @staticmethod
+    def _match_rule(s: dict, folded: str, name: str) -> str | None:
+        for rule in s.get("rules") or []:
+            answer = (rule.get("answer") or "").strip()
+            keys = [_fold(k.strip()) for k in (rule.get("keywords") or "").split(",") if k.strip()]
+            if answer and keys and any(re.search(rf"(^|\W){re.escape(k)}($|\W)", folded) for k in keys):
+                return answer.replace("{name}", name)
+        return None
+
+    async def _enqueue(self, job: Job, force: bool = False) -> None:
+        job.created = time.monotonic()
+        max_q = int(self.settings.get("max_queue") or 15)
+        if not force and self.queue.qsize() >= max_q:
+            return
+        await self.queue.put(job)
+        self.emit("queue", {"size": self.queue.qsize()})
+
+    # ---------- worker ----------
+    async def _worker(self) -> None:
+        while True:
+            job = await self.queue.get()
+            self._busy = True
+            self.emit("queue", {"size": self.queue.qsize()})
+            try:
+                await self._process(job)
+            except Exception as exc:  # noqa: BLE001
+                self.log(f"Lỗi xử lý: {exc}", "error")
+            finally:
+                self._last_speech_end = time.monotonic()
+                self._busy = False
+            cooldown = float(self.settings.get("cooldown_sec") or 0)
+            if cooldown > 0 and job.kind != "script":
+                await asyncio.sleep(cooldown)
+
+    async def _process(self, job: Job) -> None:
+        s = self.settings.all()
+        # Drop stale comments (older than 90s) so replies stay relevant.
+        if job.kind == "comment" and job.reply is None and time.monotonic() - job.created > 90:
+            return
+        reply = job.reply
+        if reply is None:
+            if self.paused and job.kind != "manual":
+                return
+            pinned = self._pinned_label()
+            try:
+                if job.kind == "script":
+                    reply = await self.ai.rewrite(s, job.text, pinned) or job.text
+                else:
+                    reply = await self.ai.reply_comment(s, job.name, job.text, list(self.recent), pinned)
+            except Exception as exc:  # noqa: BLE001
+                self.log(describe_error(exc), "error")
+                if job.kind != "script":
+                    return
+                reply = job.text  # kịch bản vẫn đọc câu gốc khi AI lỗi
+            if not reply:
+                return
+        if job.kind != "script":
+            self.stats["replies"] += 1
+            self.emit("stats", self.stats)
+        self.emit("reply", {"kind": job.kind, "name": job.name, "question": job.text, "text": reply,
+                            "time": time.strftime("%H:%M:%S")})
+        self._last_activity = time.monotonic()
+        if s["tts_enabled"]:
+            spoken = reply
+            if s.get("read_comment_before_reply") and job.kind == "comment" and job.text:
+                spoken = f"{job.name} hỏi: {job.text}. {reply}"
+            try:
+                await self._say(spoken)
+            except Exception as exc:  # noqa: BLE001
+                self.log(f"Lỗi giọng đọc: {exc}", "error")
+
+    async def _say(self, text: str, wait: bool = True) -> None:
+        s = self.settings.all()
+        audio = await synthesize(text, s["voice"], s["rate"], s["volume"])
+        if not audio:
+            return
+        audio_id = next(self._audio_ids)
+        done = asyncio.Event()
+        if wait:
+            self._audio_done[audio_id] = done
+        self.emit("audio", {"id": audio_id, "data": base64.b64encode(audio).decode("ascii")})
+        if wait:
+            try:
+                # ~16 chars/sec speech + margin; UI reports completion earlier.
+                await asyncio.wait_for(done.wait(), timeout=max(10.0, len(text) / 8))
+            except asyncio.TimeoutError:
+                pass
+            finally:
+                self._audio_done.pop(audio_id, None)
+
+    # ---------- live tự động ----------
+    def _products(self) -> list[dict]:
+        return [p for p in self.settings.get("products") or [] if (p.get("name") or "").strip()]
+
+    def _pinned(self) -> dict | None:
+        products = self._products()
+        if not products:
+            return None
+        self.pin_index %= len(products)
+        return products[self.pin_index]
+
+    def _pinned_label(self) -> str | None:
+        p = self._pinned() if self.auto_on else None
+        if not p:
+            return None
+        return p["name"] + (f" (giá {p['price']})" if p.get("price") else "")
+
+    def _pin_seconds(self, p: dict) -> int:
+        minutes = p.get("pin_minutes") or self.settings.get("default_pin_minutes") or 5
+        return max(30, int(float(minutes) * 60))
+
+    def _emit_pin(self) -> None:
+        p = self._pinned()
+        if not p:
+            self.emit("pinned", {"name": None})
+            return
+        remaining = self._pin_seconds(p) - (time.monotonic() - self._pin_started)
+        self.emit("pinned", {
+            "index": self.pin_index, "total": len(self._products()), "name": p["name"],
+            "price": p.get("price", ""), "remaining": max(0, int(remaining)),
+            "rotation": bool(self.settings.get("rotation_enabled")),
+        })
+
+    @staticmethod
+    def _fill(line: str, p: dict | None) -> str:
+        p = p or {}
+        return (line.replace("{name}", p.get("name", "")).replace("{product}", p.get("name", ""))
+                .replace("{price}", p.get("price", "")))
+
+    def _next_script_line(self, s: dict) -> str | None:
+        p = self._pinned()
+        general = [ln.strip() for ln in s.get("general_lines") or [] if ln.strip()]
+        every = int(s.get("general_every") or 0)
+        self._line_counter += 1
+        use_general = general and (p is None or (every > 0 and self._line_counter % (every + 1) == 0))
+        if use_general:
+            line = general[self._general_idx % len(general)]
+            self._general_idx += 1
+            return self._fill(line, p)
+        if p is None:
+            return None
+        lines = [ln.strip() for ln in (p.get("script") or "").splitlines() if ln.strip()]
+        if not lines:
+            lines = [f"Sản phẩm shop đang giới thiệu là {p['name']}"
+                     + (f", giá chỉ {p['price']}" if p.get("price") else "")
+                     + (f". {p['desc']}" if p.get("desc") else "") + ". Bạn nào quan tâm bình luận ngay cho shop nha."]
+        i = self._product_line_idx.get(p["name"], 0)
+        self._product_line_idx[p["name"]] = i + 1
+        return self._fill(lines[i % len(lines)], p)
+
+    async def _auto_loop(self) -> None:
+        while True:
+            await asyncio.sleep(1)
+            if not self.auto_on:
+                continue
+            s = self.settings.all()
+            p = self._pinned()
+            if p and s["rotation_enabled"] and len(self._products()) > 1:
+                if time.monotonic() - self._pin_started >= self._pin_seconds(p):
+                    self.pin_index = (self.pin_index + 1) % len(self._products())
+                    self._pin_started = time.monotonic()
+                    new = self._pinned()
+                    self._product_line_idx.pop(new["name"], None)
+                    self._emit_pin()
+                    self.log(f"Chuyển ghim sang: {new['name']}")
+            if self.paused or self._busy or self.queue.qsize() > 0:
+                continue
+            if time.monotonic() - self._last_speech_end < max(1, float(s["auto_gap_sec"])):
+                continue
+            line = self._next_script_line(s)
+            if not line:
+                continue
+            rewrite = s["auto_ai_rewrite"] and s["ai_enabled"]
+            await self._enqueue(Job("script", text=line, reply=None if rewrite else line), force=True)

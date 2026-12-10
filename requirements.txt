@@ -1,0 +1,5 @@
+pywebview>=6.2
+anthropic>=2.19
+edge-tts>=7.4
+TikTokLive>=7.0
+pyinstaller>=6.22

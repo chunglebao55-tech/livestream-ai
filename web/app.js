@@ -1,0 +1,316 @@
+"use strict";
+
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => document.querySelectorAll(s);
+let settings = {};
+let api = null;
+
+// ---------- helpers ----------
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function toast(msg) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove("show"), 2200);
+}
+function fmt(n) { return Number(n || 0).toLocaleString("vi-VN"); }
+function now() { return new Date().toLocaleTimeString("vi-VN", { hour12: false }); }
+
+function pushFeed(el, html, cls) {
+  const empty = el.querySelector(".empty");
+  if (empty) empty.remove();
+  const stick = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+  const div = document.createElement("div");
+  div.className = "msg " + (cls || "");
+  div.innerHTML = html;
+  el.appendChild(div);
+  while (el.children.length > 300) el.firstChild.remove();
+  if (stick) el.scrollTop = el.scrollHeight;
+}
+function log(message, level = "info", time = now()) {
+  const el = $("#log");
+  const d = document.createElement("div");
+  d.className = level;
+  d.textContent = `[${time}] ${message}`;
+  el.appendChild(d);
+  while (el.children.length > 200) el.firstChild.remove();
+  el.scrollTop = el.scrollHeight;
+}
+
+// ---------- navigation ----------
+$$(".nav-item").forEach((b) => b.addEventListener("click", () => {
+  $$(".nav-item").forEach((x) => x.classList.toggle("active", x === b));
+  $$(".page").forEach((p) => p.classList.toggle("active", p.id === "page-" + b.dataset.page));
+}));
+
+// ---------- audio playback queue ----------
+const player = new Audio();
+const audioQueue = [];
+let currentAudio = null;
+function playNext() {
+  if (currentAudio || !audioQueue.length) return;
+  currentAudio = audioQueue.shift();
+  player.src = "data:audio/mpeg;base64," + currentAudio.data;
+  $("#speaking").classList.remove("hidden");
+  player.play().catch((e) => { log("Không phát được âm thanh: " + e.message, "error"); finishAudio(); });
+}
+function finishAudio() {
+  if (currentAudio && api) api.audio_finished(currentAudio.id);
+  currentAudio = null;
+  $("#speaking").classList.add("hidden");
+  playNext();
+}
+player.addEventListener("ended", finishAudio);
+player.addEventListener("error", finishAudio);
+$("#btnSkip").addEventListener("click", () => { player.pause(); finishAudio(); });
+
+// ---------- backend events ----------
+const STAT_IDS = { viewers: "stViewers", comments: "stComments", replies: "stReplies", likes: "stLikes", gifts: "stGifts", follows: "stFollows" };
+function renderStats(s) { for (const [k, id] of Object.entries(STAT_IDS)) $("#" + id).textContent = fmt(s[k]); }
+
+function setStatus(state, username) {
+  const pill = $("#statusPill");
+  pill.className = "status-pill " + state;
+  $("#statusText").textContent = state === "connected" ? `Đang live ${username || ""}` : state === "connecting" ? "Đang kết nối..." : "Chưa kết nối";
+  const on = state !== "disconnected";
+  $("#btnConnect").classList.toggle("hidden", on);
+  $("#btnDisconnect").classList.toggle("hidden", !on);
+  $("#username").disabled = on;
+}
+
+window.onBackend = ({ type, data }) => {
+  switch (type) {
+    case "log": log(data.message, data.level, data.time); break;
+    case "status": setStatus(data.state, data.username); break;
+    case "stats": renderStats(data); break;
+    case "queue": $("#qSize").textContent = data.size; break;
+    case "comment":
+      pushFeed($("#commentFeed"), `<span class="t">${esc(data.time)}</span><span class="who">${esc(data.name)}</span>${esc(data.text)}`);
+      break;
+    case "event":
+      pushFeed($("#commentFeed"), `<span class="t">${now()}</span><span class="who">${data.type === "gift" ? "🎁" : "➕"} ${esc(data.name)}</span>${esc(data.text)}`, data.type);
+      break;
+    case "reply": {
+      if (data.kind === "script") {
+        pushFeed($("#replyFeed"), `<span class="t">${esc(data.time)}</span><span class="tag">📢 kịch bản</span>${esc(data.text)}`, "script");
+        break;
+      }
+      const q = data.question ? `<div class="q">↪ ${esc(data.name)}: ${esc(data.question)}</div>` : "";
+      pushFeed($("#replyFeed"), `<span class="t">${esc(data.time)}</span>${q}${esc(data.text)}`, "reply");
+      break;
+    }
+    case "audio": audioQueue.push(data); playNext(); break;
+    case "auto": setAuto(data.on); break;
+    case "pinned": setPinned(data); break;
+  }
+};
+
+// ---------- live tự động + ghim ----------
+let autoOn = false;
+let pinState = null;
+let pinDeadline = 0;
+function setAuto(on) {
+  autoOn = on;
+  const b = $("#btnAuto");
+  b.classList.toggle("on", on);
+  b.textContent = on ? "■ Dừng live tự động" : "▶ Bật live tự động";
+  $("#autobar").classList.toggle("running", on);
+  renderPinTimer();
+}
+function setPinned(d) {
+  pinState = d.name ? d : null;
+  if (!pinState) {
+    $("#pinName").textContent = "Chưa có sản phẩm. Thêm ở mục Kịch bản bán hàng.";
+    $("#pinPos").textContent = "";
+    $("#pinTimer").textContent = "";
+    markPinnedRow(-1);
+    return;
+  }
+  $("#pinName").innerHTML = esc(d.name) + (d.price ? `<span class="price">${esc(d.price)}</span>` : "");
+  $("#pinPos").textContent = `(${d.index + 1}/${d.total})`;
+  pinDeadline = Date.now() + d.remaining * 1000;
+  markPinnedRow(d.index);
+  renderPinTimer();
+}
+function markPinnedRow(i) {
+  [...$$("#productList .row")].forEach((r, idx) => r.classList.toggle("pinned", idx === i));
+}
+function renderPinTimer() {
+  const el = $("#pinTimer");
+  if (!pinState || !autoOn || !pinState.rotation || pinState.total < 2) { el.textContent = ""; return; }
+  const s = Math.max(0, Math.round((pinDeadline - Date.now()) / 1000));
+  el.textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+setInterval(renderPinTimer, 1000);
+$("#btnAuto").addEventListener("click", () => {
+  player.play().catch(() => {}); // unlock audio with a user gesture
+  api.set_auto(!autoOn);
+});
+$("#pinPrev").addEventListener("click", () => api.move_pin(-1, null));
+$("#pinNext").addEventListener("click", () => api.move_pin(1, null));
+
+const SAMPLE_GENERAL = [
+  "Bạn nào mới vào live thì thả tim và follow shop để không bỏ lỡ ưu đãi nha.",
+  "Sản phẩm đang ghim là {product}, bạn bấm vào giỏ hàng góc trái màn hình để đặt nha.",
+  "Bạn cần tư vấn size hay màu thì cứ bình luận, shop trả lời liền.",
+  "Cảm ơn cả nhà đã ở lại live với shop hôm nay nha.",
+  "Bạn nào đã đặt hàng rồi thì bình luận chữ đã đặt để shop kiểm tra đơn nha.",
+];
+$("#sampleGeneral").addEventListener("click", () => {
+  const ta = $("#generalLines");
+  ta.value = (ta.value.trim() ? ta.value.trim() + "\n" : "") + SAMPLE_GENERAL.join("\n");
+});
+
+// ---------- live controls ----------
+$("#btnConnect").addEventListener("click", async () => {
+  player.play().catch(() => {}); // unlock audio with a user gesture
+  const r = await api.connect($("#username").value.replace(/^@/, ""));
+  if (!r.ok) toast(r.error);
+});
+$("#username").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#btnConnect").click(); });
+$("#btnDisconnect").addEventListener("click", () => api.disconnect());
+$("#pauseAi").addEventListener("change", (e) => api.set_paused(e.target.checked));
+$("#btnClearQ").addEventListener("click", () => { audioQueue.length = 0; api.clear_queue(); });
+$("#simForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const t = $("#simText").value.trim();
+  if (!t) return;
+  api.simulate_comment($("#simName").value.trim(), t);
+  $("#simText").value = "";
+});
+$("#speakForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const t = $("#speakText").value.trim();
+  if (!t) return;
+  api.speak(t);
+  $("#speakText").value = "";
+});
+
+// ---------- settings form ----------
+function fillForm() {
+  $$("[data-key]").forEach((el) => {
+    const v = settings[el.dataset.key];
+    if (el.type === "checkbox") el.checked = !!v;
+    else el.value = v ?? "";
+  });
+  $("#rateVal").textContent = settings.rate;
+  $("#volVal").textContent = settings.volume;
+  $("#username").value = settings.tiktok_username || "";
+  $("#generalLines").value = (settings.general_lines || []).join("\n");
+  renderProducts();
+  renderRules();
+}
+function readForm() {
+  const out = {};
+  $$("[data-key]").forEach((el) => {
+    const k = el.dataset.key;
+    if (el.type === "checkbox") out[k] = el.checked;
+    else if (el.type === "number" || el.type === "range") out[k] = Number(el.value);
+    else out[k] = el.value;
+  });
+  out.products = [...$$("#productList .row")].map(readProductRow).filter((p) => p.name);
+  out.general_lines = $("#generalLines").value.split("\n").map((s) => s.trim()).filter(Boolean);
+  out.rules = [...$$("#ruleList .row")].map((r) => ({
+    keywords: r.querySelector(".r-keys").value.trim(),
+    answer: r.querySelector(".r-ans").value.trim(),
+  })).filter((x) => x.keywords && x.answer);
+  return out;
+}
+async function save() {
+  settings = await api.save_settings(readForm());
+  toast("Đã lưu");
+}
+$$(".save-btn").forEach((b) => b.addEventListener("click", save));
+document.addEventListener("keydown", (e) => { if (e.ctrlKey && e.key === "s") { e.preventDefault(); save(); } });
+$("[data-key=rate]").addEventListener("input", (e) => ($("#rateVal").textContent = e.target.value));
+$("[data-key=volume]").addEventListener("input", (e) => ($("#volVal").textContent = e.target.value));
+$("#testVoice").addEventListener("click", async () => { await save(); api.test_voice(); });
+$("#testAi").addEventListener("click", async () => { await save(); log("Đang kiểm tra kết nối Claude..."); api.test_ai(); });
+
+function emptyRow(list, text) {
+  if (!list.children.length) list.innerHTML = `<div class="empty">${text}</div>`;
+}
+function readProductRow(r) {
+  const minutes = parseFloat(r.querySelector(".p-min").value);
+  return {
+    name: r.querySelector(".p-name").value.trim(),
+    price: r.querySelector(".p-price").value.trim(),
+    pin_minutes: Number.isFinite(minutes) && minutes > 0 ? minutes : null,
+    desc: r.querySelector(".p-desc").value.trim(),
+    script: r.querySelector(".p-script").value.trim(),
+  };
+}
+function addProductRow(p = {}) {
+  const list = $("#productList");
+  list.querySelector(".empty")?.remove();
+  const row = document.createElement("div");
+  row.className = "row product";
+  row.innerHTML = `<label class="mini">Tên sản phẩm<input class="p-name" value="${esc(p.name)}"></label>
+    <label class="mini">Giá<input class="p-price" value="${esc(p.price)}"></label>
+    <label class="mini">Ghim (phút)<input class="p-min" type="number" min="0.5" step="0.5" placeholder="mặc định" value="${esc(p.pin_minutes ?? "")}"></label>
+    <div class="mini">&nbsp;<span style="display:flex;gap:6px"><button class="btn sm p-pin" type="button" title="Ghim sản phẩm này ngay">📌 Ghim</button><button class="btn sm p-ai" type="button">✨ AI viết kịch bản</button></span></div>
+    <button class="del" title="Xóa">✕</button>
+    <textarea class="p-desc" rows="2" placeholder="Mô tả: chất liệu, size, màu, ưu điểm...">${esc(p.desc)}</textarea>
+    <textarea class="p-script" rows="5" placeholder="Kịch bản: mỗi dòng một câu.&#10;VD: Mẫu {name} này đang hot lắm nha cả nhà.&#10;Giá chỉ {price} thôi, bình luận size để shop tư vấn nha.">${esc(p.script)}</textarea>`;
+  row.querySelector(".del").onclick = () => { row.remove(); emptyRow(list, "Chưa có sản phẩm."); };
+  row.querySelector(".p-pin").onclick = async () => {
+    await save();
+    const idx = [...$$("#productList .row")].filter((r) => r.querySelector(".p-name").value.trim()).indexOf(row);
+    if (idx >= 0) api.move_pin(0, idx);
+  };
+  row.querySelector(".p-ai").onclick = async (e) => {
+    const btn = e.currentTarget;
+    const prod = readProductRow(row);
+    if (!prod.name) { toast("Nhập tên sản phẩm trước"); return; }
+    btn.disabled = true;
+    btn.textContent = "Đang viết...";
+    const r = await api.generate_script(prod);
+    btn.disabled = false;
+    btn.textContent = "✨ AI viết kịch bản";
+    if (!r.ok) { toast(r.error); log(r.error, "error"); return; }
+    const ta = row.querySelector(".p-script");
+    ta.value = (ta.value.trim() ? ta.value.trim() + "\n" : "") + r.lines.join("\n");
+    toast("Đã thêm kịch bản. Nhớ bấm Lưu.");
+  };
+  list.appendChild(row);
+}
+function addRuleRow(r = {}) {
+  const list = $("#ruleList");
+  list.querySelector(".empty")?.remove();
+  const row = document.createElement("div");
+  row.className = "row rule";
+  row.innerHTML = `<input class="r-keys" placeholder="Từ khóa: ship, giao hàng" value="${esc(r.keywords)}">
+    <textarea class="r-ans" rows="1" placeholder="Câu trả lời">${esc(r.answer)}</textarea>
+    <button class="del" title="Xóa">✕</button>`;
+  row.querySelector(".del").onclick = () => { row.remove(); emptyRow(list, "Chưa có quy tắc."); };
+  list.appendChild(row);
+}
+function renderProducts() {
+  $("#productList").innerHTML = "";
+  (settings.products || []).forEach((p) => addProductRow(p));
+  emptyRow($("#productList"), "Chưa có sản phẩm.");
+  if (pinState) markPinnedRow(pinState.index);
+}
+function renderRules() {
+  $("#ruleList").innerHTML = "";
+  (settings.rules || []).forEach(addRuleRow);
+  emptyRow($("#ruleList"), "Chưa có quy tắc.");
+}
+$("#addProduct").addEventListener("click", () => addProductRow());
+$("#addRule").addEventListener("click", () => addRuleRow());
+
+// ---------- boot ----------
+window.addEventListener("pywebviewready", async () => {
+  api = window.pywebview.api;
+  const init = await api.init();
+  settings = init.settings;
+  $("#version").textContent = "v" + init.version;
+  $("#voiceSelect").innerHTML = init.voices.map((v) => `<option value="${esc(v.id)}">${esc(v.label)}</option>`).join("");
+  fillForm();
+  renderStats(init.stats);
+  api.move_pin(0, 0); // hiện sản phẩm đầu tiên trên thanh ghim
+  log("Sẵn sàng. Nhập tên TikTok đang live rồi bấm Kết nối, hoặc gửi bình luận thử.", "success");
+});
