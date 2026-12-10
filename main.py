@@ -208,6 +208,25 @@ class Api:
         self._engine.test_ai()
 
 
+def _on_screen(x: int, y: int) -> bool:
+    if sys.platform != "win32":
+        return True
+    import ctypes
+    from ctypes import wintypes
+
+    pt = wintypes.POINT(x + 60, y + 20)  # a point inside the title bar
+    return bool(ctypes.windll.user32.MonitorFromPoint(pt, 0))  # 0 = MONITOR_DEFAULTTONULL
+
+
+def _saved_geometry(settings: Settings) -> dict:
+    g = settings.get("window") or {}
+    try:
+        g = {k: int(g[k]) for k in ("x", "y", "w", "h")}
+    except (KeyError, TypeError, ValueError):
+        return {}
+    return g if _on_screen(g["x"], g["y"]) else {"w": g["w"], "h": g["h"]}
+
+
 def main() -> None:
     settings = Settings()
     window_ref: dict = {}
@@ -219,16 +238,28 @@ def main() -> None:
 
     engine = Engine(settings, emit)
     engine.start()
+    geo = _saved_geometry(settings)
     window = webview.create_window(
         "Livestream AI",
         url=resource_path("web/index.html"),
         js_api=Api(settings, engine, window_ref),
-        width=1280,
-        height=820,
+        width=geo.get("w", 1280),
+        height=geo.get("h", 820),
+        x=geo.get("x"),
+        y=geo.get("y"),
         min_size=(980, 640),
         background_color="#0f1115",
     )
     window_ref["w"] = window
+
+    def remember_geometry():
+        try:
+            if window.x is not None and window.x > -30000:  # -32000 = minimized
+                settings.update({"window": {"x": window.x, "y": window.y, "w": window.width, "h": window.height}})
+        except Exception:  # noqa: BLE001
+            pass
+
+    window.events.closing += remember_geometry
     # Linux: Qt WebEngine được đóng gói sẵn, máy người dùng không cần cài WebKitGTK.
     gui = "qt" if sys.platform.startswith("linux") else None
     webview.start(gui=gui, debug="--debug" in sys.argv)

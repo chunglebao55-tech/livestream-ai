@@ -52,4 +52,11 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Mở {#AppName}"; Flags: nowait postinstall skipifsilent
 ; Cập nhật từ trong app (chạy ngầm): cài xong tự mở lại app
-Filename: "{app}\{#AppExe}"; Flags: nowait; Check: WizardSilent
+Filename: "{app}\{#AppExe}"; Flags: nowait; Check: ShouldRelaunch
+
+[Code]
+{ Cài ngầm (cập nhật từ trong app) thì mở lại app, trừ khi chạy với /NOLAUNCH }
+function ShouldRelaunch: Boolean;
+begin
+  Result := WizardSilent and (Pos('/NOLAUNCH', Uppercase(GetCmdTail)) = 0);
+end;

@@ -11,6 +11,7 @@ from pathlib import Path
 APP_NAME = "LivestreamAI"
 
 DEFAULT_SETTINGS: dict = {
+    "window": {},  # vị trí/cỡ cửa sổ lần trước {x, y, w, h}
     # Kết nối
     "tiktok_username": "",
     "fb_page_token": "",
