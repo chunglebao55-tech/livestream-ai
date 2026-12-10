@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import json
 import sys
+import threading
+import time
 from pathlib import Path
 
 import webview
 
-from app import __version__
+from app import __version__, updater
 from app.ai import describe_error
 from app.config import Settings
 from app.engine import Engine
@@ -22,9 +24,43 @@ def resource_path(rel: str) -> str:
 class Api:
     """Methods callable from JavaScript as window.pywebview.api.<name>()."""
 
-    def __init__(self, settings: Settings, engine: Engine) -> None:
+    def __init__(self, settings: Settings, engine: Engine, window_ref: dict) -> None:
         self._settings = settings
         self._engine = engine
+        self._window_ref = window_ref
+        self._update_info: dict | None = None
+        self._updating = False
+
+    # ---------- cập nhật ----------
+    def check_update(self):
+        info = updater.check()
+        if info.get("available"):
+            self._update_info = info
+        return {k: info.get(k) for k in ("available", "current", "latest", "notes", "error")}
+
+    def start_update(self):
+        if self._updating or not self._update_info:
+            return {"ok": False, "error": "Không có bản cập nhật để cài."}
+        self._updating = True
+        info = self._update_info
+        emit = self._engine.emit
+
+        def work():
+            try:
+                path = updater.download(info, lambda d, t: emit("update_progress", {"done": d, "total": t}))
+                emit("update_progress", {"stage": "install"})
+                updater.run_installer(path)
+            except Exception as exc:  # noqa: BLE001
+                self._updating = False
+                emit("update_error", {"message": str(exc)})
+                return
+            time.sleep(1.5)
+            w = self._window_ref.get("w")
+            if w is not None:
+                w.destroy()
+
+        threading.Thread(target=work, name="updater", daemon=True).start()
+        return {"ok": True}
 
     def init(self):
         s = self._settings.all()
@@ -98,7 +134,7 @@ def main() -> None:
     window = webview.create_window(
         "Livestream AI",
         url=resource_path("web/index.html"),
-        js_api=Api(settings, engine),
+        js_api=Api(settings, engine, window_ref),
         width=1280,
         height=820,
         min_size=(980, 640),

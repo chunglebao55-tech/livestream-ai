@@ -28,6 +28,16 @@
   </aside>
 
   <main>
+    <div class="update-banner hidden" id="updateBanner">
+      <div class="ub-text">
+        <b>Có bản mới <span id="ubVersion"></span></b>
+        <span class="ub-notes" id="ubNotes"></span>
+      </div>
+      <div class="ub-progress hidden" id="ubProgress"><div id="ubBar"></div></div>
+      <span class="ub-status" id="ubStatus"></span>
+      <button class="btn primary" id="btnUpdate">Cập nhật ngay</button>
+      <button class="btn ghost sm" id="btnUpdateLater" title="Để sau">✕</button>
+    </div>
     <!-- LIVE -->
     <section class="page active" id="page-live">
       <header class="page-head">
@@ -133,6 +143,14 @@
     <!-- SETTINGS -->
     <section class="page" id="page-settings">
       <header class="page-head"><h1>Cài đặt</h1><button class="btn primary save-btn">Lưu</button></header>
+
+      <div class="card">
+        <h2>Cập nhật</h2>
+        <div class="update-row">
+          <div>Phiên bản hiện tại: <b id="curVersion"></b><div class="hint" id="updateMsg">App tự kiểm tra bản mới mỗi khi mở.</div></div>
+          <button class="btn" id="btnCheckUpdate" type="button">Kiểm tra cập nhật</button>
+        </div>
+      </div>
 
       <div class="card">
         <h2>AI (Claude)</h2>

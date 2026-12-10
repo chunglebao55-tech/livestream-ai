@@ -105,8 +105,54 @@ window.onBackend = ({ type, data }) => {
     case "audio": audioQueue.push(data); playNext(); break;
     case "auto": setAuto(data.on); break;
     case "pinned": setPinned(data); break;
+    case "update_progress": onUpdateProgress(data); break;
+    case "update_error":
+      $("#btnUpdate").disabled = false;
+      $("#btnUpdate").textContent = "Thử lại";
+      $("#ubProgress").classList.add("hidden");
+      $("#ubStatus").textContent = "";
+      log(data.message, "error");
+      toast(data.message);
+      break;
   }
 };
+
+// ---------- cập nhật ----------
+async function checkUpdate(manual) {
+  const r = await api.check_update();
+  if (r.available) {
+    $("#ubVersion").textContent = "v" + r.latest;
+    $("#ubNotes").textContent = r.notes || "";
+    $("#updateBanner").classList.remove("hidden");
+    $("#updateMsg").textContent = `Có bản mới v${r.latest}.`;
+  } else if (r.error) {
+    $("#updateMsg").textContent = r.error;
+    if (manual) toast(r.error);
+  } else {
+    $("#updateMsg").textContent = "Bạn đang dùng bản mới nhất.";
+    if (manual) toast("Bạn đang dùng bản mới nhất");
+  }
+}
+function onUpdateProgress(d) {
+  if (d.stage === "install") {
+    $("#ubStatus").textContent = "Đang cài, app sẽ tự mở lại...";
+    $("#ubBar").style.width = "100%";
+    return;
+  }
+  $("#ubProgress").classList.remove("hidden");
+  const pct = d.total ? Math.round((d.done / d.total) * 100) : 0;
+  $("#ubBar").style.width = pct + "%";
+  $("#ubStatus").textContent = d.total ? pct + "%" : (d.done / 1048576).toFixed(1) + " MB";
+}
+$("#btnUpdate").addEventListener("click", async () => {
+  const b = $("#btnUpdate");
+  b.disabled = true;
+  b.textContent = "Đang tải...";
+  const r = await api.start_update();
+  if (!r.ok) { b.disabled = false; b.textContent = "Cập nhật ngay"; toast(r.error); }
+});
+$("#btnUpdateLater").addEventListener("click", () => $("#updateBanner").classList.add("hidden"));
+$("#btnCheckUpdate").addEventListener("click", () => checkUpdate(true));
 
 // ---------- live tự động + ghim ----------
 let autoOn = false;
@@ -308,6 +354,8 @@ window.addEventListener("pywebviewready", async () => {
   const init = await api.init();
   settings = init.settings;
   $("#version").textContent = "v" + init.version;
+  $("#curVersion").textContent = "v" + init.version;
+  setTimeout(() => checkUpdate(false), 1500);
   $("#voiceSelect").innerHTML = init.voices.map((v) => `<option value="${esc(v.id)}">${esc(v.label)}</option>`).join("");
   fillForm();
   renderStats(init.stats);

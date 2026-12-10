@@ -17,6 +17,7 @@ args = [
     "--noconfirm",
     "--windowed",
     f"--add-data=web{sep}web",
+    f"--add-data=release_config.json{sep}.",
     "--collect-all=TikTokLive",
     "--collect-all=edge_tts",
     "--collect-submodules=webview",

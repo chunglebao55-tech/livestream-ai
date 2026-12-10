@@ -3,7 +3,10 @@
 ; Kết quả: installer_output\LivestreamAI-Setup-<version>.exe
 
 #define AppName "Livestream AI"
-#define AppVersion "1.0.0"
+#ifndef AppVersion
+  ; release.py truyền vào: ISCC /DAppVersion=1.2.3 installer.iss
+  #define AppVersion "1.0.0"
+#endif
 #define AppExe "LivestreamAI.exe"
 
 [Setup]
@@ -24,12 +27,19 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 ArchitecturesInstallIn64BitMode=x64compatible
+; Khi cập nhật từ trong app: tự đóng app đang chạy
+CloseApplications=force
+RestartApplications=no
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Tạo biểu tượng ngoài Desktop"; Flags: checkedonce
+
+[InstallDelete]
+; Xóa thư viện của bản cũ để không lẫn file khi cập nhật
+Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]
 Source: "dist\LivestreamAI\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -41,3 +51,5 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Mở {#AppName}"; Flags: nowait postinstall skipifsilent
+; Cập nhật từ trong app (chạy ngầm): cài xong tự mở lại app
+Filename: "{app}\{#AppExe}"; Flags: nowait; Check: WizardSilent

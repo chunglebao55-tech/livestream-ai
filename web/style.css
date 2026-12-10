@@ -154,6 +154,18 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
 .row .del:hover { color: var(--err); }
 .rows .empty { padding: 24px; border: 1px dashed var(--border); border-radius: 10px; }
 
+main { display: flex; flex-direction: column; }
+main > .page { flex: 1; min-height: 0; height: auto; }
+.update-banner { display: flex; align-items: center; gap: 12px; padding: 10px 24px; flex-shrink: 0;
+  background: linear-gradient(90deg, #7b2dff33, #ff2d6f22); border-bottom: 1px solid var(--border); }
+.update-banner.hidden { display: none; }
+.ub-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ub-notes { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ub-progress { width: 200px; height: 8px; background: var(--panel2); border-radius: 99px; overflow: hidden; }
+.ub-progress div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent2), var(--accent)); transition: width .2s; }
+.ub-status { color: var(--muted); font-size: 12px; min-width: 60px; }
+.update-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--panel2);
   border: 1px solid var(--border); padding: 10px 18px; border-radius: 10px; transition: .25s; opacity: 0; pointer-events: none; }
 .toast.show { transform: translateX(-50%); opacity: 1; }
