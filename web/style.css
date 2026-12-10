@@ -233,6 +233,11 @@ main > .page { flex: 1; min-height: 0; height: auto; }
   font-size: 12px; cursor: pointer; text-align: center; }
 #licKey { flex: 1; background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; outline: 0; }
 
+.overlay-links { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.ol-row { display: grid; grid-template-columns: 110px 1fr auto; gap: 8px; align-items: center; }
+.ol-row span { color: var(--muted); font-size: 13px; }
+.ol-row code { background: var(--bg2); padding: 6px 10px; border-radius: 6px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--panel2);
   border: 1px solid var(--border); padding: 10px 18px; border-radius: 10px; transition: .25s; opacity: 0; pointer-events: none; }
 .toast.show { transform: translateX(-50%); opacity: 1; }

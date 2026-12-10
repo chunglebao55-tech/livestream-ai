@@ -92,7 +92,19 @@ class Api:
         values = {k: v for k, v in (values or {}).items() if k not in ("license_key", "trial_started")}
         result = self._settings.update(values)
         self._engine.refresh_pin()
+        self._engine.apply_overlay()
         return result
+
+    def overlay_info(self):
+        return self._engine.overlay_info()
+
+    def overlay_test(self):
+        """Send sample events so the user can check the overlay in OBS."""
+        e = self._engine
+        e.emit("event", {"type": "gift", "name": "Khách mẫu", "text": "Hoa hồng x5"})
+        e.emit("reply", {"kind": "comment", "name": "Lan", "question": "Áo này còn size M không shop?",
+                         "text": "Dạ còn nha Lan ơi, size M đang có đủ màu, bạn bấm giỏ hàng để đặt liền nha!"})
+        e.emit("event", {"type": "order", "name": "Minh", "text": "đã đặt"})
 
     def set_auto(self, on: bool):
         if on and (err := self._locked()):

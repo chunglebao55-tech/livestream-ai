@@ -15,6 +15,7 @@ from .ai import AIResponder, describe_error
 from .audio import AudioOut, decode, sfx_path
 from .config import Settings
 from .facebook_source import FacebookSource
+from .overlay import OverlayServer
 from .tiktok_source import TikTokSource
 from .web_source import WebSource
 from .tts import synthesize
@@ -56,6 +57,7 @@ class Engine:
         self.recent: deque[str] = deque(maxlen=20)
         self.stats = {"comments": 0, "replies": 0, "likes": 0, "gifts": 0, "follows": 0, "viewers": 0, "orders": 0}
         self.audio = AudioOut(settings)
+        self.overlay = OverlayServer()
         self._last_activity = time.monotonic()
         self._started = threading.Event()
         # Live tự động + ghim sản phẩm
@@ -72,6 +74,27 @@ class Engine:
     def start(self) -> None:
         self._thread.start()
         self._started.wait(5)
+        self.apply_overlay()
+
+    def apply_overlay(self) -> dict:
+        """Start/stop the OBS overlay server to match settings; returns its info."""
+        s = self.settings.all()
+        try:
+            if s["overlay_enabled"] and not self.overlay.running:
+                self.overlay.start(int(s["overlay_port"] or 17890))
+                self._emit_pin()
+            elif not s["overlay_enabled"] and self.overlay.running:
+                self.overlay.stop()
+        except Exception as exc:  # noqa: BLE001
+            self.log(f"Overlay: {exc}", "error")
+        return self.overlay_info()
+
+    def overlay_info(self) -> dict:
+        if not self.overlay.running:
+            return {"running": False}
+        base = f"http://127.0.0.1:{self.overlay.port}/overlay"
+        return {"running": True, "port": self.overlay.port,
+                "urls": {w: f"{base}?w={w}" for w in ("all", "product", "subtitle", "alerts")}}
 
     def _run_loop(self) -> None:
         asyncio.set_event_loop(self.loop)
@@ -98,6 +121,7 @@ class Engine:
         return asyncio.run_coroutine_threadsafe(coro, self.loop)
 
     def emit(self, kind: str, data: dict) -> None:
+        self.overlay.publish(kind, data)
         try:
             self._emit(kind, data)
         except Exception:  # noqa: BLE001 - UI may be closing

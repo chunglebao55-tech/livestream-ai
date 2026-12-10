@@ -317,6 +317,26 @@
       </div>
 
       <div class="card">
+        <h2>Overlay hiển thị trên live (OBS / TikTok LIVE Studio)</h2>
+        <p class="hint">Hiện thẻ sản phẩm đang ghim, phụ đề câu AI trả lời, thông báo quà / follow / chốt đơn ngay trên hình live. Nền trong suốt.</p>
+        <div class="form-grid">
+          <label class="switch-row"><input type="checkbox" data-key="overlay_enabled"> Bật overlay</label>
+          <label>Cổng (port)<input type="number" data-key="overlay_port" min="1024" max="65000"></label>
+        </div>
+        <div class="overlay-links" id="overlayLinks"></div>
+        <div class="inline" style="margin-top:10px"><button class="btn" id="overlayTest" type="button">✨ Gửi thử lên overlay</button></div>
+        <details class="guide">
+          <summary>Cách thêm vào phần mềm live</summary>
+          <ol>
+            <li><b>OBS</b>: Sources → + → <b>Browser</b> → dán link → Width 1080, Height 1920 (live dọc) hoặc 1920×1080. Tick "Refresh browser when scene becomes active".</li>
+            <li>Muốn đặt từng phần ở chỗ riêng: thêm nhiều Browser source, mỗi cái dùng một link (Sản phẩm / Phụ đề / Thông báo) rồi kéo thả vị trí.</li>
+            <li><b>TikTok LIVE Studio</b>: thêm nguồn dạng <b>Link / Trang web</b> nếu bản của bạn có; nếu không, live qua OBS (OBS → Start Virtual Camera, rồi chọn camera "OBS Virtual Camera" trong TikTok LIVE Studio).</li>
+            <li>Chỉnh cỡ chữ: thêm <code>&amp;scale=1.5</code> vào cuối link. Ẩn câu kịch bản tự đọc khỏi phụ đề: thêm <code>&amp;script=0</code>.</li>
+          </ol>
+        </details>
+      </div>
+
+      <div class="card">
         <h2>Hiệu ứng âm thanh</h2>
         <div class="form-grid">
           <label class="switch-row"><input type="checkbox" data-key="sfx_enabled"> Tự phát hiệu ứng khi có sự kiện</label>

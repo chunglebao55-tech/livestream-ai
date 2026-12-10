@@ -404,8 +404,24 @@ function readForm() {
 }
 async function save() {
   settings = await api.save_settings(readForm());
+  renderOverlay(await api.overlay_info());
   toast("Đã lưu");
 }
+
+// ---------- overlay ----------
+const OL_LABEL = { all: "Tất cả", product: "Sản phẩm", subtitle: "Phụ đề AI", alerts: "Thông báo" };
+function renderOverlay(info) {
+  const box = $("#overlayLinks");
+  if (!info.running) { box.innerHTML = `<span class="hint">Overlay đang tắt.</span>`; return; }
+  box.innerHTML = Object.entries(info.urls).map(([k, u]) =>
+    `<div class="ol-row"><span>${OL_LABEL[k]}</span><code>${esc(u)}</code><button class="btn sm" data-copy="${esc(u)}">Copy</button></div>`).join("");
+}
+$("#overlayLinks").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-copy]");
+  if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.copy); toast("Đã copy link"); } catch { toast(b.dataset.copy); }
+});
+$("#overlayTest").addEventListener("click", () => { api.overlay_test(); toast("Đã gửi mẫu lên overlay"); });
 $$(".save-btn").forEach((b) => b.addEventListener("click", save));
 document.addEventListener("keydown", (e) => { if (e.ctrlKey && e.key === "s") { e.preventDefault(); save(); } });
 $("[data-key=rate]").addEventListener("input", (e) => ($("#rateVal").textContent = e.target.value));
@@ -573,6 +589,7 @@ window.addEventListener("pywebviewready", async () => {
   fillForm();
   showProvider();
   renderLicense(init.license);
+  renderOverlay(await api.overlay_info());
   renderDevices(init.devices, init.cable);
   renderStats(init.stats);
   api.move_pin(0, 0); // hiện sản phẩm đầu tiên trên thanh ghim

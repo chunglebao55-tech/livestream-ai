@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Livestream AI Overlay</title>
+<style>
+  :root { --accent: #ff2d6f; --accent2: #25f4ee; --purple: #7b2dff; --text: #fff; --s: 1; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: var(--text); }
+  .w { position: absolute; display: none; }
+  body[data-w="all"] .w, body[data-w="product"] #product, body[data-w="subtitle"] #subtitle,
+  body[data-w="alerts"] #alerts { display: block; }
+  body:not([data-w="all"]) .w { inset: 0; position: absolute; display: flex; align-items: center; justify-content: center; }
+  body:not([data-w="all"]) .w:not(#product):not(#subtitle):not(#alerts) { display: none; }
+  body[data-w="all"] #alerts { top: 4%; left: 0; right: 0; display: flex; justify-content: center; }
+  body[data-w="all"] #product { left: 3%; bottom: 32%; }
+  body[data-w="all"] #subtitle { left: 4%; right: 4%; bottom: 5%; display: flex; justify-content: center; }
+
+  /* product card */
+  .card { display: flex; align-items: center; gap: calc(14px * var(--s)); padding: calc(14px * var(--s)) calc(20px * var(--s));
+    background: linear-gradient(135deg, #1a1030ee, #0f1a2aee); border: 2px solid transparent; border-radius: calc(18px * var(--s));
+    background-clip: padding-box; box-shadow: 0 0 0 2px #ff2d6f88, 0 8px 30px #0008, 0 0 30px #7b2dff55;
+    transform: translateX(-120%); transition: transform .6s cubic-bezier(.2,1.4,.4,1); max-width: 80vw; }
+  .card.show { transform: none; }
+  .card .tag { font-weight: 800; font-size: calc(13px * var(--s)); line-height: 1; background: var(--accent); padding: 6px 10px; border-radius: 8px;
+    letter-spacing: 1px; animation: pulse 1.6s infinite; }
+  .card .name { font-weight: 800; font-size: calc(26px * var(--s)); line-height: 1.15; text-shadow: 0 2px 8px #000; }
+  .card .price { font-weight: 800; font-size: calc(30px * var(--s)); line-height: 1; color: var(--accent2); text-shadow: 0 0 14px #25f4ee99; margin-top: 4px; }
+  @keyframes pulse { 50% { filter: brightness(1.5); transform: scale(1.06); } }
+
+  /* subtitle */
+  .sub { max-width: 92vw; padding: calc(12px * var(--s)) calc(22px * var(--s)); border-radius: calc(16px * var(--s));
+    background: #000000b8; border-left: 5px solid var(--accent); box-shadow: 0 6px 24px #0009;
+    opacity: 0; transform: translateY(20px); transition: opacity .35s, transform .35s; }
+  .sub.show { opacity: 1; transform: none; }
+  .sub .q { font-size: calc(16px * var(--s)); color: #ffffffaa; margin-bottom: 4px; }
+  .sub .q b { color: var(--accent2); }
+  .sub .t { font-weight: 700; font-size: calc(26px * var(--s)); line-height: 1.3; text-shadow: 0 2px 6px #000; }
+
+  /* alerts */
+  .alerts { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .alert { display: flex; align-items: center; gap: 12px; padding: calc(12px * var(--s)) calc(24px * var(--s));
+    border-radius: 999px; font-weight: 800; font-size: calc(24px * var(--s)); line-height: 1; text-shadow: 0 2px 6px #0008;
+    background: linear-gradient(90deg, var(--purple), var(--accent)); box-shadow: 0 8px 30px #ff2d6f66;
+    animation: pop .5s cubic-bezier(.2,1.6,.4,1), out .4s 4.2s forwards; }
+  .alert.follow { background: linear-gradient(90deg, #1fa463, #25f4ee); }
+  .alert.order { background: linear-gradient(90deg, #ff8a00, #ff2d6f); }
+  .alert .ico { font-size: 1.4em; }
+  @keyframes pop { from { transform: scale(.3); opacity: 0; } }
+  @keyframes out { to { transform: translateY(-30px); opacity: 0; } }
+
+</style>
+</head>
+<body data-w="all">
+  <div class="w" id="alerts"><div class="alerts" id="alertList"></div></div>
+  <div class="w" id="product"><div class="card" id="card"><div class="tag">ĐANG BÁN</div><div><div class="name" id="pName"></div><div class="price" id="pPrice"></div></div></div></div>
+  <div class="w" id="subtitle"><div class="sub" id="sub"><div class="q" id="sq"></div><div class="t" id="st"></div></div></div>
+<script>
+const qs = new URLSearchParams(location.search);
+document.body.dataset.w = qs.get("w") || "all";
+document.documentElement.style.setProperty("--s", qs.get("scale") || "1");
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let subTimer;
+
+function pinned(d) {
+  if (!d.name) { $("#card").classList.remove("show"); return; }
+  $("#card").classList.remove("show");
+  setTimeout(() => { $("#pName").textContent = d.name; $("#pPrice").textContent = d.price || ""; $("#card").classList.add("show"); }, d.replay ? 0 : 350);
+}
+function reply(d) {
+  if (d.kind === "script" && qs.get("script") === "0") return;
+  const sub = $("#sub");
+  $("#sq").innerHTML = d.question && d.kind === "comment" ? `↪ <b>${esc(d.name)}</b>: ${esc(d.question)}` : "";
+  $("#st").textContent = "";
+  sub.classList.add("show");
+  const text = d.text || "";
+  let i = 0;
+  clearInterval(sub._type);
+  sub._type = setInterval(() => { $("#st").textContent = text.slice(0, ++i); if (i >= text.length) clearInterval(sub._type); }, 22);
+  clearTimeout(subTimer);
+  subTimer = setTimeout(() => sub.classList.remove("show"), Math.max(6000, text.length * 75));
+}
+const ICON = { gift: "🎁", follow: "💖", order: "🛒" };
+const VERB = { gift: "tặng", follow: "vừa follow", order: "chốt đơn" };
+function alertEv(d) {
+  if (!ICON[d.type]) return;
+  const el = document.createElement("div");
+  el.className = "alert " + d.type;
+  const what = d.type === "gift" ? ` ${esc(d.text)}` : "";
+  el.innerHTML = `<span class="ico">${ICON[d.type]}</span><span>${esc(d.name)} ${VERB[d.type]}${what}</span>`;
+  $("#alertList").appendChild(el);
+  while ($("#alertList").children.length > 3) $("#alertList").firstChild.remove();
+  setTimeout(() => el.remove(), 4700);
+}
+function connect() {
+  const es = new EventSource("/events");
+  es.onmessage = (m) => {
+    const { type, data } = JSON.parse(m.data);
+    if (type === "pinned") pinned(data);
+    else if (type === "reply") reply(data);
+    else if (type === "event" && !data.replay) alertEv(data);
+  };
+  es.onerror = () => { es.close(); setTimeout(connect, 2000); };
+}
+connect();
+</script>
+</body>
+</html>

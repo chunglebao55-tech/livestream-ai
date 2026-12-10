@@ -12,6 +12,8 @@ APP_NAME = "LivestreamAI"
 
 DEFAULT_SETTINGS: dict = {
     "window": {},  # vị trí/cỡ cửa sổ lần trước {x, y, w, h}
+    "overlay_enabled": True,
+    "overlay_port": 17890,
     "license_key": "",
     "trial_started": 0,
     # Kết nối
