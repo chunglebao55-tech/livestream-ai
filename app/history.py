@@ -24,6 +24,35 @@ def log_comment(platform: str, name: str, text: str, is_question: bool) -> None:
         pass
 
 
+GENERIC_NAMES = {"khách", "khách facebook", "khách test", "bạn", "user", ""}
+
+
+def _records(day: date):
+    path = _dir() / f"{day:%Y-%m-%d}.jsonl"
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            yield json.loads(line)
+        except json.JSONDecodeError:
+            continue
+
+
+def known_names(days: int = 30) -> set[str]:
+    """Commenters seen on previous days (not today): used to greet returning customers."""
+    names = set()
+    for i in range(1, days + 1):
+        for rec in _records(date.today() - timedelta(days=i)) or []:
+            n = (rec.get("n") or "").strip()
+            if rec.get("p") != "test" and n.lower() not in GENERIC_NAMES:
+                names.add(n)
+    return names
+
+
+def questions_since(ts: float) -> list[str]:
+    return [rec["c"] for rec in _records(date.today()) or [] if rec.get("q") and rec.get("t", 0) >= ts]
+
+
 def recent_questions(days: int = 7, limit: int = 400) -> tuple[list[str], int]:
     """Most recent question-like comments (deduplicated), plus how many were found in total."""
     found: list[str] = []

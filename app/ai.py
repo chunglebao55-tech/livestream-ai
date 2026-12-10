@@ -32,10 +32,12 @@ def build_system_prompt(s: dict) -> str:
             if p.get("desc"):
                 line += f" | {p['desc']}"
             lines.append(line)
+    lang = ("bằng đúng ngôn ngữ mà khách dùng trong bình luận (khách viết tiếng Anh thì trả lời tiếng Anh, "
+            "tiếng Việt thì tiếng Việt...)") if s.get("reply_language") == "auto" else "bằng tiếng Việt"
     lines.append(
         "\nBạn đang trả lời bình luận trong một buổi livestream bán hàng (TikTok, Facebook, Shopee...). "
         "Câu trả lời sẽ được đọc to bằng giọng nói, nên:\n"
-        f"- Viết bằng tiếng Việt, tối đa khoảng {s.get('max_reply_chars', 220)} ký tự, 1-2 câu.\n"
+        f"- Viết {lang}, tối đa khoảng {s.get('max_reply_chars', 220)} ký tự, 1-2 câu.\n"
         "- Không dùng markdown, emoji, ký hiệu đặc biệt, danh sách hay đường link.\n"
         "- Gọi tên người bình luận khi phù hợp.\n"
         "- Chỉ dùng thông tin sản phẩm và shop ở trên. Nếu không biết, mời khách nhắn tin cho shop hoặc chờ người dẫn trả lời; không bịa giá, chính sách hay thông số.\n"
@@ -240,6 +242,17 @@ class AIResponder:
         )
         data = await self._ask_json(s, prompt, schema)
         return (data or {}).get("groups", [])
+
+    async def review_session(self, s: dict, report: dict) -> str | None:
+        system = ("Bạn là chuyên gia livestream bán hàng ở Việt Nam. Nhận xét ngắn gọn, thực tế, bằng tiếng Việt, "
+                  "dạng gạch đầu dòng, không quá 12 dòng.")
+        prompt = (
+            "Số liệu buổi live vừa rồi (JSON):\n" + json.dumps(report, ensure_ascii=False)[:15000] +
+            "\n\nHãy viết: 1) 2-3 điểm tốt, 2) 2-3 vấn đề cần cải thiện (dựa trên câu hỏi khách hay hỏi, "
+            "tỷ lệ chốt đơn trên bình luận, sản phẩm bán chạy), 3) 3 việc cụ thể nên làm ở buổi live sau "
+            "(ví dụ thêm quy tắc trả lời nhanh nào, ghim sản phẩm nào lâu hơn)."
+        )
+        return await self._complete(s, system, prompt, effort="medium")
 
     async def reply_comment(
         self, s: dict, nickname: str, comment: str, recent: list[str], pinned: str | None = None

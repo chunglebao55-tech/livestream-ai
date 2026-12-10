@@ -192,7 +192,7 @@ window.onBackend = ({ type, data }) => {
     case "stats": renderStats(data); break;
     case "queue": $("#qSize").textContent = data.size; break;
     case "comment":
-      pushFeed($("#commentFeed"), `<span class="t">${esc(data.time)}</span><span class="plat ${esc(data.platform)}">${esc(PLAT_LABEL[data.platform] || data.platform)}</span><span class="who">${esc(data.name)}</span>${esc(data.text)}`);
+      pushFeed($("#commentFeed"), `<span class="t">${esc(data.time)}</span><span class="plat ${esc(data.platform)}">${esc(PLAT_LABEL[data.platform] || data.platform)}</span>${data.regular ? '<span class="badge-regular">quen</span>' : ""}<span class="who">${esc(data.name)}</span>${esc(data.text)}`);
       break;
     case "source": setSource(data); break;
     case "event":
@@ -580,6 +580,7 @@ window.addEventListener("pywebviewready", async () => {
   $("#curVersion").textContent = "v" + init.version;
   setTimeout(() => checkUpdate(false), 1500);
   $("#voiceSelect").innerHTML = init.voices.map((v) => `<option value="${esc(v.id)}">${esc(v.label)}</option>`).join("");
+  $("#foreignVoice").innerHTML = init.foreign_voices.map((v) => `<option value="${esc(v.id)}">${esc(v.label)}</option>`).join("");
   renderSfx(init.sfx);
   renderDevices(init.devices, init.cable);
   $("#fbToken").value = settings.fb_page_token || "";
@@ -594,4 +595,64 @@ window.addEventListener("pywebviewready", async () => {
   renderStats(init.stats);
   api.move_pin(0, 0); // hiện sản phẩm đầu tiên trên thanh ghim
   log("Sẵn sàng. Nhập tên TikTok đang live rồi bấm Kết nối, hoặc gửi bình luận thử.", "success");
+});
+
+
+// ---------- báo cáo buổi live ----------
+let lastReport = null, lastReview = "";
+function reportHtml(r, review) {
+  const st = r.stats;
+  const conv = st.comments ? ((st.orders / st.comments) * 100).toFixed(1) : "0";
+  const tile = (label, v) => `<div class="stat"><div class="stat-label">${label}</div><div class="stat-val">${v}</div></div>`;
+  const list = (items, fn, empty) => items.length ? `<ol>${items.map(fn).join("")}</ol>` : `<p class="hint">${empty}</p>`;
+  return `
+    <div class="hint">Bắt đầu ${esc(r.started)} · ${r.duration_min} phút</div>
+    <div class="rp-grid">
+      ${tile("Bình luận", fmt(st.comments))}${tile("Người bình luận", fmt(r.unique_commenters))}
+      ${tile("Chốt đơn", fmt(st.orders))}${tile("Tỷ lệ chốt / bình luận", conv + "%")}
+      ${tile("AI đã trả lời", fmt(st.replies))}${tile("Người xem cao nhất", fmt(r.peak_viewers))}
+      ${tile("Quà", fmt(st.gifts))}${tile("Follow mới", fmt(st.follows))}
+    </div>
+    <div class="rp-cols">
+      <div class="rp-sec"><h3>🛒 Chốt đơn (${r.orders.length})</h3>${list(r.orders, (o) => `<li>${esc(o.time)} · <b>${esc(o.name)}</b>${o.product ? " · " + esc(o.product) : ""}</li>`, "Chưa có đơn.")}</div>
+      <div class="rp-sec"><h3>🔥 Sản phẩm được chốt nhiều</h3>${list(r.orders_by_product, ([n, c]) => `<li>${esc(n)}: <b>${c}</b> đơn</li>`, "Chưa có dữ liệu (cần bật Live tự động để biết sản phẩm đang ghim).")}</div>
+      <div class="rp-sec"><h3>💬 Khách tương tác nhiều nhất</h3>${list(r.top_commenters, ([n, c]) => `<li>${esc(n)}: ${c} bình luận</li>`, "Chưa có.")}</div>
+      <div class="rp-sec"><h3>🎁 Khách tặng quà</h3>${list(r.top_gifters, ([n, d]) => `<li>${esc(n)}: ${d} kim cương</li>`, "Chưa có.")}</div>
+      <div class="rp-sec"><h3>⭐ Khách quen quay lại (${r.returning.length})</h3><p>${r.returning.map(esc).join(", ") || '<span class="hint">Chưa có.</span>'}</p></div>
+      <div class="rp-sec"><h3>❓ Câu hỏi trong buổi (${r.questions.length})</h3>${list(r.questions.slice(-15), (q) => `<li>${esc(q)}</li>`, "Chưa có.")}</div>
+    </div>
+    ${review ? `<div class="rp-sec"><h3>🤖 AI nhận xét</h3><div class="rp-ai">${esc(review)}</div></div>` : ""}`;
+}
+async function openReport() {
+  lastReport = await api.session_report();
+  $("#reportBody").innerHTML = reportHtml(lastReport, lastReview);
+  $("#reportModal").classList.remove("hidden");
+}
+$("#btnReport").addEventListener("click", openReport);
+$("#reportClose").addEventListener("click", () => $("#reportModal").classList.add("hidden"));
+$("#reportModal").addEventListener("click", (e) => { if (e.target.id === "reportModal") $("#reportModal").classList.add("hidden"); });
+$("#reportAi").addEventListener("click", async () => {
+  const b = $("#reportAi");
+  b.disabled = true; b.textContent = "AI đang phân tích...";
+  const r = await api.review_session();
+  b.disabled = false; b.textContent = "🤖 AI nhận xét & gợi ý";
+  if (!r.ok) { toast(r.error); return; }
+  lastReview = r.text;
+  await openReport();
+});
+$("#reportSave").addEventListener("click", async () => {
+  const css = [...document.styleSheets].map((sh) => { try { return [...sh.cssRules].map((c) => c.cssText).join("\n"); } catch { return ""; } }).join("\n");
+  const doc = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Báo cáo live ${esc(lastReport.started)}</title>
+    <style>${css} body{overflow:auto;height:auto;padding:24px;max-width:960px;margin:auto} .modal-body{overflow:visible}</style></head>
+    <body><h1>📊 Báo cáo buổi live</h1><div class="modal-body">${reportHtml(lastReport, lastReview)}</div></body></html>`;
+  const r = await api.save_report(doc);
+  log(`Đã lưu báo cáo: ${r.path}`, "success");
+  toast("Đã lưu vào Documents\Livestream AI - Bao cao");
+  api.open_path(r.path.replace(/[\/][^\/]+$/, ""));
+});
+$("#reportNew").addEventListener("click", async () => {
+  if (!confirm("Bắt đầu phiên live mới? Số liệu hiện tại sẽ được đặt lại (nhớ Lưu báo cáo trước).")) return;
+  await api.new_session();
+  lastReview = "";
+  await openReport();
 });

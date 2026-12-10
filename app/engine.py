@@ -18,7 +18,7 @@ from .facebook_source import FacebookSource
 from .overlay import OverlayServer
 from .tiktok_source import TikTokSource
 from .web_source import WebSource
-from .tts import synthesize
+from .tts import is_vietnamese, synthesize
 
 QUESTION_HINTS = (
     "?", "không", "ko", "k ", "khong", "bao nhiêu", "bn", "giá", "gia", "sao", "gì", "gi ",
@@ -58,6 +58,10 @@ class Engine:
         self.stats = {"comments": 0, "replies": 0, "likes": 0, "gifts": 0, "follows": 0, "viewers": 0, "orders": 0}
         self.audio = AudioOut(settings)
         self.overlay = OverlayServer()
+        # Phiên live (cho báo cáo) + khách quen
+        self.session = self._new_session()
+        self._known_names = history.known_names()
+        self._greeted: set[str] = set()
         self._last_activity = time.monotonic()
         self._started = threading.Event()
         # Live tự động + ghim sản phẩm
@@ -261,6 +265,49 @@ class Engine:
         groups = self.call(self.ai.summarize_faq(self.settings.all(), questions)).result(timeout=180)
         return {"groups": groups, "total": total}
 
+    # ---------- phiên live & báo cáo ----------
+    @staticmethod
+    def _new_session() -> dict:
+        return {"started": time.time(), "commenters": {}, "orders": [], "gifts": [], "returning": [],
+                "peak_viewers": 0}
+
+    def new_session(self) -> None:
+        self.session = self._new_session()
+        self.stats.update({k: 0 for k in self.stats})
+        self._greeted.clear()
+        self._known_names = history.known_names()
+        self.emit("stats", self.stats)
+        self.log("Đã bắt đầu phiên live mới (số liệu báo cáo được đặt lại).", "success")
+
+    def session_report(self) -> dict:
+        ses = self.session
+        mins = int((time.time() - ses["started"]) // 60)
+        top = sorted(ses["commenters"].items(), key=lambda kv: kv[1], reverse=True)[:10]
+        gifters: dict[str, int] = {}
+        for g in ses["gifts"]:
+            gifters[g["name"]] = gifters.get(g["name"], 0) + max(1, g["diamonds"])
+        products: dict[str, int] = {}
+        for o in ses["orders"]:
+            if o["product"]:
+                products[o["product"]] = products.get(o["product"], 0) + 1
+        return {
+            "started": time.strftime("%H:%M %d/%m/%Y", time.localtime(ses["started"])),
+            "duration_min": mins,
+            "stats": dict(self.stats),
+            "peak_viewers": ses["peak_viewers"],
+            "unique_commenters": len(ses["commenters"]),
+            "top_commenters": top,
+            "orders": ses["orders"],
+            "orders_by_product": sorted(products.items(), key=lambda kv: kv[1], reverse=True),
+            "top_gifters": sorted(gifters.items(), key=lambda kv: kv[1], reverse=True)[:10],
+            "returning": ses["returning"],
+            "questions": history.questions_since(ses["started"])[-60:],
+        }
+
+    def review_session(self, report: dict) -> str:
+        """Blocking: AI comments on the session and suggests improvements."""
+        return self.call(self.ai.review_session(self.settings.all(), report)).result(timeout=180) or ""
+
     def refresh_pin(self) -> None:
         self.loop.call_soon_threadsafe(self._emit_pin)
 
@@ -303,6 +350,7 @@ class Engine:
         elif kind == "viewers":
             if data.get("count") is not None:
                 self.stats["viewers"] = data["count"]
+                self.session["peak_viewers"] = max(self.session["peak_viewers"], data["count"] or 0)
                 self.emit("stats", self.stats)
         elif kind == "like":
             self.stats["likes"] = data.get("total") or self.stats["likes"] + (data.get("count") or 1)
@@ -314,6 +362,8 @@ class Engine:
             self.emit("stats", self.stats)
             label = f"{data['gift']} x{data['count']}" if data.get("count", 1) > 1 else data["gift"]
             self.emit("event", {"type": "gift", "name": data["name"], "text": label})
+            self.session["gifts"].append({"name": data["name"], "gift": label, "diamonds": data.get("diamonds") or 0,
+                                          "time": time.strftime("%H:%M")})
             big = (data.get("diamonds") or 0) >= int(s.get("big_gift_diamonds") or 99)
             self.play_sfx(s["sfx_gift_big"] if big else s["sfx_gift"])
             if s["thank_gifts"]:
@@ -336,20 +386,34 @@ class Engine:
             return
         self.stats["comments"] += 1
         self.emit("stats", self.stats)
-        self.emit("comment", {"name": name, "text": text, "platform": platform, "time": time.strftime("%H:%M:%S")})
+        regular = name in self._known_names
+        self.emit("comment", {"name": name, "text": text, "platform": platform, "regular": regular,
+                              "time": time.strftime("%H:%M:%S")})
         self.recent.append(f"{name}: {text}")
         self._last_activity = time.monotonic()
+        self.session["commenters"][name] = self.session["commenters"].get(name, 0) + 1
+        if regular and name not in self._greeted:
+            self._greeted.add(name)
+            self.session["returning"].append(name)
+            if s.get("welcome_back"):
+                greet = (s.get("welcome_back_template") or "").replace("{name}", name)
+                if greet:
+                    await self._enqueue(Job("welcome", name, reply=greet))
 
         folded = _fold(text)
         blocked = [w.strip() for w in (s.get("blocked_words") or "").split(",") if w.strip()]
         if any(_fold(w) in folded for w in blocked):
             return
-        is_question = any(_fold(h) in folded + " " for h in QUESTION_HINTS)
+        is_order = self._is_order(s, folded)
+        is_question = not is_order and any(_fold(h) in folded + " " for h in QUESTION_HINTS)
         history.log_comment(platform, name, text, is_question)
-        if self._is_order(s, folded):
+        if is_order:
             self.stats["orders"] += 1
             self.emit("stats", self.stats)
             self.emit("event", {"type": "order", "name": name, "text": f"chốt đơn: {text}"})
+            self.session["orders"].append({"name": name, "text": text, "platform": platform,
+                                           "product": (self._pinned() or {}).get("name", ""),
+                                           "time": time.strftime("%H:%M")})
             self.play_sfx(s["sfx_order"])
             if s["thank_orders"]:
                 await self._enqueue(Job("order", name, text, reply=s["order_template"].replace("{name}", name)), force=True)
@@ -442,7 +506,10 @@ class Engine:
 
     async def _say(self, text: str) -> None:
         s = self.settings.all()
-        mp3 = await synthesize(text, s["voice"], s["rate"], s["volume"])
+        voice = s["voice"]
+        if s.get("reply_language") == "auto" and not is_vietnamese(text):
+            voice = s.get("foreign_voice") or "en-US-AvaMultilingualNeural"
+        mp3 = await synthesize(text, voice, s["rate"], s["volume"])
         if not mp3:
             return
         samples, sr = decode(mp3)

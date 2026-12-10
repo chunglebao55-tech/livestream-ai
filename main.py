@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import threading
 import time
@@ -13,7 +14,7 @@ from app import __version__, audio, license, updater
 from app.ai import describe_error
 from app.config import Settings
 from app.engine import Engine
-from app.tts import VOICES
+from app.tts import FOREIGN_VOICES, VOICES
 
 
 def resource_path(rel: str) -> str:
@@ -64,7 +65,7 @@ class Api:
 
     def init(self):
         s = self._settings.all()
-        return {"version": __version__, "settings": s, "voices": VOICES, "stats": self._engine.stats,
+        return {"version": __version__, "settings": s, "voices": VOICES, "foreign_voices": FOREIGN_VOICES, "stats": self._engine.stats,
                 "sfx": audio.list_sfx(), "devices": audio.output_devices(), "cable": audio.find_cable(),
                 "license": self.license_status()}
 
@@ -94,6 +95,32 @@ class Api:
         self._engine.refresh_pin()
         self._engine.apply_overlay()
         return result
+
+    # ---------- báo cáo ----------
+    def session_report(self):
+        return self._engine.session_report()
+
+    def new_session(self):
+        self._engine.new_session()
+
+    def review_session(self):
+        try:
+            return {"ok": True, "text": self._engine.review_session(self._engine.session_report())}
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": describe_error(exc)}
+
+    def save_report(self, html: str):
+        folder = Path.home() / "Documents" / "Livestream AI - Bao cao"
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"bao-cao-{time.strftime('%Y-%m-%d_%H%M')}.html"
+        path.write_text(html, encoding="utf-8")
+        return {"ok": True, "path": str(path)}
+
+    def open_path(self, path: str):
+        """Only called from a user click: open a saved report/folder with the default app."""
+        p = Path(path)
+        if p.exists() and sys.platform == "win32":
+            os.startfile(p)  # noqa: S606
 
     def overlay_info(self):
         return self._engine.overlay_info()

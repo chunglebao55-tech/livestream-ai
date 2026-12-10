@@ -51,6 +51,7 @@
         </div>
         <div class="head-actions">
           <label class="switch"><input type="checkbox" id="pauseAi"><span></span>Tạm dừng AI</label>
+          <button class="btn ghost" id="btnReport" title="Báo cáo buổi live">📊 Báo cáo</button>
           <button class="btn ghost" id="btnSkip" title="Bỏ qua câu đang đọc">⏭ Bỏ qua</button>
           <button class="btn ghost" id="btnClearQ">Xóa hàng đợi (<span id="qSize">0</span>)</button>
         </div>
@@ -276,6 +277,14 @@
               <option value="high">Cao</option>
             </select></label>
           <label>Độ dài trả lời tối đa (ký tự)<input type="number" data-key="max_reply_chars" min="60" max="600"></label>
+          <label>Ngôn ngữ trả lời
+            <select data-key="reply_language">
+              <option value="vi">Luôn tiếng Việt</option>
+              <option value="auto">Theo ngôn ngữ của khách (khách nước ngoài)</option>
+            </select></label>
+          <label>Giọng đọc câu tiếng nước ngoài<select data-key="foreign_voice" id="foreignVoice"></select></label>
+          <label class="switch-row"><input type="checkbox" data-key="welcome_back"> Chào khách quen quay lại (đã bình luận ở buổi trước)</label>
+          <label>Câu chào khách quen<input data-key="welcome_back_template"></label>
           <label>Từ cấm (cách nhau dấu phẩy)<input data-key="blocked_words" placeholder="VD: lừa đảo, spam"></label>
         </div>
       </div>
@@ -369,6 +378,17 @@
       </div>
     </section>
   </main>
+</div>
+<div class="modal hidden" id="reportModal">
+  <div class="modal-box">
+    <div class="modal-head"><h1>📊 Báo cáo buổi live</h1><button class="btn ghost sm" id="reportClose">✕</button></div>
+    <div class="modal-body" id="reportBody"></div>
+    <div class="modal-foot">
+      <button class="btn" id="reportAi">🤖 AI nhận xét & gợi ý</button>
+      <button class="btn" id="reportSave">💾 Lưu báo cáo</button>
+      <button class="btn danger" id="reportNew" title="Đặt lại số liệu để bắt đầu buổi live mới">🔄 Bắt đầu phiên mới</button>
+    </div>
+  </div>
 </div>
 <div class="lock hidden" id="lockScreen">
   <div class="lock-box">

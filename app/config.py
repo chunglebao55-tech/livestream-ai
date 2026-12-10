@@ -34,6 +34,11 @@ DEFAULT_SETTINGS: dict = {
     "effort": "low",
     "reply_mode": "all",  # all | questions
     "max_reply_chars": 220,
+    "reply_language": "vi",  # vi = luôn tiếng Việt | auto = theo ngôn ngữ của khách
+    "foreign_voice": "en-US-AvaMultilingualNeural",  # giọng đọc câu không phải tiếng Việt
+    # Khách quen
+    "welcome_back": True,
+    "welcome_back_template": "Chào {name} quay lại với shop nha, lâu quá không gặp!",
     # Hàng đợi
     "cooldown_sec": 2,
     "max_queue": 15,
