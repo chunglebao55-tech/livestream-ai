@@ -379,7 +379,25 @@ $("[data-key=rate]").addEventListener("input", (e) => ($("#rateVal").textContent
 $("[data-key=volume]").addEventListener("input", (e) => ($("#volVal").textContent = e.target.value));
 $("[data-key=sfx_volume]").addEventListener("input", (e) => ($("#sfxVolVal").textContent = e.target.value));
 $("#testVoice").addEventListener("click", async () => { await save(); api.test_voice(); });
-$("#testAi").addEventListener("click", async () => { await save(); log("Đang kiểm tra kết nối Claude..."); api.test_ai(); });
+const PROVIDER_NAME = { gemini: "Gemini", openai: "ChatGPT", claude: "Claude" };
+function showProvider() {
+  const p = $("#aiProvider").value;
+  $$(".prov").forEach((el) => el.classList.toggle("show", el.classList.contains("prov-" + p)));
+  $("#modelList").innerHTML = "";
+}
+$("#aiProvider").addEventListener("change", showProvider);
+$$(".testAi").forEach((b) => b.addEventListener("click", async () => {
+  await save();
+  log(`Đang kiểm tra kết nối ${PROVIDER_NAME[$("#aiProvider").value]}...`);
+  api.test_ai();
+}));
+$$(".loadModels").forEach((b) => b.addEventListener("click", async () => {
+  await save();
+  const r = await api.list_models($("#aiProvider").value);
+  if (!r.ok) { toast(r.error); return; }
+  $("#modelList").innerHTML = r.models.map((m) => `<option value="${esc(m)}">`).join("");
+  toast(`Có ${r.models.length} model. Bấm vào ô Model để chọn (để trống = ${r.models[0] || "tự chọn"}).`);
+}));
 
 function emptyRow(list, text) {
   if (!list.children.length) list.innerHTML = `<div class="empty">${text}</div>`;
@@ -453,6 +471,57 @@ function renderRules() {
 $("#addProduct").addEventListener("click", () => addProductRow());
 $("#addRule").addEventListener("click", () => addRuleRow());
 
+// ---------- sản phẩm từ link ----------
+$("#toggleFromLink").addEventListener("click", () => $("#fromLinkCard").classList.toggle("hidden"));
+$("#plGo").addEventListener("click", async () => {
+  const url = $("#plUrl").value.trim(), text = $("#plText").value.trim();
+  if (!url && !text) { toast("Nhập link hoặc dán mô tả"); return; }
+  const b = $("#plGo");
+  b.disabled = true;
+  b.textContent = "AI đang đọc trang...";
+  const r = await api.product_from(url, text);
+  b.disabled = false;
+  b.textContent = "✨ AI đọc và thêm sản phẩm";
+  if (!r.ok) { toast(r.error); log(r.error, "error"); return; }
+  const p = r.product;
+  addProductRow({ name: p.name, price: p.price, desc: p.desc, script: (p.script || []).join("\n") });
+  await save();
+  $("#plUrl").value = "";
+  $("#plText").value = "";
+  toast(`Đã thêm: ${p.name}`);
+  $("#productList").lastElementChild.scrollIntoView({ behavior: "smooth", block: "center" });
+});
+
+// ---------- câu hỏi hay gặp ----------
+$("#faqGo").addEventListener("click", async () => {
+  const b = $("#faqGo");
+  b.disabled = true;
+  b.textContent = "AI đang tổng hợp...";
+  const r = await api.faq();
+  b.disabled = false;
+  b.textContent = "🤖 AI tổng hợp từ bình luận 7 ngày qua";
+  const list = $("#faqList");
+  if (!r.ok) { toast(r.error); return; }
+  if (!r.groups.length) { list.innerHTML = `<div class="empty">Chưa có câu hỏi nào được lưu. Live thêm rồi quay lại nhé.</div>`; return; }
+  list.innerHTML = `<div class="hint">Từ ${r.total} câu hỏi:</div>` + r.groups.map((g, i) => `
+    <div class="faq">
+      <div class="q">${esc(g.question)}</div><div class="n">${g.count} lần</div>
+      <div class="k">Từ khóa: <b>${esc(g.keywords)}</b></div>
+      <div class="a">Trả lời gợi ý: <b>${esc(g.answer || "(thiếu thông tin, bạn tự điền)")}</b></div>
+      <div><button class="btn sm" data-faq="${i}">+ Thêm thành quy tắc</button></div>
+    </div>`).join("");
+  list.onclick = async (e) => {
+    const btn = e.target.closest("[data-faq]");
+    if (!btn) return;
+    const g = r.groups[+btn.dataset.faq];
+    addRuleRow({ keywords: g.keywords, answer: g.answer });
+    await save();
+    btn.disabled = true;
+    btn.textContent = "✓ Đã thêm";
+    toast(g.answer ? "Đã thêm quy tắc" : "Đã thêm, nhớ điền câu trả lời ở danh sách Quy tắc");
+  };
+});
+
 // ---------- boot ----------
 window.addEventListener("pywebviewready", async () => {
   api = window.pywebview.api;
@@ -469,6 +538,7 @@ window.addEventListener("pywebviewready", async () => {
   $("#webUrl").value = settings.web_url || "";
   renderTaught();
   fillForm();
+  showProvider();
   renderDevices(init.devices, init.cable);
   renderStats(init.stats);
   api.move_pin(0, 0); // hiện sản phẩm đầu tiên trên thanh ghim

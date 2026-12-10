@@ -15,6 +15,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Awaitable, Callable
 from urllib.parse import urlparse
@@ -124,6 +125,29 @@ PAGE_JS = r"""
   return 'ok';
 })()
 """
+
+
+PAGE_TEXT_JS = r"""
+(() => {
+  const meta = (n) => (document.querySelector(`meta[property="${n}"],meta[name="${n}"]`) || {}).content || '';
+  const ld = [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent).join('\n').slice(0, 6000);
+  return ['TITLE: ' + document.title,
+          'META: ' + [meta('og:title'), meta('og:description'), meta('description'), meta('product:price:amount')].filter(Boolean).join(' | '),
+          'JSON-LD: ' + ld,
+          'TEXT: ' + (document.body ? document.body.innerText : '').slice(0, 15000)].join('\n');
+})()
+"""
+
+
+async def _load_text(cdp: "CDP") -> str:
+    for _ in range(40):  # wait up to ~20s for load
+        if await cdp.evaluate("document.readyState") == "complete":
+            break
+        await asyncio.sleep(0.5)
+    await asyncio.sleep(2.5)  # let client-side rendering fill in prices/descriptions
+    await cdp.evaluate("window.scrollTo(0, document.body ? document.body.scrollHeight / 2 : 0)")
+    await asyncio.sleep(1)
+    return await cdp.evaluate(PAGE_TEXT_JS) or ""
 
 
 def platform_of(host: str) -> str:
@@ -276,6 +300,54 @@ class WebSource:
         cdp = CDP()
         await cdp.open(target["webSocketDebuggerUrl"])
         return cdp
+
+    async def page_text(self, url: str) -> str:
+        """Visible text of a product page. Uses the app browser (logged in) if open, else a hidden one."""
+        if self.browser_open:
+            target = await self._http("PUT", f"/json/new?{url}")
+            cdp = CDP()
+            try:
+                await cdp.open(target["webSocketDebuggerUrl"])
+                return await _load_text(cdp)
+            finally:
+                await cdp.close()
+                try:
+                    async with httpx.AsyncClient(timeout=5) as c:
+                        await c.get(f"http://127.0.0.1:{self.port}/json/close/{target['id']}")
+                except Exception:  # noqa: BLE001
+                    pass
+        exe = find_browser()
+        if not exe:
+            raise RuntimeError("Không tìm thấy Microsoft Edge hoặc Google Chrome trên máy.")
+        port = _free_port()
+        profile = tempfile.mkdtemp(prefix="lsai-headless-")
+        proc = subprocess.Popen([exe, "--headless=new", f"--remote-debugging-port={port}",
+                                 f"--user-data-dir={profile}", "--no-first-run", "--window-size=1280,2000", url],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        cdp = CDP()
+        try:
+            async with httpx.AsyncClient(timeout=3) as c:
+                for _ in range(40):
+                    await asyncio.sleep(0.25)
+                    try:
+                        pages = (await c.get(f"http://127.0.0.1:{port}/json/list")).json()
+                        page = next((p for p in pages if p.get("type") == "page"), None)
+                        if page:
+                            break
+                    except Exception:  # noqa: BLE001
+                        continue
+                else:
+                    raise RuntimeError("Không mở được trình duyệt ẩn.")
+            await cdp.open(page["webSocketDebuggerUrl"])
+            return await _load_text(cdp)
+        finally:
+            await cdp.close()
+            proc.terminate()
+            try:
+                proc.wait(5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+            shutil.rmtree(profile, ignore_errors=True)
 
     async def teach(self, tab_id: str) -> dict | None:
         cdp = await self._attach(tab_id)

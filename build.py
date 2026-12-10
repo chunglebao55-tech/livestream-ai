@@ -22,6 +22,7 @@ args = [
     "--collect-all=TikTokLive",
     "--collect-all=edge_tts",
     "--collect-submodules=webview",
+    "--collect-submodules=google.genai",
 ]
 if os.path.exists("icon.ico") and sys.platform == "win32":
     args.append("--icon=icon.ico")

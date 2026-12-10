@@ -1,9 +1,17 @@
 """Generate livestream replies with Claude."""
 from __future__ import annotations
 
+import json
+import os
+import re
+
 import anthropic
 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
+
+
+class MissingKey(Exception):
+    pass
 
 
 def build_system_prompt(s: dict) -> str:
@@ -36,36 +44,202 @@ def build_system_prompt(s: dict) -> str:
     return "\n".join(x for x in lines if x)
 
 
+PROVIDERS = {
+    "claude": {"label": "Claude (Anthropic)", "key": "anthropic_api_key", "model": "model"},
+    "openai": {"label": "ChatGPT (OpenAI)", "key": "openai_api_key", "model": "openai_model"},
+    "gemini": {"label": "Gemini (Google)", "key": "gemini_api_key", "model": "gemini_model"},
+}
+_OPENAI_SKIP = ("audio", "realtime", "search", "transcribe", "tts", "image", "instruct", "codex", "embedding", "moderation")
+_GEMINI_SKIP = ("image", "tts", "audio", "live", "embedding", "aqa", "robotics", "computer", "native")
+
+
 class AIResponder:
     def __init__(self) -> None:
-        self._client: anthropic.AsyncAnthropic | None = None
-        self._key: str | None = None
+        self._clients: dict[tuple, object] = {}
+        self._auto_models: dict[tuple, str] = {}
 
-    def _get_client(self, api_key: str) -> anthropic.AsyncAnthropic:
-        if self._client is None or self._key != api_key:
-            # Empty key -> SDK falls back to ANTHROPIC_API_KEY / `ant auth login` profile.
-            self._client = anthropic.AsyncAnthropic(api_key=api_key or None, timeout=60.0)
-            self._key = api_key
-        return self._client
+    # ---------- clients ----------
+    def _client(self, provider: str, key: str):
+        ck = (provider, key)
+        if ck not in self._clients:
+            if provider == "claude":
+                # Empty key -> SDK falls back to ANTHROPIC_API_KEY / `ant auth login` profile.
+                self._clients[ck] = anthropic.AsyncAnthropic(api_key=key or None, timeout=60.0)
+            elif provider == "openai":
+                import openai
+                if not key and not os.environ.get("OPENAI_API_KEY"):
+                    raise MissingKey()
+                self._clients[ck] = openai.AsyncOpenAI(api_key=key or None, timeout=60.0)
+            else:
+                from google import genai
+                if not key and not (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")):
+                    raise MissingKey()
+                self._clients[ck] = genai.Client(api_key=key or None)
+        return self._clients[ck]
+
+    async def _model(self, provider: str, s: dict, client) -> str:
+        chosen = (s.get(PROVIDERS[provider]["model"]) or "").strip()
+        if chosen:
+            return chosen
+        if provider == "claude":
+            return "claude-opus-5-5"
+        ck = (provider, s.get(PROVIDERS[provider]["key"], ""))
+        if ck not in self._auto_models:
+            models = await self.list_models(provider, s)
+            if not models:
+                raise RuntimeError("Key này không dùng được model nào.")
+            self._auto_models[ck] = models[0]
+        return self._auto_models[ck]
+
+    async def list_models(self, provider: str, s: dict) -> list[str]:
+        """Chat models the key can use, best default first (fast 'mini'/'flash' tier, newest first)."""
+        key = (s.get(PROVIDERS[provider]["key"]) or "").strip()
+        client = self._client(provider, key)
+        if provider == "claude":
+            ids = [m.id async for m in client.models.list()]
+            return sorted(ids, key=lambda m: ("opus" not in m, m), reverse=False)
+        if provider == "openai":
+            models = [m async for m in client.models.list()]
+            chat = [m for m in models if m.id.startswith(("gpt-", "o")) and not any(x in m.id for x in _OPENAI_SKIP)]
+            chat.sort(key=lambda m: m.created, reverse=True)
+            fast = [m.id for m in chat if "mini" in m.id and "nano" not in m.id]
+            return fast + [m.id for m in chat if m.id not in fast]
+        pager = await client.aio.models.list()
+        names = []
+        async for m in pager:
+            name = (m.name or "").removeprefix("models/")
+            actions = m.supported_actions or []
+            if name.startswith("gemini") and "generateContent" in actions and not any(x in name for x in _GEMINI_SKIP):
+                names.append(name)
+
+        def rank(n: str):
+            m = re.search(r"gemini-(\d+)(?:\.(\d+))?", n)
+            ver = (int(m.group(1)), int(m.group(2) or 0)) if m else (0, 0)
+            stable = "preview" not in n and "exp" not in n
+            return ("flash" in n and "lite" not in n, stable, ver, "latest" not in n)
+        return sorted(set(names), key=rank, reverse=True)
+
+    # ---------- one call, any provider ----------
+    async def _complete(self, s: dict, system: str, prompt: str, schema: dict | None = None,
+                        effort: str = "low") -> str | None:
+        provider = s.get("ai_provider") or "claude"
+        key = (s.get(PROVIDERS[provider]["key"]) or "").strip()
+        client = self._client(provider, key)
+        model = await self._model(provider, s, client)
+
+        if provider == "claude":
+            output_config = {"effort": effort}
+            if schema:
+                output_config["format"] = {"type": "json_schema", "schema": schema}
+            response = await client.beta.messages.create(
+                model=model,
+                max_tokens=16000 if schema else 4000,
+                thinking={"type": "adaptive"},
+                output_config=output_config,
+                betas=[FALLBACK_BETA],
+                fallbacks="default",
+                system=system,
+                messages=[{"role": "user", "content": prompt}],
+            )
+            if response.stop_reason in ("refusal", "max_tokens"):
+                return None
+            return "".join(b.text for b in response.content if b.type == "text").strip()
+
+        if provider == "openai":
+            import openai
+            kwargs = {"model": model, "messages": [{"role": "system", "content": system},
+                                                    {"role": "user", "content": prompt}]}
+            if schema:
+                kwargs["response_format"] = {"type": "json_schema",
+                                             "json_schema": {"name": "result", "schema": schema, "strict": True}}
+            if model.startswith(("gpt-5", "o")):  # reasoning models: keep chat replies fast
+                kwargs["reasoning_effort"] = "low" if effort == "low" else "medium"
+            try:
+                r = await client.chat.completions.create(**kwargs)
+            except openai.BadRequestError as exc:
+                if "reasoning_effort" not in kwargs or "reasoning" not in str(exc).lower():
+                    raise
+                kwargs.pop("reasoning_effort")
+                r = await client.chat.completions.create(**kwargs)
+            msg = r.choices[0].message
+            if getattr(msg, "refusal", None):
+                return None
+            return (msg.content or "").strip()
+
+        from google.genai import types
+        cfg = types.GenerateContentConfig(system_instruction=system)
+        if schema:
+            cfg.response_mime_type = "application/json"
+            cfg.response_json_schema = schema
+        r = await client.aio.models.generate_content(model=model, contents=prompt, config=cfg)
+        return (r.text or "").strip()
 
     async def _ask(self, s: dict, user_text: str) -> str | None:
-        client = self._get_client(s.get("anthropic_api_key", "").strip())
-        response = await client.beta.messages.create(
-            model=s.get("model") or "claude-opus-5-5",
-            max_tokens=4000,
-            thinking={"type": "adaptive"},
-            output_config={"effort": s.get("effort") or "low"},
-            betas=[FALLBACK_BETA],
-            fallbacks="default",
-            system=build_system_prompt(s),
-            messages=[{"role": "user", "content": user_text}],
-        )
-        if response.stop_reason == "refusal":
-            return None
-        text = "".join(b.text for b in response.content if b.type == "text").strip()
+        text = await self._complete(s, build_system_prompt(s), user_text, effort=s.get("effort") or "low")
         if not text or text.upper().startswith("SKIP"):
             return None
         return text
+
+    async def _ask_json(self, s: dict, prompt: str, schema: dict, system: str | None = None) -> dict | None:
+        text = await self._complete(s, system or build_system_prompt(s), prompt, schema=schema, effort="medium")
+        if not text:
+            return None
+        text = text.strip().removeprefix("```json").removeprefix("```").removesuffix("```")
+        return json.loads(text)
+
+    async def extract_product(self, s: dict, page_text: str, url: str = "") -> dict | None:
+        schema = {
+            "type": "object",
+            "properties": {
+                "found": {"type": "boolean"},
+                "name": {"type": "string"},
+                "price": {"type": "string"},
+                "desc": {"type": "string"},
+                "script": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["found", "name", "price", "desc", "script"],
+            "additionalProperties": False,
+        }
+        prompt = (
+            "Dưới đây là nội dung một trang sản phẩm (hoặc mô tả do người bán dán vào). Hãy trích:\n"
+            "- name: tên sản phẩm ngắn gọn, dễ đọc to (bỏ ký hiệu, mã, hashtag)\n"
+            "- price: giá bán hiện tại, dạng nói được như '159k' hoặc '159.000đ'; để trống nếu không thấy\n"
+            "- desc: mô tả 1-3 câu: chất liệu, size, màu, điểm nổi bật, chỉ lấy từ nội dung\n"
+            "- script: 6 câu ngắn để người dẫn live đọc giới thiệu sản phẩm (giới thiệu, ưu điểm, giá, kêu gọi đặt hàng)\n"
+            "- found=false nếu nội dung không phải trang sản phẩm (ví dụ trang đăng nhập, captcha, lỗi)\n"
+            "Không bịa thông tin không có trong nội dung.\n\n"
+            f"Link: {url}\n\nNội dung:\n{page_text[:20000]}"
+        )
+        return await self._ask_json(s, prompt, schema, system="Bạn trích xuất thông tin sản phẩm cho người bán hàng livestream Việt Nam.")
+
+    async def summarize_faq(self, s: dict, questions: list[str]) -> list[dict]:
+        schema = {
+            "type": "object",
+            "properties": {"groups": {"type": "array", "items": {
+                "type": "object",
+                "properties": {
+                    "question": {"type": "string"},
+                    "count": {"type": "integer"},
+                    "keywords": {"type": "string"},
+                    "answer": {"type": "string"},
+                },
+                "required": ["question", "count", "keywords", "answer"],
+                "additionalProperties": False,
+            }}},
+            "required": ["groups"],
+            "additionalProperties": False,
+        }
+        prompt = (
+            "Đây là các bình luận dạng câu hỏi của khách trong các buổi live gần đây. Gom các câu cùng ý thành nhóm, "
+            "sắp xếp theo số lần hỏi giảm dần, tối đa 12 nhóm. Với mỗi nhóm:\n"
+            "- question: câu hỏi đại diện\n- count: số bình luận thuộc nhóm\n"
+            "- keywords: 2-5 từ khóa ngắn khách hay gõ (cả kiểu viết tắt, không dấu), cách nhau bằng dấu phẩy; "
+            "chọn từ đặc trưng để không bắt nhầm câu khác\n"
+            "- answer: câu trả lời ngắn để đọc to, dựa trên thông tin shop/sản phẩm; nếu thiếu thông tin thì để trống\n\n"
+            + "\n".join(f"- {q}" for q in questions[:400])
+        )
+        data = await self._ask_json(s, prompt, schema)
+        return (data or {}).get("groups", [])
 
     async def reply_comment(
         self, s: dict, nickname: str, comment: str, recent: list[str], pinned: str | None = None
@@ -102,18 +276,26 @@ class AIResponder:
 
 
 def describe_error(exc: Exception) -> str:
-    if isinstance(exc, anthropic.AuthenticationError):
-        return "API key Claude không hợp lệ. Kiểm tra lại trong Cài đặt."
-    if isinstance(exc, anthropic.PermissionDeniedError):
-        return "API key không có quyền dùng model này."
-    if isinstance(exc, anthropic.NotFoundError):
-        return "Không tìm thấy model. Kiểm tra tên model trong Cài đặt."
-    if isinstance(exc, anthropic.RateLimitError):
-        return "Claude đang giới hạn tốc độ (rate limit), thử lại sau."
-    if isinstance(exc, anthropic.APIStatusError):
-        return f"Lỗi Claude API ({exc.status_code}): {exc.message}"
-    if isinstance(exc, anthropic.APIConnectionError):
-        return "Không kết nối được tới Claude API. Kiểm tra mạng."
-    if "authentication" in str(exc).lower():
-        return "Chưa có Claude API key. Vào Cài đặt > AI để nhập key."
-    return f"Lỗi AI: {exc}"
+    """Friendly Vietnamese message for errors from Claude, OpenAI or Gemini."""
+    if isinstance(exc, MissingKey):
+        return "Chưa nhập API key cho nhà cung cấp AI đang chọn. Vào Cài đặt > AI."
+    name = type(exc).__name__
+    module = type(exc).__module__ or ""
+    who = "Claude" if module.startswith("anthropic") else "ChatGPT" if module.startswith("openai") else         "Gemini" if module.startswith("google") else "AI"
+    status = getattr(exc, "status_code", None) or getattr(exc, "code", None)
+    text = str(exc)
+    if name == "AuthenticationError" or status in (401,) or "API key not valid" in text or "API_KEY_INVALID" in text:
+        return f"API key {who} không hợp lệ. Kiểm tra lại trong Cài đặt."
+    if "authentication" in text.lower() and who == "Claude":
+        return "Chưa nhập API key Claude. Vào Cài đặt > AI."
+    if name == "PermissionDeniedError" or status == 403:
+        return f"API key {who} không có quyền dùng model này."
+    if name == "NotFoundError" or status == 404:
+        return f"Không tìm thấy model {who}. Để trống ô Model để app tự chọn."
+    if name == "RateLimitError" or status == 429:
+        return f"{who} đang giới hạn tốc độ hoặc hết hạn mức (429). Thử lại sau hoặc nạp thêm."
+    if name in ("APIConnectionError", "APITimeoutError") or "ConnectError" in name:
+        return f"Không kết nối được tới {who}. Kiểm tra mạng."
+    if status:
+        return f"Lỗi {who} ({status}): {getattr(exc, 'message', None) or text[:200]}"
+    return f"Lỗi AI: {text[:300]}"

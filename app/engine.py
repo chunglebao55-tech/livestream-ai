@@ -10,6 +10,7 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Callable
 
+from . import history
 from .ai import AIResponder, describe_error
 from .audio import AudioOut, decode, sfx_path
 from .config import Settings
@@ -214,6 +215,28 @@ class Engine:
             self.log(f"Đang ghim: {products[self.pin_index]['name']}")
         self.loop.call_soon_threadsafe(_move)
 
+    def product_from(self, url: str, text: str) -> dict:
+        """Blocking: read a product page (or pasted text) and let the AI fill name/price/desc/script."""
+        async def run():
+            page = text
+            if url:
+                page = (await self.web.page_text(url)) + ("\n\nGhi chú thêm của người bán:\n" + text if text else "")
+            if not page.strip():
+                raise RuntimeError("Nhập link sản phẩm hoặc dán mô tả.")
+            data = await self.ai.extract_product(self.settings.all(), page, url)
+            if not data or not data.get("found"):
+                raise RuntimeError("Không đọc được thông tin sản phẩm (trang yêu cầu đăng nhập/captcha?). "
+                                   "Hãy mở Trình duyệt của app, đăng nhập, rồi thử lại, hoặc dán mô tả.")
+            return data
+        return self.call(run()).result(timeout=180)
+
+    def faq(self) -> dict:
+        questions, total = history.recent_questions()
+        if not questions:
+            return {"groups": [], "total": 0}
+        groups = self.call(self.ai.summarize_faq(self.settings.all(), questions)).result(timeout=180)
+        return {"groups": groups, "total": total}
+
     def refresh_pin(self) -> None:
         self.loop.call_soon_threadsafe(self._emit_pin)
 
@@ -297,6 +320,8 @@ class Engine:
         blocked = [w.strip() for w in (s.get("blocked_words") or "").split(",") if w.strip()]
         if any(_fold(w) in folded for w in blocked):
             return
+        is_question = any(_fold(h) in folded + " " for h in QUESTION_HINTS)
+        history.log_comment(platform, name, text, is_question)
         if self._is_order(s, folded):
             self.stats["orders"] += 1
             self.emit("stats", self.stats)
@@ -311,7 +336,7 @@ class Engine:
             return
         if self.paused or not s["ai_enabled"]:
             return
-        if s["reply_mode"] == "questions" and not any(_fold(h) in folded + " " for h in QUESTION_HINTS):
+        if s["reply_mode"] == "questions" and not is_question:
             return
         await self._enqueue(Job("comment", name, text))
 

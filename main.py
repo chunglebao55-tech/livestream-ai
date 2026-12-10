@@ -98,6 +98,31 @@ class Api:
         self._engine.disconnect()
         return {"ok": True}
 
+    # ---------- AI: model, sản phẩm từ link, câu hỏi hay gặp ----------
+    def list_models(self, provider: str):
+        s = {**self._settings.all(), "ai_provider": provider}
+        try:
+            models = self._engine.call(self._engine.ai.list_models(provider, s)).result(timeout=30)
+            return {"ok": True, "models": models}
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": describe_error(exc), "models": []}
+
+    def product_from(self, url: str = "", text: str = ""):
+        url = (url or "").strip()
+        if url and not url.startswith(("http://", "https://")):
+            url = "https://" + url
+        try:
+            return {"ok": True, "product": self._engine.product_from(url, (text or "").strip())}
+        except Exception as exc:  # noqa: BLE001
+            msg = str(exc) if isinstance(exc, RuntimeError) else describe_error(exc)
+            return {"ok": False, "error": msg}
+
+    def faq(self):
+        try:
+            return {"ok": True, **self._engine.faq()}
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": describe_error(exc)}
+
     # ---------- Facebook / Web ----------
     def connect_facebook(self, token: str, live: str = ""):
         if not (token or "").strip():

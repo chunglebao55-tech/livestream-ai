@@ -175,7 +175,16 @@
         <label class="full">Thông tin shop (ship, đổi trả, khuyến mãi, cách đặt hàng...)
           <textarea data-key="shop_info" rows="4" placeholder="VD: Freeship đơn từ 300k. Đổi trả trong 7 ngày. Đặt hàng bấm giỏ hàng góc trái."></textarea></label>
       </div>
-      <div class="sub-head"><h2>Sản phẩm</h2><button class="btn" id="addProduct">+ Thêm sản phẩm</button></div>
+      <div class="sub-head"><h2>Sản phẩm</h2>
+        <span class="inline"><button class="btn" id="toggleFromLink">🔗 Thêm từ link (AI đọc)</button><button class="btn" id="addProduct">+ Thêm sản phẩm</button></span></div>
+      <div class="card hidden" id="fromLinkCard">
+        <div class="form-grid">
+          <label class="full">Link sản phẩm (Shopee, TikTok Shop, Lazada, web shop...)<input id="plUrl" placeholder="https://..."></label>
+          <label class="full">Hoặc dán mô tả / ghi chú thêm (không bắt buộc)<textarea id="plText" rows="3" placeholder="Dán tên, giá, mô tả sản phẩm nếu trang cần đăng nhập"></textarea></label>
+        </div>
+        <div class="inline" style="margin-top:10px"><button class="btn primary" id="plGo" type="button">✨ AI đọc và thêm sản phẩm</button>
+          <span class="hint" style="align-self:center">Trang cần đăng nhập (Shopee): mở Trình duyệt của app ở mục Nguồn bình luận, đăng nhập trước.</span></div>
+      </div>
       <p class="hint">Mỗi dòng trong ô kịch bản là một câu. Khi live tự động, app đọc lần lượt các câu của sản phẩm đang ghim. Dùng <code>{name}</code>, <code>{price}</code> để chèn tên, giá.</p>
       <div id="productList" class="rows"></div>
 
@@ -200,6 +209,12 @@
       <p class="hint">Khi bình luận chứa từ khóa, app trả lời ngay bằng câu có sẵn, không cần gọi AI (nhanh và miễn phí). Từ khóa cách nhau bằng dấu phẩy, không phân biệt dấu. Dùng <code>{name}</code> để chèn tên khách.</p>
       <div class="sub-head"><h2>Quy tắc</h2><button class="btn" id="addRule">+ Thêm quy tắc</button></div>
       <div id="ruleList" class="rows"></div>
+
+      <div class="card">
+        <div class="sub-head"><h2 style="margin:0">Câu hỏi khách hay hỏi</h2><button class="btn" id="faqGo" type="button">🤖 AI tổng hợp từ bình luận 7 ngày qua</button></div>
+        <p class="hint">App lưu các bình luận dạng câu hỏi trên máy. AI gom thành nhóm, gợi ý từ khóa + câu trả lời. Bấm "Thêm thành quy tắc" để lần sau trả lời ngay, không tốn phí AI.</p>
+        <div id="faqList" class="rows"></div>
+      </div>
     </section>
 
     <!-- SETTINGS -->
@@ -215,7 +230,7 @@
       </div>
 
       <div class="card">
-        <h2>AI (Claude)</h2>
+        <h2>AI</h2>
         <div class="form-grid">
           <label class="switch-row"><input type="checkbox" data-key="ai_enabled"> Bật AI trả lời bình luận</label>
           <label>Chế độ trả lời
@@ -223,9 +238,27 @@
               <option value="all">Trả lời mọi bình luận</option>
               <option value="questions">Chỉ trả lời câu hỏi</option>
             </select></label>
-          <label class="full">Claude API key
-            <div class="inline"><input type="password" data-key="anthropic_api_key" placeholder="sk-ant-... (để trống nếu đã đặt biến môi trường ANTHROPIC_API_KEY)"><button class="btn" id="testAi" type="button">Kiểm tra</button></div></label>
-          <label>Model<input data-key="model"></label>
+          <label class="full">Nhà cung cấp AI
+            <select data-key="ai_provider" id="aiProvider">
+              <option value="gemini">Gemini (Google) — có gói miễn phí, dễ lấy key nhất</option>
+              <option value="openai">ChatGPT (OpenAI)</option>
+              <option value="claude">Claude (Anthropic)</option>
+            </select></label>
+
+          <label class="full prov prov-gemini">Gemini API key
+            <div class="inline"><input type="password" data-key="gemini_api_key" placeholder="AIza..."><button class="btn testAi" type="button">Kiểm tra</button></div>
+            <span class="hint">Lấy miễn phí tại <code>aistudio.google.com/apikey</code> → Create API key (đăng nhập Gmail).</span></label>
+          <label class="full prov prov-openai">OpenAI API key
+            <div class="inline"><input type="password" data-key="openai_api_key" placeholder="sk-..."><button class="btn testAi" type="button">Kiểm tra</button></div>
+            <span class="hint">Tạo tại <code>platform.openai.com/api-keys</code> (cần nạp tiền vào tài khoản API, khác với gói ChatGPT Plus).</span></label>
+          <label class="full prov prov-claude">Claude API key
+            <div class="inline"><input type="password" data-key="anthropic_api_key" placeholder="sk-ant-..."><button class="btn testAi" type="button">Kiểm tra</button></div>
+            <span class="hint">Tạo tại <code>console.anthropic.com</code> → API Keys.</span></label>
+
+          <label class="prov prov-gemini">Model Gemini<span class="inline"><input data-key="gemini_model" list="modelList" placeholder="Để trống = tự chọn"><button class="btn ghost loadModels" type="button" title="Tải danh sách model">↻</button></span></label>
+          <label class="prov prov-openai">Model ChatGPT<span class="inline"><input data-key="openai_model" list="modelList" placeholder="Để trống = tự chọn"><button class="btn ghost loadModels" type="button" title="Tải danh sách model">↻</button></span></label>
+          <label class="prov prov-claude">Model Claude<span class="inline"><input data-key="model" list="modelList"><button class="btn ghost loadModels" type="button" title="Tải danh sách model">↻</button></span></label>
+          <datalist id="modelList"></datalist>
           <label>Mức suy nghĩ (effort)
             <select data-key="effort">
               <option value="low">Thấp (nhanh, rẻ)</option>

@@ -20,6 +20,11 @@ DEFAULT_SETTINGS: dict = {
     "web_selectors": {},  # {host: {item, name, text}} học được khi "dạy" app
     # AI
     "ai_enabled": True,
+    "ai_provider": "gemini",  # gemini | openai | claude
+    "gemini_api_key": "",
+    "gemini_model": "",  # trống = tự chọn bản Flash mới nhất
+    "openai_api_key": "",
+    "openai_model": "",  # trống = tự chọn bản mini mới nhất
     "anthropic_api_key": "",
     "model": "claude-opus-5-5",
     "effort": "low",
