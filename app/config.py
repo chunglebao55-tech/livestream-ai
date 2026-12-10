@@ -22,6 +22,8 @@ DEFAULT_SETTINGS: dict = {
     "fb_live": "",  # id hoặc link video live; trống = tự tìm video đang live của Trang
     "web_url": "",
     "web_selectors": {},  # {host: {item, name, text}} học được khi "dạy" app
+    "pin_selectors": {},  # {host: {row, button}} nút Ghim sản phẩm trên trang quản lý live
+    "auto_pin_platform": False,  # tự bấm Ghim trên sàn khi app chuyển sản phẩm
     # AI
     "ai_enabled": True,
     "ai_provider": "gemini",  # gemini | openai | claude

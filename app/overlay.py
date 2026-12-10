@@ -11,9 +11,27 @@ import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
+
+from .config import config_dir
+
+IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif"}
 
 PUBLISHED = {"pinned", "reply", "event"}
+
+
+def images_dir() -> Path:
+    d = config_dir() / "images"
+    d.mkdir(exist_ok=True)
+    return d
+
+
+def image_url(value: str) -> str:
+    """Product image as the overlay should load it: http(s) URLs as-is, local files via /img/."""
+    value = (value or "").strip()
+    if value.startswith("local:"):
+        return "/img/" + Path(value[6:]).name
+    return value if value.startswith(("http://", "https://")) else ""
 
 
 def _resource(rel: str) -> Path:
@@ -49,6 +67,18 @@ class OverlayServer:
                     self.send_response(200)
                     self.send_header("Content-Type", "text/html; charset=utf-8")
                     self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                elif path.startswith("/img/"):
+                    f = images_dir() / Path(unquote(path[5:])).name
+                    if not f.is_file() or f.suffix.lower() not in IMAGE_TYPES:
+                        self.send_error(404)
+                        return
+                    body = f.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", IMAGE_TYPES[f.suffix.lower()])
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("Cache-Control", "max-age=3600")
                     self.end_headers()
                     self.wfile.write(body)
                 elif path == "/events":

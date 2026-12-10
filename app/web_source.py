@@ -101,6 +101,57 @@ PAGE_JS = r"""
     document.addEventListener('mouseover', over, true);
     document.addEventListener('keydown', key, true);
   });
+  // ----- dạy & bấm nút "Ghim" sản phẩm trên trang quản lý live của sàn -----
+  function rowOf(el) {
+    for (let n = el; n && n.parentElement && n !== document.body; n = n.parentElement) {
+      const s = sig(n);
+      if ([...n.parentElement.children].filter((c) => sig(c) === s).length >= 2 && txt(n).length > 3) return n;
+    }
+    return null;
+  }
+  L.teachPin = () => new Promise((resolve) => {
+    const bar = document.createElement('div');
+    bar.style.cssText = 'position:fixed;z-index:2147483647;top:0;left:0;right:0;padding:12px;font:600 16px sans-serif;' +
+      'background:#7b2dff;color:#fff;text-align:center;box-shadow:0 2px 12px #0006';
+    bar.textContent = 'Livestream AI: bấm vào nút GHIM của một sản phẩm bất kỳ (Esc để hủy)';
+    document.documentElement.appendChild(bar);
+    let hovered = null;
+    const over = (e) => { if (hovered) hovered.style.outline = ''; hovered = e.target; if (hovered !== bar) hovered.style.outline = '2px solid #ffd54f'; };
+    const done = (v) => {
+      document.removeEventListener('click', click, true); document.removeEventListener('mouseover', over, true);
+      document.removeEventListener('keydown', key, true); if (hovered) hovered.style.outline = ''; bar.remove(); resolve(v);
+    };
+    const key = (e) => { if (e.key === 'Escape') done(null); };
+    const click = (e) => {
+      if (e.target === bar) return;
+      e.preventDefault(); e.stopPropagation();
+      let btn = e.target.closest('button,[role="button"],a') || e.target;
+      const row = rowOf(btn);
+      if (!row) { bar.textContent = 'Không nhận ra danh sách sản phẩm, hãy bấm đúng nút Ghim trong một dòng sản phẩm'; return; }
+      done({ row: itemSelector(row), button: rel(row, btn), host: location.host,
+             count: document.querySelectorAll(itemSelector(row)).length, sample: txt(row).slice(0, 80) });
+    };
+    document.addEventListener('click', click, true);
+    document.addEventListener('mouseover', over, true);
+    document.addEventListener('keydown', key, true);
+  });
+  const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9 ]+/g, ' ').trim();
+  L.findPin = (cfg, name) => {
+    const want = norm(name).split(/\s+/).filter((w) => w.length > 1);
+    if (!want.length) return { ok: false, error: 'Tên sản phẩm trống' };
+    let best = null, bestScore = 0;
+    for (const row of document.querySelectorAll(cfg.row)) {
+      const t = norm(txt(row));
+      const score = want.filter((w) => t.includes(w)).length / want.length;
+      if (score > bestScore) { best = row; bestScore = score; }
+    }
+    if (!best || bestScore < 0.6) return { ok: false, error: 'Không tìm thấy "' + name + '" trong danh sách trên trang' };
+    const btn = cfg.button === ':scope' ? best : best.querySelector(cfg.button);
+    if (!btn) return { ok: false, error: 'Không thấy nút Ghim ở dòng "' + name + '"' };
+    btn.scrollIntoView({ block: 'center' });
+    const r = btn.getBoundingClientRect();
+    return { ok: true, x: r.left + r.width / 2, y: r.top + r.height / 2, matched: txt(best).slice(0, 80), score: bestScore };
+  };
   function keyOf(c) { return c.name + '\u0001' + c.text; }
   function scan() {
     const cfg = L.cfg; if (!cfg) return;
@@ -131,7 +182,8 @@ PAGE_TEXT_JS = r"""
 (() => {
   const meta = (n) => (document.querySelector(`meta[property="${n}"],meta[name="${n}"]`) || {}).content || '';
   const ld = [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent).join('\n').slice(0, 6000);
-  return ['TITLE: ' + document.title,
+  const img = meta('og:image') || ((document.querySelector('main img, img') || {}).src || '');
+  return ['IMAGE: ' + img, 'TITLE: ' + document.title,
           'META: ' + [meta('og:title'), meta('og:description'), meta('description'), meta('product:price:amount')].filter(Boolean).join(' | '),
           'JSON-LD: ' + ld,
           'TEXT: ' + (document.body ? document.body.innerText : '').slice(0, 15000)].join('\n');
@@ -362,6 +414,55 @@ class WebSource:
             sel[cfg["host"]] = {k: cfg[k] for k in ("item", "name", "text")}
             self.settings.update({"web_selectors": sel})
         return cfg
+
+    async def teach_pin(self, tab_id: str) -> dict | None:
+        cdp = await self._attach(tab_id)
+        try:
+            await cdp.send("Page.bringToFront")
+            await cdp.evaluate(PAGE_JS)
+            cfg = await cdp.evaluate("window.__lsai.teachPin()", timeout=300)
+        finally:
+            await cdp.close()
+        if cfg:
+            sel = dict(self.settings.get("pin_selectors") or {})
+            sel[cfg["host"]] = {"row": cfg["row"], "button": cfg["button"]}
+            self.settings.update({"pin_selectors": sel})
+        return cfg
+
+    async def _pin_tab(self) -> tuple[str, dict] | None:
+        """The open tab whose site we were taught a pin button for."""
+        sel = self.settings.get("pin_selectors") or {}
+        for t in await self.tabs():
+            host = urlparse(t["url"]).netloc
+            if host in sel:
+                return t["id"], sel[host]
+        return None
+
+    async def pin(self, name: str) -> dict:
+        """Click the platform's pin button for the product whose row text best matches `name`."""
+        if not self.browser_open:
+            return {"ok": False, "error": "Trình duyệt của app chưa mở."}
+        found = await self._pin_tab()
+        if not found:
+            return {"ok": False, "error": "Chưa mở trang quản lý live đã dạy nút Ghim."}
+        tab_id, cfg = found
+        cdp = await self._attach(tab_id)
+        try:
+            await cdp.evaluate(PAGE_JS)
+            res = await cdp.evaluate(f"window.__lsai.findPin({json.dumps(cfg)}, {json.dumps(name)})")
+            if not res or not res.get("ok"):
+                return res or {"ok": False, "error": "Không bấm được nút Ghim."}
+            await asyncio.sleep(0.4)  # let the scroll settle
+            res = await cdp.evaluate(f"window.__lsai.findPin({json.dumps(cfg)}, {json.dumps(name)})")
+            x, y = res["x"], res["y"]
+            await cdp.send("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y})
+            await cdp.send("Input.dispatchMouseEvent", {"type": "mousePressed", "x": x, "y": y,
+                                                        "button": "left", "clickCount": 1})
+            await cdp.send("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": x, "y": y,
+                                                        "button": "left", "clickCount": 1})
+            return res
+        finally:
+            await cdp.close()
 
     async def start(self, tab_id: str) -> None:
         await self.stop()

@@ -15,7 +15,7 @@ from .ai import AIResponder, describe_error
 from .audio import AudioOut, decode, sfx_path
 from .config import Settings
 from .facebook_source import FacebookSource
-from .overlay import OverlayServer
+from .overlay import OverlayServer, image_url
 from .tiktok_source import TikTokSource
 from .web_source import WebSource
 from .tts import is_vietnamese, synthesize
@@ -231,7 +231,7 @@ class Engine:
             self.log("Đã bật live tự động." if on else "Đã tắt live tự động.", "success" if on else "info")
         self.loop.call_soon_threadsafe(_set)
 
-    def move_pin(self, step: int = 0, index: int | None = None) -> None:
+    def move_pin(self, step: int = 0, index: int | None = None, platform: bool = True) -> None:
         def _move():
             products = self._products()
             if not products:
@@ -241,7 +241,35 @@ class Engine:
             self._product_line_idx.pop(products[self.pin_index]["name"], None)
             self._emit_pin()
             self.log(f"Đang ghim: {products[self.pin_index]['name']}")
+            if platform:
+                self._platform_pin(products[self.pin_index])
         self.loop.call_soon_threadsafe(_move)
+
+    def _platform_pin(self, product: dict) -> None:
+        """If enabled, click the pin button on the platform's live manager page (runs on the loop)."""
+        if not self.settings.get("auto_pin_platform") or not self.web.browser_open:
+            return
+        name = (product.get("platform_name") or product.get("name") or "").strip()
+
+        async def run():
+            try:
+                res = await self.web.pin(name)
+            except Exception as exc:  # noqa: BLE001
+                res = {"ok": False, "error": str(exc)}
+            if res.get("ok"):
+                self.log(f"Đã bấm Ghim trên sàn: {res.get('matched', name)}", "success")
+            else:
+                self.log(f"Ghim trên sàn: {res.get('error')}", "warn")
+        asyncio.ensure_future(run(), loop=self.loop)
+
+    def teach_pin(self, tab_id: str) -> dict | None:
+        return self.call(self.web.teach_pin(tab_id)).result(timeout=320)
+
+    def test_platform_pin(self) -> dict:
+        p = self._pinned()
+        if not p:
+            return {"ok": False, "error": "Chưa có sản phẩm."}
+        return self.call(self.web.pin((p.get("platform_name") or p["name"]).strip())).result(timeout=30)
 
     def product_from(self, url: str, text: str) -> dict:
         """Blocking: read a product page (or pasted text) and let the AI fill name/price/desc/script."""
@@ -252,6 +280,9 @@ class Engine:
             if not page.strip():
                 raise RuntimeError("Nhập link sản phẩm hoặc dán mô tả.")
             data = await self.ai.extract_product(self.settings.all(), page, url)
+            m = re.search(r"^IMAGE: (https?://\S+)", page, re.M)
+            if data is not None:
+                data["image"] = m.group(1) if m else ""
             if not data or not data.get("found"):
                 raise RuntimeError("Không đọc được thông tin sản phẩm (trang yêu cầu đăng nhập/captcha?). "
                                    "Hãy mở Trình duyệt của app, đăng nhập, rồi thử lại, hoặc dán mô tả.")
@@ -569,7 +600,7 @@ class Engine:
         remaining = self._pin_seconds(p) - (time.monotonic() - self._pin_started)
         self.emit("pinned", {
             "index": self.pin_index, "total": len(self._products()), "name": p["name"],
-            "price": p.get("price", ""), "remaining": max(0, int(remaining)),
+            "price": p.get("price", ""), "image": image_url(p.get("image", "")), "remaining": max(0, int(remaining)),
             "rotation": bool(self.settings.get("rotation_enabled")),
         })
 
@@ -615,6 +646,7 @@ class Engine:
                     self._product_line_idx.pop(new["name"], None)
                     self._emit_pin()
                     self.log(f"Chuyển ghim sang: {new['name']}")
+                    self._platform_pin(new)
             if self.paused or self._busy or self.queue.qsize() > 0:
                 continue
             if time.monotonic() - self._last_speech_end < max(1, float(s["auto_gap_sec"])):

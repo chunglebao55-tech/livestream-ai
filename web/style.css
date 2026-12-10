@@ -146,7 +146,8 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
 .rows { display: flex; flex-direction: column; gap: 8px; }
 .row { display: grid; gap: 8px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px; align-items: start; }
 .row.product { grid-template-columns: 1.4fr .7fr .5fr auto auto; padding: 12px; }
-.row.product .p-desc, .row.product .p-script { grid-column: 1 / -1; }
+.row.product .p-desc, .row.product .p-script, .row.product .p-extra { grid-column: 1 / -1; }
+.p-extra { display: grid; grid-template-columns: 1.4fr auto 1fr; gap: 8px; }
 .row.product .p-script { min-height: 110px; font-size: 13px; }
 .row .mini { display: flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: 12px; }
 .row.pinned { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }

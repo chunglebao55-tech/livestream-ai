@@ -23,9 +23,11 @@
     transform: translateX(-120%); transition: transform .6s cubic-bezier(.2,1.4,.4,1); max-width: 80vw; }
   .card.show { transform: none; }
   .card .tag { font-weight: 800; font-size: calc(13px * var(--s)); line-height: 1; background: var(--accent); padding: 6px 10px; border-radius: 8px;
-    letter-spacing: 1px; animation: pulse 1.6s infinite; }
+    letter-spacing: 1px; animation: pulse 1.6s infinite; display: inline-block; white-space: nowrap; margin-bottom: 6px; transform-origin: left center; }
   .card .name { font-weight: 800; font-size: calc(26px * var(--s)); line-height: 1.15; text-shadow: 0 2px 8px #000; }
   .card .price { font-weight: 800; font-size: calc(30px * var(--s)); line-height: 1; color: var(--accent2); text-shadow: 0 0 14px #25f4ee99; margin-top: 4px; }
+  .card .pimg { width: calc(84px * var(--s)); height: calc(84px * var(--s)); object-fit: cover; border-radius: calc(12px * var(--s)); display: none; background: #fff; }
+  .card .pimg.on { display: block; }
   @keyframes pulse { 50% { filter: brightness(1.5); transform: scale(1.06); } }
 
   /* subtitle */
@@ -53,7 +55,7 @@
 </head>
 <body data-w="all">
   <div class="w" id="alerts"><div class="alerts" id="alertList"></div></div>
-  <div class="w" id="product"><div class="card" id="card"><div class="tag">ĐANG BÁN</div><div><div class="name" id="pName"></div><div class="price" id="pPrice"></div></div></div></div>
+  <div class="w" id="product"><div class="card" id="card"><img class="pimg" id="pImg" alt=""><div><div class="tag">ĐANG BÁN</div><div class="name" id="pName"></div><div class="price" id="pPrice"></div></div></div></div>
   <div class="w" id="subtitle"><div class="sub" id="sub"><div class="q" id="sq"></div><div class="t" id="st"></div></div></div>
 <script>
 const qs = new URLSearchParams(location.search);
@@ -66,7 +68,7 @@ let subTimer;
 function pinned(d) {
   if (!d.name) { $("#card").classList.remove("show"); return; }
   $("#card").classList.remove("show");
-  setTimeout(() => { $("#pName").textContent = d.name; $("#pPrice").textContent = d.price || ""; $("#card").classList.add("show"); }, d.replay ? 0 : 350);
+  setTimeout(() => { $("#pName").textContent = d.name; $("#pPrice").textContent = d.price || ""; const im = $("#pImg"); if (d.image) { im.src = d.image; im.classList.add("on"); } else { im.removeAttribute("src"); im.classList.remove("on"); } $("#card").classList.add("show"); }, d.replay ? 0 : 350);
 }
 function reply(d) {
   if (d.kind === "script" && qs.get("script") === "0") return;

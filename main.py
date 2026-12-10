@@ -12,6 +12,7 @@ import webview
 
 from app import __version__, audio, license, updater
 from app.ai import describe_error
+from app.overlay import IMAGE_TYPES, images_dir
 from app.config import Settings
 from app.engine import Engine
 from app.tts import FOREIGN_VOICES, VOICES
@@ -122,6 +123,33 @@ class Api:
         if p.exists() and sys.platform == "win32":
             os.startfile(p)  # noqa: S606
 
+    def export_orders(self):
+        orders = self._engine.session["orders"]
+        if not orders:
+            return {"ok": False, "error": "Chưa có đơn chốt nào trong phiên này."}
+        import csv
+        folder = Path.home() / "Documents" / "Livestream AI - Bao cao"
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"don-hang-{time.strftime('%Y-%m-%d_%H%M')}.csv"
+        with open(path, "w", newline="", encoding="utf-8-sig") as f:  # utf-8-sig: Excel đọc đúng tiếng Việt
+            w = csv.writer(f)
+            w.writerow(["Giờ", "Tên khách", "Nền tảng", "Sản phẩm đang ghim", "Bình luận"])
+            for o in orders:
+                w.writerow([o["time"], o["name"], o["platform"], o["product"], o["text"]])
+        return {"ok": True, "path": str(path), "count": len(orders)}
+
+    def pick_image(self):
+        w = self._window_ref.get("w")
+        files = w.create_file_dialog(webview.FileDialog.OPEN, file_types=("Ảnh (*.png;*.jpg;*.jpeg;*.webp;*.gif)",)) if w else None
+        if not files:
+            return {"ok": False}
+        src = Path(files[0])
+        if src.suffix.lower() not in IMAGE_TYPES:
+            return {"ok": False, "error": "Chỉ hỗ trợ ảnh png, jpg, webp, gif."}
+        dest = images_dir() / f"{int(time.time())}-{src.name}"
+        dest.write_bytes(src.read_bytes())
+        return {"ok": True, "value": "local:" + dest.name}
+
     def overlay_info(self):
         return self._engine.overlay_info()
 
@@ -139,8 +167,23 @@ class Api:
         self._engine.set_auto(bool(on))
         return {"ok": True}
 
-    def move_pin(self, step: int = 0, index: int | None = None):
-        self._engine.move_pin(int(step), None if index is None else int(index))
+    def move_pin(self, step: int = 0, index: int | None = None, platform: bool = True):
+        self._engine.move_pin(int(step), None if index is None else int(index), bool(platform))
+
+    def teach_pin(self, tab_id: str):
+        try:
+            cfg = self._engine.teach_pin(tab_id)
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}
+        if not cfg:
+            return {"ok": False, "error": "Đã hủy."}
+        return {"ok": True, "cfg": cfg, "settings": self._settings.all()}
+
+    def test_platform_pin(self):
+        try:
+            return self._engine.test_platform_pin()
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}
 
     def generate_script(self, product: dict):
         try:

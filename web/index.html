@@ -163,6 +163,11 @@
             <div class="hint" id="webTaught"></div></li>
           <li><div class="inline"><button class="btn primary" id="webStart" type="button">Bắt đầu đọc bình luận</button><button class="btn danger" id="webStop" type="button">Dừng</button></div></li>
         </ol>
+        <h2 style="margin-top:18px">📌 Tự ghim sản phẩm trên sàn</h2>
+        <p class="hint">Mở trang <b>quản lý live</b> của sàn (TikTok Shop LIVE Manager, Shopee Live...) trong trình duyệt của app, chọn tab đó ở bước 2, rồi bấm <b>Dạy nút Ghim</b> và bấm vào nút ghim của một sản phẩm bất kỳ. Từ đó mỗi khi app chuyển sản phẩm (Live tự động, nút ◀ ▶, nút 📌), app tự bấm Ghim đúng sản phẩm trên sàn (tìm theo tên).</p>
+        <div class="inline"><button class="btn" id="pinTeach" type="button">📌 Dạy nút Ghim</button><button class="btn ghost" id="pinTest" type="button">Thử ghim sản phẩm đang chọn</button></div>
+        <div class="hint" id="pinTaught"></div>
+        <label class="switch-row" style="margin-top:8px;display:flex;gap:8px;align-items:center"><input type="checkbox" data-key="auto_pin_platform"> Tự bấm Ghim trên sàn khi app chuyển sản phẩm</label>
       </div>
     </section>
 
@@ -386,6 +391,7 @@
     <div class="modal-foot">
       <button class="btn" id="reportAi">🤖 AI nhận xét & gợi ý</button>
       <button class="btn" id="reportSave">💾 Lưu báo cáo</button>
+      <button class="btn" id="reportCsv">📥 Xuất đơn (Excel)</button>
       <button class="btn danger" id="reportNew" title="Đặt lại số liệu để bắt đầu buổi live mới">🔄 Bắt đầu phiên mới</button>
     </div>
   </div>

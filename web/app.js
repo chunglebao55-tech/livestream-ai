@@ -459,6 +459,8 @@ function readProductRow(r) {
     pin_minutes: Number.isFinite(minutes) && minutes > 0 ? minutes : null,
     desc: r.querySelector(".p-desc").value.trim(),
     script: r.querySelector(".p-script").value.trim(),
+    image: r.querySelector(".p-img").value.trim(),
+    platform_name: r.querySelector(".p-plat").value.trim(),
   };
 }
 function addProductRow(p = {}) {
@@ -472,8 +474,15 @@ function addProductRow(p = {}) {
     <div class="mini">&nbsp;<span style="display:flex;gap:6px"><button class="btn sm p-pin" type="button" title="Ghim sản phẩm này ngay">📌 Ghim</button><button class="btn sm p-ai" type="button">✨ AI viết kịch bản</button></span></div>
     <button class="del" title="Xóa">✕</button>
     <textarea class="p-desc" rows="2" placeholder="Mô tả: chất liệu, size, màu, ưu điểm...">${esc(p.desc)}</textarea>
+    <div class="p-extra"><input class="p-img" placeholder="Ảnh: link ảnh, hoặc bấm Chọn ảnh" value="${esc(p.image)}"><button class="btn sm p-pick" type="button">🖼 Chọn ảnh</button>
+      <input class="p-plat" placeholder="Tên trên sàn (nếu khác, để tự Ghim đúng)" value="${esc(p.platform_name)}"></div>
     <textarea class="p-script" rows="5" placeholder="Kịch bản: mỗi dòng một câu.&#10;VD: Mẫu {name} này đang hot lắm nha cả nhà.&#10;Giá chỉ {price} thôi, bình luận size để shop tư vấn nha.">${esc(p.script)}</textarea>`;
   row.querySelector(".del").onclick = () => { row.remove(); emptyRow(list, "Chưa có sản phẩm."); };
+  row.querySelector(".p-pick").onclick = async () => {
+    const r = await api.pick_image();
+    if (r && r.ok) { row.querySelector(".p-img").value = r.value; toast("Đã chọn ảnh. Nhớ bấm Lưu."); }
+    else if (r && r.error) toast(r.error);
+  };
   row.querySelector(".p-pin").onclick = async () => {
     await save();
     const idx = [...$$("#productList .row")].filter((r) => r.querySelector(".p-name").value.trim()).indexOf(row);
@@ -533,7 +542,7 @@ $("#plGo").addEventListener("click", async () => {
   b.textContent = "✨ AI đọc và thêm sản phẩm";
   if (!r.ok) { toast(r.error); log(r.error, "error"); return; }
   const p = r.product;
-  addProductRow({ name: p.name, price: p.price, desc: p.desc, script: (p.script || []).join("\n") });
+  addProductRow({ name: p.name, price: p.price, desc: p.desc, script: (p.script || []).join("\n"), image: p.image || "" });
   await save();
   $("#plUrl").value = "";
   $("#plText").value = "";
@@ -587,13 +596,14 @@ window.addEventListener("pywebviewready", async () => {
   $("#fbLive").value = settings.fb_live || "";
   $("#webUrl").value = settings.web_url || "";
   renderTaught();
+  renderPinTaught();
   fillForm();
   showProvider();
   renderLicense(init.license);
   renderOverlay(await api.overlay_info());
   renderDevices(init.devices, init.cable);
   renderStats(init.stats);
-  api.move_pin(0, 0); // hiện sản phẩm đầu tiên trên thanh ghim
+  api.move_pin(0, 0, false); // hiện sản phẩm đầu tiên trên thanh ghim (không bấm ghim trên sàn)
   log("Sẵn sàng. Nhập tên TikTok đang live rồi bấm Kết nối, hoặc gửi bình luận thử.", "success");
 });
 
@@ -655,4 +665,37 @@ $("#reportNew").addEventListener("click", async () => {
   await api.new_session();
   lastReview = "";
   await openReport();
+});
+
+
+// ---------- tự ghim sản phẩm trên sàn ----------
+function renderPinTaught() {
+  const hosts = Object.keys(settings.pin_selectors || {});
+  $("#pinTaught").textContent = hosts.length ? "Đã dạy nút Ghim: " + hosts.join(", ") : "Chưa dạy nút Ghim cho trang nào.";
+}
+$("#pinTeach").addEventListener("click", async () => {
+  const tab = $("#webTab").value;
+  if (!tab) { toast("Mở trình duyệt và chọn tab trang quản lý live trước"); return; }
+  const b = $("#pinTeach");
+  b.disabled = true; b.textContent = "Đang chờ bạn bấm nút Ghim trên trình duyệt...";
+  const r = await api.teach_pin(tab);
+  b.disabled = false; b.textContent = "📌 Dạy nút Ghim";
+  if (!r.ok) { toast(r.error); return; }
+  settings = r.settings;
+  renderPinTaught();
+  toast(`Đã học nút Ghim (${r.cfg.count} sản phẩm trên trang)`);
+});
+$("#pinTest").addEventListener("click", async () => {
+  const r = await api.test_platform_pin();
+  if (r.ok) toast("Đã bấm Ghim: " + r.matched); else toast(r.error);
+});
+$("[data-key=auto_pin_platform]").addEventListener("change", save);
+
+// ---------- xuất đơn hàng ----------
+$("#reportCsv").addEventListener("click", async () => {
+  const r = await api.export_orders();
+  if (!r.ok) { toast(r.error); return; }
+  toast(`Đã xuất ${r.count} đơn`);
+  log(`Đã xuất đơn hàng: ${r.path}`, "success");
+  api.open_path(r.path.replace(/[\\/][^\\/]+$/, ""));
 });
