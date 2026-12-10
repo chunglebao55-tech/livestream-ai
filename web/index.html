@@ -18,6 +18,7 @@
     </div>
     <nav>
       <button class="nav-item active" data-page="live"><span class="ico">●</span>Livestream</button>
+      <button class="nav-item" data-page="sources"><span class="ico">📡</span>Nguồn bình luận</button>
       <button class="nav-item" data-page="script"><span class="ico">▤</span>Kịch bản bán hàng</button>
       <button class="nav-item" data-page="rules"><span class="ico">⚡</span>Trả lời nhanh</button>
       <button class="nav-item" data-page="settings"><span class="ico">⚙</span>Cài đặt</button>
@@ -53,6 +54,13 @@
           <button class="btn ghost" id="btnClearQ">Xóa hàng đợi (<span id="qSize">0</span>)</button>
         </div>
       </header>
+
+      <div class="source-chips" id="sourceChips">
+        <span class="chip" data-src="tiktok"><span class="dot"></span>TikTok</span>
+        <span class="chip" data-src="facebook"><span class="dot"></span>Facebook</span>
+        <span class="chip" data-src="web"><span class="dot"></span>Shopee / Web</span>
+        <button class="btn ghost sm" data-goto="sources">Quản lý nguồn →</button>
+      </div>
 
       <div class="autobar" id="autobar">
         <button class="btn auto-btn" id="btnAuto">▶ Bật live tự động</button>
@@ -106,6 +114,53 @@
       <div class="panel log-panel">
         <div class="panel-head">Nhật ký</div>
         <div class="log" id="log"></div>
+      </div>
+    </section>
+
+    <!-- SOURCES -->
+    <section class="page" id="page-sources">
+      <header class="page-head"><h1>Nguồn bình luận</h1></header>
+      <p class="hint">Có thể bật nhiều nguồn cùng lúc (live song song TikTok + Facebook + Shopee). AI trả lời chung một hàng đợi.</p>
+
+      <div class="card">
+        <h2><span class="dot-status" data-src-dot="tiktok"></span>TikTok LIVE</h2>
+        <p class="hint">Nhập tên tài khoản đang live ở thanh trên cùng màn hình <b>Livestream</b> rồi bấm Kết nối. Không cần đăng nhập.</p>
+      </div>
+
+      <div class="card">
+        <h2><span class="dot-status" data-src-dot="facebook"></span>Facebook Live (Trang / Fanpage)</h2>
+        <div class="form-grid">
+          <label class="full">Token Trang (Page access token)<input type="password" id="fbToken" placeholder="EAAG..."></label>
+          <label class="full">Video live (không bắt buộc: để trống để tự tìm video đang live của Trang)<input id="fbLive" placeholder="ID hoặc link facebook.com/.../videos/123..."></label>
+        </div>
+        <div class="inline" style="margin-top:10px">
+          <button class="btn primary" id="fbConnect" type="button">Kết nối</button>
+          <button class="btn danger" id="fbDisconnect" type="button">Ngắt</button>
+        </div>
+        <details class="guide">
+          <summary>Cách lấy token Trang</summary>
+          <ol>
+            <li>Vào <code>developers.facebook.com</code> → My Apps → <b>Create App</b> (loại Business). Bạn là admin của app nên không cần Facebook duyệt.</li>
+            <li>Mở <b>Graph API Explorer</b>, chọn app vừa tạo, mục "User or Page" chọn <b>Trang</b> của bạn.</li>
+            <li>Thêm quyền: <code>pages_show_list</code>, <code>pages_read_engagement</code>, <code>pages_read_user_content</code> → <b>Generate Access Token</b>.</li>
+            <li>Dán token vào ô trên. Token này hết hạn sau vài giờ; dùng <b>Access Token Debugger → Extend</b> để có token dài hạn.</li>
+          </ol>
+          <p class="hint">Live từ trang cá nhân (không phải Fanpage): Facebook không cho đọc qua API, hãy dùng mục <b>Shopee / Web</b> bên dưới.</p>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2><span class="dot-status" data-src-dot="web"></span>Shopee Live / Facebook cá nhân / trang web bất kỳ</h2>
+        <ol class="steps">
+          <li>Mở trình duyệt của app, <b>đăng nhập</b> tài khoản của bạn và mở <b>trang đang live</b> (trang có khung bình luận).
+            <div class="inline"><input id="webUrl" placeholder="Link trang live (vd: shopee.vn/...), có thể để trống"><button class="btn" id="webOpen" type="button">Mở trình duyệt</button></div></li>
+          <li>Chọn tab đang mở trang live:
+            <div class="inline"><select id="webTab"><option value="">(chưa có tab)</option></select><button class="btn ghost" id="webRefresh" type="button">↻</button></div></li>
+          <li>Lần đầu với mỗi trang: bấm <b>Dạy app</b>, rồi trên trình duyệt bấm vào <b>tên</b> người bình luận, sau đó bấm vào <b>nội dung</b> bình luận đó.
+            <div class="inline"><button class="btn" id="webTeach" type="button">🎯 Dạy app nhận bình luận</button></div>
+            <div class="hint" id="webTaught"></div></li>
+          <li><div class="inline"><button class="btn primary" id="webStart" type="button">Bắt đầu đọc bình luận</button><button class="btn danger" id="webStop" type="button">Dừng</button></div></li>
+        </ol>
       </div>
     </section>
 

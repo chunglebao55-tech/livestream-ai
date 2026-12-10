@@ -13,7 +13,9 @@ from typing import Callable
 from .ai import AIResponder, describe_error
 from .audio import AudioOut, decode, sfx_path
 from .config import Settings
+from .facebook_source import FacebookSource
 from .tiktok_source import TikTokSource
+from .web_source import WebSource
 from .tts import synthesize
 
 QUESTION_HINTS = (
@@ -47,6 +49,8 @@ class Engine:
         self._thread = threading.Thread(target=self._run_loop, name="engine", daemon=True)
         self.queue: asyncio.Queue[Job] | None = None
         self.source: TikTokSource | None = None
+        self.facebook: FacebookSource | None = None
+        self.web: WebSource | None = None
         self.paused = False
         self.recent: deque[str] = deque(maxlen=20)
         self.stats = {"comments": 0, "replies": 0, "likes": 0, "gifts": 0, "follows": 0, "viewers": 0, "orders": 0}
@@ -71,7 +75,9 @@ class Engine:
     def _run_loop(self) -> None:
         asyncio.set_event_loop(self.loop)
         self.queue = asyncio.Queue()
-        self.source = TikTokSource(self._on_live_event)
+        self.source = TikTokSource(self._handler_for("tiktok"))
+        self.facebook = FacebookSource(self._handler_for("facebook"))
+        self.web = WebSource(self._handler_for("web"), self.settings)
         self.loop.create_task(self._worker())
         self.loop.create_task(self._auto_loop())
         self.loop.create_task(self._warmup())
@@ -104,14 +110,51 @@ class Engine:
         self.settings.update({"tiktok_username": username})
         self.log(f"Đang kết nối tới live của @{username.lstrip('@')}...")
         self.emit("status", {"state": "connecting"})
+        self.emit("source", {"platform": "tiktok", "state": "connecting"})
         self.call(self.source.start(username))
 
     def disconnect(self) -> None:
         self.call(self.source.stop())
         self.emit("status", {"state": "disconnected"})
+        self.emit("source", {"platform": "tiktok", "state": "disconnected"})
+
+    # Facebook (Graph API)
+    def connect_facebook(self, token: str, live: str) -> None:
+        self.settings.update({"fb_page_token": token, "fb_live": live})
+        self.log("Đang kết nối Facebook Live...")
+        self.emit("source", {"platform": "facebook", "state": "connecting"})
+        self.call(self.facebook.start(token, live))
+
+    def disconnect_facebook(self) -> None:
+        self.call(self.facebook.stop())
+
+    # Web (trình duyệt riêng)
+    def web_open(self, url: str):
+        self.settings.update({"web_url": url})
+        return self.call(self.web.open_browser(url)).result(timeout=20)
+
+    def web_tabs(self) -> list[dict]:
+        return self.call(self.web.tabs()).result(timeout=10)
+
+    def web_teach(self, tab_id: str) -> dict | None:
+        return self.call(self.web.teach(tab_id)).result(timeout=320)
+
+    def web_start(self, tab_id: str) -> None:
+        self.emit("source", {"platform": "web", "state": "connecting"})
+        self.call(self.web.start(tab_id))
+
+    def web_stop(self) -> None:
+        self.call(self.web.stop())
 
     def simulate_comment(self, name: str, text: str) -> None:
-        self.call(self._on_live_event("comment", {"name": name or "Khách test", "text": text}))
+        self.call(self._on_live_event("comment", {"name": name or "Khách test", "text": text, "platform": "test"}))
+
+    def _handler_for(self, source: str):
+        async def handle(kind: str, data: dict) -> None:
+            data = {**data, "source": source}
+            data.setdefault("platform", source)
+            await self._on_live_event(kind, data)
+        return handle
 
     def speak(self, text: str) -> None:
         self.call(self._enqueue(Job("manual", text=text, reply=text), force=True))
@@ -191,15 +234,24 @@ class Engine:
     # ---------- live events ----------
     async def _on_live_event(self, kind: str, data: dict) -> None:
         s = self.settings.all()
+        src = data.get("source", "tiktok")
+        label = {"tiktok": "TikTok", "facebook": "Facebook", "web": data.get("platform", "web").capitalize()}.get(src, src)
         if kind == "connected":
-            self.emit("status", {"state": "connected", "username": data.get("username")})
-            self.log(f"Đã kết nối live {data.get('username')}.", "success")
+            if src == "tiktok":
+                self.emit("status", {"state": "connected", "username": data.get("username")})
+            self.emit("source", {"platform": src, "state": "connected", "label": data.get("username")})
+            extra = f" ({data['count']} bình luận đang hiện trên trang)" if "count" in data else ""
+            self.log(f"{label}: đã kết nối {data.get('username')}{extra}.", "success")
         elif kind in ("disconnected", "live_end"):
-            self.emit("status", {"state": "disconnected"})
+            if src == "tiktok":
+                self.emit("status", {"state": "disconnected"})
+            self.emit("source", {"platform": src, "state": "disconnected"})
             if kind == "live_end":
-                self.log("Buổi live đã kết thúc.", "warn")
+                self.log(f"{label}: buổi live đã kết thúc.", "warn")
         elif kind == "error":
-            self.emit("status", {"state": "disconnected"})
+            if src == "tiktok":
+                self.emit("status", {"state": "disconnected"})
+            self.emit("source", {"platform": src, "state": "disconnected"})
             self.log(data["message"], "error")
         elif kind == "viewers":
             if data.get("count") is not None:
@@ -209,7 +261,7 @@ class Engine:
             self.stats["likes"] = data.get("total") or self.stats["likes"] + (data.get("count") or 1)
             self.emit("stats", self.stats)
         elif kind == "comment":
-            await self._handle_comment(s, data["name"], data["text"])
+            await self._handle_comment(s, data["name"], data["text"], data.get("platform", "tiktok"))
         elif kind == "gift":
             self.stats["gifts"] += 1
             self.emit("stats", self.stats)
@@ -231,13 +283,13 @@ class Engine:
             if s["welcome_joins"]:
                 await self._enqueue(Job("join", data["name"], reply=s["join_template"].format(name=data["name"])))
 
-    async def _handle_comment(self, s: dict, name: str, text: str) -> None:
+    async def _handle_comment(self, s: dict, name: str, text: str, platform: str = "tiktok") -> None:
         text = (text or "").strip()
         if not text:
             return
         self.stats["comments"] += 1
         self.emit("stats", self.stats)
-        self.emit("comment", {"name": name, "text": text, "time": time.strftime("%H:%M:%S")})
+        self.emit("comment", {"name": name, "text": text, "platform": platform, "time": time.strftime("%H:%M:%S")})
         self.recent.append(f"{name}: {text}")
         self._last_activity = time.monotonic()
 

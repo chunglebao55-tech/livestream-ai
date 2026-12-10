@@ -13,6 +13,10 @@ APP_NAME = "LivestreamAI"
 DEFAULT_SETTINGS: dict = {
     # Kết nối
     "tiktok_username": "",
+    "fb_page_token": "",
+    "fb_live": "",  # id hoặc link video live; trống = tự tìm video đang live của Trang
+    "web_url": "",
+    "web_selectors": {},  # {host: {item, name, text}} học được khi "dạy" app
     # AI
     "ai_enabled": True,
     "anthropic_api_key": "",

@@ -184,6 +184,25 @@ main > .page { flex: 1; min-height: 0; height: auto; }
 .ub-status { color: var(--muted); font-size: 12px; min-width: 60px; }
 .update-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 
+.source-chips { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex-shrink: 0; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: 12px;
+  background: var(--panel); border: 1px solid var(--border); color: var(--muted); }
+.chip .dot, .dot-status { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
+.dot-status { margin-right: 8px; vertical-align: middle; }
+.chip.connected { color: var(--text); border-color: #2ecc7166; }
+.chip.connected .dot, .dot-status.connected { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+.chip.connecting .dot, .dot-status.connecting { background: var(--warn); animation: pulse 1s infinite; }
+.steps { padding-left: 20px; display: flex; flex-direction: column; gap: 12px; margin: 0; }
+.steps .inline { margin-top: 6px; }
+.steps input, .steps select { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; outline: 0; }
+.steps select { flex: 1; min-width: 0; }
+.plat { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; margin-right: 6px; vertical-align: 1px; }
+.plat.tiktok { background: #25f4ee22; color: var(--accent2); }
+.plat.facebook { background: #1877f233; color: #6ea8ff; }
+.plat.shopee { background: #ee4d2d33; color: #ff7a59; }
+.plat.youtube { background: #ff000033; color: #ff6b6b; }
+.plat.web, .plat.lazada, .plat.test { background: var(--panel); color: var(--muted); }
+
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--panel2);
   border: 1px solid var(--border); padding: 10px 18px; border-radius: 10px; transition: .25s; opacity: 0; pointer-events: none; }
 .toast.show { transform: translateX(-50%); opacity: 1; }

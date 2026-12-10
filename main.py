@@ -98,6 +98,55 @@ class Api:
         self._engine.disconnect()
         return {"ok": True}
 
+    # ---------- Facebook / Web ----------
+    def connect_facebook(self, token: str, live: str = ""):
+        if not (token or "").strip():
+            return {"ok": False, "error": "Nhập token Trang Facebook."}
+        self._engine.connect_facebook(token.strip(), (live or "").strip())
+        return {"ok": True}
+
+    def disconnect_facebook(self):
+        self._engine.disconnect_facebook()
+
+    def web_open(self, url: str = ""):
+        url = (url or "").strip()
+        if url and not url.startswith(("http://", "https://")):
+            url = "https://" + url
+        try:
+            self._engine.web_open(url)
+            return {"ok": True}
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}
+
+    def web_tabs(self):
+        try:
+            return {"ok": True, "tabs": self._engine.web_tabs()}
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc), "tabs": []}
+
+    def web_teach(self, tab_id: str):
+        try:
+            cfg = self._engine.web_teach(tab_id)
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}
+        if not cfg:
+            return {"ok": False, "error": "Đã hủy."}
+        return {"ok": True, "cfg": cfg, "settings": self._settings.all()}
+
+    def web_start(self, tab_id: str):
+        if not tab_id:
+            return {"ok": False, "error": "Chọn tab đang mở trang live."}
+        self._engine.web_start(tab_id)
+        return {"ok": True}
+
+    def web_stop(self):
+        self._engine.web_stop()
+
+    def web_forget(self, host: str):
+        sel = dict(self._settings.get("web_selectors") or {})
+        sel.pop(host, None)
+        return self._settings.update({"web_selectors": sel})
+
     def simulate_comment(self, name: str, text: str):
         self._engine.simulate_comment(name, text)
 

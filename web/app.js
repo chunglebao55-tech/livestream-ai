@@ -41,10 +41,82 @@ function log(message, level = "info", time = now()) {
 }
 
 // ---------- navigation ----------
-$$(".nav-item").forEach((b) => b.addEventListener("click", () => {
-  $$(".nav-item").forEach((x) => x.classList.toggle("active", x === b));
-  $$(".page").forEach((p) => p.classList.toggle("active", p.id === "page-" + b.dataset.page));
-}));
+function goPage(name) {
+  $$(".nav-item").forEach((x) => x.classList.toggle("active", x.dataset.page === name));
+  $$(".page").forEach((p) => p.classList.toggle("active", p.id === "page-" + name));
+}
+$$(".nav-item").forEach((b) => b.addEventListener("click", () => goPage(b.dataset.page)));
+document.addEventListener("click", (e) => { const g = e.target.closest("[data-goto]"); if (g) goPage(g.dataset.goto); });
+
+// ---------- nguồn bình luận ----------
+const PLAT_LABEL = { tiktok: "TikTok", facebook: "FB", shopee: "Shopee", youtube: "YouTube", lazada: "Lazada", web: "Web", test: "Thử" };
+function setSource(d) {
+  const chip = $(`.chip[data-src="${d.platform}"]`);
+  if (chip) chip.className = "chip " + d.state;
+  const dot = $(`[data-src-dot="${d.platform}"]`);
+  if (dot) dot.className = "dot-status " + d.state;
+}
+$("#fbConnect").addEventListener("click", async () => {
+  const r = await api.connect_facebook($("#fbToken").value, $("#fbLive").value);
+  if (!r.ok) toast(r.error);
+});
+$("#fbDisconnect").addEventListener("click", () => api.disconnect_facebook());
+
+async function refreshTabs(selectUrlPart) {
+  const r = await api.web_tabs();
+  const sel = $("#webTab");
+  const prev = sel.value;
+  sel.innerHTML = r.tabs.length
+    ? r.tabs.map((t) => `<option value="${esc(t.id)}">${esc(t.title)} — ${esc(t.url.slice(0, 60))}</option>`).join("")
+    : `<option value="">(chưa có tab: bấm Mở trình duyệt)</option>`;
+  const match = r.tabs.find((t) => t.id === prev) || r.tabs.find((t) => selectUrlPart && t.url.includes(selectUrlPart));
+  if (match) sel.value = match.id;
+  if (!r.ok && r.error) toast(r.error);
+}
+function renderTaught() {
+  const hosts = Object.keys(settings.web_selectors || {});
+  $("#webTaught").innerHTML = hosts.length
+    ? "Đã dạy: " + hosts.map((h) => `<b>${esc(h)}</b> <a href="#" data-forget="${esc(h)}" title="Quên, dạy lại">✕</a>`).join(", ")
+    : "Chưa dạy trang nào.";
+}
+$("#webTaught").addEventListener("click", async (e) => {
+  const f = e.target.closest("[data-forget]");
+  if (!f) return;
+  e.preventDefault();
+  settings = await api.web_forget(f.dataset.forget);
+  renderTaught();
+});
+$("#webOpen").addEventListener("click", async () => {
+  const b = $("#webOpen");
+  b.disabled = true;
+  const r = await api.web_open($("#webUrl").value);
+  b.disabled = false;
+  if (!r.ok) { toast(r.error); return; }
+  toast("Đã mở trình duyệt. Đăng nhập và mở trang live, rồi chọn tab.");
+  setTimeout(() => refreshTabs($("#webUrl").value.replace(/^https?:\/\//, "").split("/")[0]), 1500);
+});
+$("#webRefresh").addEventListener("click", () => refreshTabs());
+$("#webTeach").addEventListener("click", async () => {
+  const tab = $("#webTab").value;
+  if (!tab) { toast("Chọn tab trước"); return; }
+  const b = $("#webTeach");
+  b.disabled = true;
+  b.textContent = "Đang chờ bạn bấm trên trình duyệt...";
+  const r = await api.web_teach(tab);
+  b.disabled = false;
+  b.textContent = "🎯 Dạy app nhận bình luận";
+  if (!r.ok) { toast(r.error); return; }
+  settings = r.settings;
+  renderTaught();
+  const c = r.cfg;
+  log(`Đã học trang ${c.host}: thấy ${c.count} bình luận. Mẫu: "${c.sample.name}: ${c.sample.text}"`, "success");
+  toast(`Đã học! Thấy ${c.count} bình luận. Mẫu: ${c.sample.name}: ${c.sample.text}`);
+});
+$("#webStart").addEventListener("click", async () => {
+  const r = await api.web_start($("#webTab").value);
+  if (!r.ok) toast(r.error);
+});
+$("#webStop").addEventListener("click", () => api.web_stop());
 
 // ---------- âm thanh (phát bằng Python, chọn được thiết bị) ----------
 $("#btnSkip").addEventListener("click", () => api.skip_speech());
@@ -120,8 +192,9 @@ window.onBackend = ({ type, data }) => {
     case "stats": renderStats(data); break;
     case "queue": $("#qSize").textContent = data.size; break;
     case "comment":
-      pushFeed($("#commentFeed"), `<span class="t">${esc(data.time)}</span><span class="who">${esc(data.name)}</span>${esc(data.text)}`);
+      pushFeed($("#commentFeed"), `<span class="t">${esc(data.time)}</span><span class="plat ${esc(data.platform)}">${esc(PLAT_LABEL[data.platform] || data.platform)}</span><span class="who">${esc(data.name)}</span>${esc(data.text)}`);
       break;
+    case "source": setSource(data); break;
     case "event":
       pushFeed($("#commentFeed"), `<span class="t">${now()}</span><span class="who">${EVENT_ICON[data.type] || "•"} ${esc(data.name)}</span>${esc(data.text)}`, data.type);
       break;
@@ -391,6 +464,10 @@ window.addEventListener("pywebviewready", async () => {
   $("#voiceSelect").innerHTML = init.voices.map((v) => `<option value="${esc(v.id)}">${esc(v.label)}</option>`).join("");
   renderSfx(init.sfx);
   renderDevices(init.devices, init.cable);
+  $("#fbToken").value = settings.fb_page_token || "";
+  $("#fbLive").value = settings.fb_live || "";
+  $("#webUrl").value = settings.web_url || "";
+  renderTaught();
   fillForm();
   renderDevices(init.devices, init.cable);
   renderStats(init.stats);

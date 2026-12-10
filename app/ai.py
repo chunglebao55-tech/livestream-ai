@@ -25,7 +25,7 @@ def build_system_prompt(s: dict) -> str:
                 line += f" | {p['desc']}"
             lines.append(line)
     lines.append(
-        "\nBạn đang trả lời bình luận trong một buổi livestream bán hàng trên TikTok. "
+        "\nBạn đang trả lời bình luận trong một buổi livestream bán hàng (TikTok, Facebook, Shopee...). "
         "Câu trả lời sẽ được đọc to bằng giọng nói, nên:\n"
         f"- Viết bằng tiếng Việt, tối đa khoảng {s.get('max_reply_chars', 220)} ký tự, 1-2 câu.\n"
         "- Không dùng markdown, emoji, ký hiệu đặc biệt, danh sách hay đường link.\n"
