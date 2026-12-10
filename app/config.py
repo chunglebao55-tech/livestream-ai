@@ -30,6 +30,21 @@ DEFAULT_SETTINGS: dict = {
     "rate": 0,  # phần trăm, -50..+50
     "volume": 100,
     "read_comment_before_reply": False,
+    # Thiết bị phát (tên thiết bị; "" = mặc định của Windows)
+    "output_main": "",
+    "output_monitor": "",
+    # Hiệu ứng âm thanh
+    "sfx_enabled": True,
+    "sfx_volume": 70,
+    "sfx_gift": "ting",
+    "sfx_gift_big": "applause",
+    "big_gift_diamonds": 99,
+    "sfx_follow": "pop",
+    "sfx_order": "kaching",
+    # Chốt đơn qua bình luận
+    "order_keywords": "đã đặt, đặt rồi, chốt đơn, chốt 1, lấy 1, mua 1, đã chốt",
+    "thank_orders": True,
+    "order_template": "Cảm ơn {name} đã chốt đơn nha, shop lên đơn liền cho bạn!",
     # Tương tác
     "thank_gifts": True,
     "thank_follows": True,

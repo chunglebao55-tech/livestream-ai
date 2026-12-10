@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import base64
-import itertools
 import re
 import threading
 import time
@@ -13,6 +11,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from .ai import AIResponder, describe_error
+from .audio import AudioOut, decode, sfx_path
 from .config import Settings
 from .tiktok_source import TikTokSource
 from .tts import synthesize
@@ -50,9 +49,8 @@ class Engine:
         self.source: TikTokSource | None = None
         self.paused = False
         self.recent: deque[str] = deque(maxlen=20)
-        self.stats = {"comments": 0, "replies": 0, "likes": 0, "gifts": 0, "follows": 0, "viewers": 0}
-        self._audio_ids = itertools.count(1)
-        self._audio_done: dict[int, asyncio.Event] = {}
+        self.stats = {"comments": 0, "replies": 0, "likes": 0, "gifts": 0, "follows": 0, "viewers": 0, "orders": 0}
+        self.audio = AudioOut(settings)
         self._last_activity = time.monotonic()
         self._started = threading.Event()
         # Live tự động + ghim sản phẩm
@@ -76,8 +74,17 @@ class Engine:
         self.source = TikTokSource(self._on_live_event)
         self.loop.create_task(self._worker())
         self.loop.create_task(self._auto_loop())
+        self.loop.create_task(self._warmup())
         self._started.set()
         self.loop.run_forever()
+
+    async def _warmup(self) -> None:
+        """Open the TTS connection once at startup so the first real sentence isn't slow."""
+        try:
+            s = self.settings.all()
+            await synthesize("xin chào", s["voice"])
+        except Exception:  # noqa: BLE001 - offline at startup is fine
+            pass
 
     def call(self, coro):
         """Run a coroutine on the engine loop from another thread."""
@@ -123,17 +130,16 @@ class Engine:
             self.log(f"Đã xóa {n} mục trong hàng đợi.")
         self.call(_clear())
 
-    def audio_finished(self, audio_id: int) -> None:
-        def _set():
-            ev = self._audio_done.get(audio_id)
-            if ev:
-                ev.set()
-        self.loop.call_soon_threadsafe(_set)
+    def skip_speech(self) -> None:
+        self.audio.stop("speech")
+
+    def stop_sfx(self) -> None:
+        self.audio.stop("sfx")
 
     def test_voice(self, text: str) -> None:
         async def _t():
             try:
-                await self._say(text, wait=False)
+                await self._say(text)
             except Exception as exc:  # noqa: BLE001
                 self.log(f"Lỗi giọng đọc: {exc}", "error")
         self.call(_t())
@@ -209,6 +215,8 @@ class Engine:
             self.emit("stats", self.stats)
             label = f"{data['gift']} x{data['count']}" if data.get("count", 1) > 1 else data["gift"]
             self.emit("event", {"type": "gift", "name": data["name"], "text": label})
+            big = (data.get("diamonds") or 0) >= int(s.get("big_gift_diamonds") or 99)
+            self.play_sfx(s["sfx_gift_big"] if big else s["sfx_gift"])
             if s["thank_gifts"]:
                 text = s["gift_template"].format(name=data["name"], gift=data["gift"], count=data.get("count", 1))
                 await self._enqueue(Job("gift", data["name"], label, reply=text))
@@ -216,6 +224,7 @@ class Engine:
             self.stats["follows"] += 1
             self.emit("stats", self.stats)
             self.emit("event", {"type": "follow", "name": data["name"], "text": "đã follow"})
+            self.play_sfx(s["sfx_follow"])
             if s["thank_follows"]:
                 await self._enqueue(Job("follow", data["name"], reply=s["follow_template"].format(name=data["name"])))
         elif kind == "join":
@@ -236,6 +245,14 @@ class Engine:
         blocked = [w.strip() for w in (s.get("blocked_words") or "").split(",") if w.strip()]
         if any(_fold(w) in folded for w in blocked):
             return
+        if self._is_order(s, folded):
+            self.stats["orders"] += 1
+            self.emit("stats", self.stats)
+            self.emit("event", {"type": "order", "name": name, "text": f"chốt đơn: {text}"})
+            self.play_sfx(s["sfx_order"])
+            if s["thank_orders"]:
+                await self._enqueue(Job("order", name, text, reply=s["order_template"].replace("{name}", name)), force=True)
+            return
         rule_answer = self._match_rule(s, folded, name)
         if rule_answer:
             await self._enqueue(Job("comment", name, text, reply=rule_answer))
@@ -245,6 +262,11 @@ class Engine:
         if s["reply_mode"] == "questions" and not any(_fold(h) in folded + " " for h in QUESTION_HINTS):
             return
         await self._enqueue(Job("comment", name, text))
+
+    @staticmethod
+    def _is_order(s: dict, folded: str) -> bool:
+        keys = [_fold(k.strip()) for k in (s.get("order_keywords") or "").split(",") if k.strip()]
+        return any(re.search(rf"(^|\W){re.escape(k)}($|\W)", folded) for k in keys)
 
     @staticmethod
     def _match_rule(s: dict, folded: str, name: str) -> str | None:
@@ -317,24 +339,38 @@ class Engine:
             except Exception as exc:  # noqa: BLE001
                 self.log(f"Lỗi giọng đọc: {exc}", "error")
 
-    async def _say(self, text: str, wait: bool = True) -> None:
+    async def _say(self, text: str) -> None:
         s = self.settings.all()
-        audio = await synthesize(text, s["voice"], s["rate"], s["volume"])
-        if not audio:
+        mp3 = await synthesize(text, s["voice"], s["rate"], s["volume"])
+        if not mp3:
             return
-        audio_id = next(self._audio_ids)
-        done = asyncio.Event()
-        if wait:
-            self._audio_done[audio_id] = done
-        self.emit("audio", {"id": audio_id, "data": base64.b64encode(audio).decode("ascii")})
-        if wait:
+        samples, sr = decode(mp3)
+        self.emit("speaking", {"on": True})
+        try:
+            await asyncio.to_thread(self.audio.play, samples, sr, "speech")
+        finally:
+            self.emit("speaking", {"on": False})
+
+    # ---------- hiệu ứng âm thanh ----------
+    def play_sfx(self, sfx_id: str, force: bool = False) -> None:
+        """Fire-and-forget: plays on its own channel, on top of speech."""
+        s = self.settings.all()
+        if not sfx_id or (not force and not s["sfx_enabled"]):
+            return
+        path = sfx_path(sfx_id)
+        if path is None:
+            self.log(f"Không tìm thấy âm thanh: {sfx_id}", "warn")
+            return
+        gain = max(0, min(200, int(s.get("sfx_volume", 70)))) / 100
+
+        def run():
             try:
-                # ~16 chars/sec speech + margin; UI reports completion earlier.
-                await asyncio.wait_for(done.wait(), timeout=max(10.0, len(text) / 8))
-            except asyncio.TimeoutError:
-                pass
-            finally:
-                self._audio_done.pop(audio_id, None)
+                samples, sr = decode(path)
+                self.audio.play(samples, sr, "sfx", gain)
+            except Exception as exc:  # noqa: BLE001
+                self.log(f"Lỗi phát hiệu ứng: {exc}", "error")
+
+        threading.Thread(target=run, name="sfx", daemon=True).start()
 
     # ---------- live tự động ----------
     def _products(self) -> list[dict]:

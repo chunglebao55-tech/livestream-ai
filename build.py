@@ -18,6 +18,7 @@ args = [
     "--windowed",
     f"--add-data=web{sep}web",
     f"--add-data=release_config.json{sep}.",
+    f"--add-data=assets/sfx{sep}assets/sfx",
     "--collect-all=TikTokLive",
     "--collect-all=edge_tts",
     "--collect-submodules=webview",

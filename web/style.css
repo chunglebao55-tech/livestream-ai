@@ -76,7 +76,25 @@ code { background: var(--panel2); padding: 1px 6px; border-radius: 4px; }
 .switch input:checked + span { background: var(--warn); border-color: var(--warn); }
 .switch input:checked + span::after { left: 16px; background: #fff; }
 
-.stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.stats { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+.soundboard { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.sb-label { color: var(--muted); font-size: 12px; }
+.sb-buttons { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
+.sb-buttons .btn { padding: 5px 12px; font-size: 13px; border-radius: 999px; }
+.sb-buttons .btn:active { transform: scale(.95); }
+.msg.order { border-left: 3px solid var(--accent2); }
+.msg.order .who { color: var(--accent2); }
+.cable-status { padding: 8px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 13px; }
+.cable-status.ok { background: #2ecc7122; color: var(--ok); }
+.cable-status.missing { background: #f5a62322; color: var(--warn); }
+.guide { margin-top: 12px; color: var(--muted); }
+.guide summary { cursor: pointer; color: var(--text); }
+.guide ol { padding-left: 20px; line-height: 1.7; }
+.sfx-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.sfx-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--panel2); border: 1px solid var(--border);
+  border-radius: 999px; padding: 3px 4px 3px 12px; font-size: 13px; }
+.sfx-chip button { background: transparent; border: 0; color: var(--muted); cursor: pointer; padding: 2px 6px; }
+.sfx-chip button:hover { color: var(--text); }
 .stat { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; }
 .stat-label { color: var(--muted); font-size: 12px; }
 .stat-val { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }

@@ -73,7 +73,9 @@ class TikTokSource:
             streakable = getattr(gift, "streakable", False)
             if streakable and getattr(evt, "streaking", False):
                 return
-            await h("gift", {"name": _name(evt.user), "gift": gift_name, "count": getattr(evt, "repeat_count", 1) or 1})
+            count = getattr(evt, "repeat_count", 1) or 1
+            diamonds = (getattr(gift, "diamond_count", 0) or 0) * count
+            await h("gift", {"name": _name(evt.user), "gift": gift_name, "count": count, "diamonds": diamonds})
 
         @client.on(LikeEvent)
         async def _on_like(evt: LikeEvent):

@@ -74,6 +74,13 @@
         <div class="stat"><div class="stat-label">Lượt thích</div><div class="stat-val" id="stLikes">0</div></div>
         <div class="stat"><div class="stat-label">Quà</div><div class="stat-val" id="stGifts">0</div></div>
         <div class="stat"><div class="stat-label">Follow</div><div class="stat-val" id="stFollows">0</div></div>
+        <div class="stat"><div class="stat-label">Chốt đơn</div><div class="stat-val" id="stOrders">0</div></div>
+      </div>
+
+      <div class="soundboard">
+        <span class="sb-label">Hiệu ứng</span>
+        <div class="sb-buttons" id="soundboard"></div>
+        <button class="btn ghost sm" id="sfxStop" title="Dừng hiệu ứng đang phát">■</button>
       </div>
 
       <div class="grid2">
@@ -185,6 +192,48 @@
           <label>Âm lượng (<span id="volVal">100</span>%)<input type="range" data-key="volume" min="10" max="200" step="10"></label>
           <label>&nbsp;<button class="btn" id="testVoice" type="button">▶ Nghe thử</button></label>
         </div>
+      </div>
+
+      <div class="card">
+        <h2>Thiết bị phát & đưa tiếng lên live</h2>
+        <div class="cable-status" id="cableStatus"></div>
+        <div class="form-grid">
+          <label>Phát chính (vào live)<select data-key="output_main" class="dev-select"></select></label>
+          <label>Phát thêm ra (để bạn nghe)<select data-key="output_monitor" class="dev-select"></select></label>
+        </div>
+        <div class="inline" style="margin-top:10px">
+          <button class="btn" id="useCable" type="button">Dùng VB-Cable để phát vào live</button>
+          <button class="btn ghost" id="refreshDevices" type="button">↻ Làm mới danh sách</button>
+        </div>
+        <details class="guide">
+          <summary>Hướng dẫn đưa giọng AI vào livestream</summary>
+          <ol>
+            <li>Cài <b>VB-Cable</b> (miễn phí) tại <code>vb-audio.com/Cable</code>: giải nén, chuột phải <code>VBCABLE_Setup_x64.exe</code> → Run as administrator → Install. Khởi động lại máy.</li>
+            <li>Trong app: bấm <b>Dùng VB-Cable để phát vào live</b>. Ô "Phát thêm ra" chọn loa/tai nghe của bạn để bạn cũng nghe được.</li>
+            <li><b>TikTok LIVE Studio</b>: Thêm nguồn → Âm thanh/Micro → chọn <b>CABLE Output (VB-Audio Virtual Cable)</b>. Giữ micro thật nếu bạn cũng nói.</li>
+            <li><b>OBS</b>: Sources → + → Audio Input Capture → chọn <b>CABLE Output</b>.</li>
+            <li>Bấm <b>▶ Nghe thử</b> ở mục Giọng đọc, xem thanh âm lượng trong phần mềm live có nhảy không.</li>
+          </ol>
+          <p class="hint">macOS: dùng <b>BlackHole</b> thay cho VB-Cable.</p>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2>Hiệu ứng âm thanh</h2>
+        <div class="form-grid">
+          <label class="switch-row"><input type="checkbox" data-key="sfx_enabled"> Tự phát hiệu ứng khi có sự kiện</label>
+          <label>Âm lượng hiệu ứng (<span id="sfxVolVal">70</span>%)<input type="range" data-key="sfx_volume" min="0" max="200" step="10"></label>
+          <label>Khi được tặng quà<select data-key="sfx_gift" class="sfx-select"></select></label>
+          <label>Khi được tặng quà lớn<select data-key="sfx_gift_big" class="sfx-select"></select></label>
+          <label>Quà lớn từ (kim cương)<input type="number" data-key="big_gift_diamonds" min="1"></label>
+          <label>Khi có người follow<select data-key="sfx_follow" class="sfx-select"></select></label>
+          <label>Khi khách chốt đơn<select data-key="sfx_order" class="sfx-select"></select></label>
+          <label class="switch-row"><input type="checkbox" data-key="thank_orders"> Đọc lời cảm ơn khi khách chốt đơn</label>
+          <label class="full">Từ khóa chốt đơn trong bình luận (cách nhau dấu phẩy)<input data-key="order_keywords"></label>
+          <label class="full">Mẫu cảm ơn chốt đơn<input data-key="order_template"></label>
+        </div>
+        <div class="sub-head" style="margin-top:14px"><h2 style="font-size:14px">Âm thanh của bạn</h2><button class="btn sm" id="addSfx" type="button">+ Thêm file âm thanh</button></div>
+        <div class="sfx-list" id="sfxList"></div>
       </div>
 
       <div class="card">

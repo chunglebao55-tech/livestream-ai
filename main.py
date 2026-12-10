@@ -9,7 +9,7 @@ from pathlib import Path
 
 import webview
 
-from app import __version__, updater
+from app import __version__, audio, updater
 from app.ai import describe_error
 from app.config import Settings
 from app.engine import Engine
@@ -64,7 +64,8 @@ class Api:
 
     def init(self):
         s = self._settings.all()
-        return {"version": __version__, "settings": s, "voices": VOICES, "stats": self._engine.stats}
+        return {"version": __version__, "settings": s, "voices": VOICES, "stats": self._engine.stats,
+                "sfx": audio.list_sfx(), "devices": audio.output_devices(), "cable": audio.find_cable()}
 
     def save_settings(self, values: dict):
         result = self._settings.update(values)
@@ -110,8 +111,46 @@ class Api:
     def clear_queue(self):
         self._engine.clear_queue()
 
-    def audio_finished(self, audio_id: int):
-        self._engine.audio_finished(int(audio_id))
+    # ---------- âm thanh ----------
+    def skip_speech(self):
+        self._engine.skip_speech()
+
+    def play_sfx(self, sfx_id: str):
+        self._engine.play_sfx(sfx_id, force=True)
+
+    def stop_sfx(self):
+        self._engine.stop_sfx()
+
+    def list_sfx(self):
+        return audio.list_sfx()
+
+    def add_sfx(self):
+        w = self._window_ref.get("w")
+        files = w.create_file_dialog(
+            webview.FileDialog.OPEN, allow_multiple=True,
+            file_types=("Âm thanh (*.wav;*.mp3;*.ogg;*.flac)",),
+        ) if w else None
+        added = []
+        for f in files or []:
+            try:
+                added.append(audio.add_custom_sfx(f))
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "error": str(exc), "sfx": audio.list_sfx()}
+        return {"ok": True, "added": added, "sfx": audio.list_sfx()}
+
+    def remove_sfx(self, sfx_id: str):
+        audio.remove_custom_sfx(sfx_id)
+        return audio.list_sfx()
+
+    def audio_devices(self):
+        return {"devices": audio.output_devices(), "cable": audio.find_cable()}
+
+    def use_cable(self):
+        cable = audio.find_cable()
+        if not cable:
+            return {"ok": False, "error": "Chưa thấy VB-Cable. Cài VB-Cable rồi khởi động lại app."}
+        s = self._settings.update({"output_main": cable, "output_monitor": self._settings.get("output_monitor") or ""})
+        return {"ok": True, "settings": s}
 
     def test_voice(self, text: str):
         self._engine.test_voice(text or "Xin chào, đây là giọng đọc thử của Livestream AI.")

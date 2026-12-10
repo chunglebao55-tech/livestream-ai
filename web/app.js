@@ -46,29 +46,61 @@ $$(".nav-item").forEach((b) => b.addEventListener("click", () => {
   $$(".page").forEach((p) => p.classList.toggle("active", p.id === "page-" + b.dataset.page));
 }));
 
-// ---------- audio playback queue ----------
-const player = new Audio();
-const audioQueue = [];
-let currentAudio = null;
-function playNext() {
-  if (currentAudio || !audioQueue.length) return;
-  currentAudio = audioQueue.shift();
-  player.src = "data:audio/mpeg;base64," + currentAudio.data;
-  $("#speaking").classList.remove("hidden");
-  player.play().catch((e) => { log("Không phát được âm thanh: " + e.message, "error"); finishAudio(); });
+// ---------- âm thanh (phát bằng Python, chọn được thiết bị) ----------
+$("#btnSkip").addEventListener("click", () => api.skip_speech());
+$("#sfxStop").addEventListener("click", () => api.stop_sfx());
+
+let sfxList = [];
+function renderSfx(list) {
+  sfxList = list || sfxList;
+  $("#soundboard").innerHTML = sfxList
+    .map((s) => `<button class="btn" data-sfx="${esc(s.id)}">${esc(s.label)}</button>`).join("");
+  const opts = `<option value="">(không phát)</option>` +
+    sfxList.map((s) => `<option value="${esc(s.id)}">${esc(s.label)}</option>`).join("");
+  $$(".sfx-select").forEach((sel) => { const v = sel.value || settings[sel.dataset.key]; sel.innerHTML = opts; sel.value = v ?? ""; });
+  const custom = sfxList.filter((s) => s.custom);
+  $("#sfxList").innerHTML = custom.length
+    ? custom.map((s) => `<span class="sfx-chip">${esc(s.label)}<button data-play="${esc(s.id)}" title="Nghe">▶</button><button data-del="${esc(s.id)}" title="Xóa">✕</button></span>`).join("")
+    : `<span class="hint">Chưa có. Thêm file .mp3/.wav của bạn để dùng trong bảng hiệu ứng.</span>`;
 }
-function finishAudio() {
-  if (currentAudio && api) api.audio_finished(currentAudio.id);
-  currentAudio = null;
-  $("#speaking").classList.add("hidden");
-  playNext();
+$("#soundboard").addEventListener("click", (e) => { const b = e.target.closest("[data-sfx]"); if (b) api.play_sfx(b.dataset.sfx); });
+$("#sfxList").addEventListener("click", async (e) => {
+  const p = e.target.closest("[data-play]"); if (p) api.play_sfx(p.dataset.play);
+  const d = e.target.closest("[data-del]"); if (d) renderSfx(await api.remove_sfx(d.dataset.del));
+});
+$("#addSfx").addEventListener("click", async () => {
+  const r = await api.add_sfx();
+  renderSfx(r.sfx);
+  if (!r.ok) toast(r.error); else if (r.added.length) toast(`Đã thêm ${r.added.length} âm thanh`);
+});
+
+function renderDevices(devices, cable) {
+  const keep = {};
+  $$(".dev-select").forEach((sel) => (keep[sel.dataset.key] = sel.value || settings[sel.dataset.key] || ""));
+  const opts = (first) => `<option value="">${first}</option>` + devices.map((d) => `<option value="${esc(d)}">${esc(d)}</option>`).join("");
+  $("[data-key=output_main]").innerHTML = opts("Mặc định của Windows");
+  $("[data-key=output_monitor]").innerHTML = opts("(không phát thêm)");
+  $$(".dev-select").forEach((sel) => (sel.value = keep[sel.dataset.key]));
+  const st = $("#cableStatus");
+  st.className = "cable-status " + (cable ? "ok" : "missing");
+  st.textContent = cable
+    ? `✓ Đã có cáp âm thanh ảo: ${cable}` + (settings.output_main === cable ? " (đang dùng để phát vào live)" : "")
+    : "Chưa có VB-Cable: giọng AI chỉ phát ra loa. Xem hướng dẫn bên dưới để đưa tiếng vào live.";
 }
-player.addEventListener("ended", finishAudio);
-player.addEventListener("error", finishAudio);
-$("#btnSkip").addEventListener("click", () => { player.pause(); finishAudio(); });
+$("#refreshDevices").addEventListener("click", async () => { const r = await api.audio_devices(); renderDevices(r.devices, r.cable); toast("Đã làm mới"); });
+$("#useCable").addEventListener("click", async () => {
+  const r = await api.use_cable();
+  if (!r.ok) { toast(r.error); return; }
+  settings = r.settings;
+  $("[data-key=output_main]").value = settings.output_main;
+  const d = await api.audio_devices();
+  renderDevices(d.devices, d.cable);
+  toast("Giọng AI sẽ phát vào VB-Cable. Chọn loa của bạn ở ô bên cạnh để cùng nghe.");
+});
 
 // ---------- backend events ----------
-const STAT_IDS = { viewers: "stViewers", comments: "stComments", replies: "stReplies", likes: "stLikes", gifts: "stGifts", follows: "stFollows" };
+const STAT_IDS = { viewers: "stViewers", comments: "stComments", replies: "stReplies", likes: "stLikes", gifts: "stGifts", follows: "stFollows", orders: "stOrders" };
+const EVENT_ICON = { gift: "🎁", follow: "➕", order: "🛒" };
 function renderStats(s) { for (const [k, id] of Object.entries(STAT_IDS)) $("#" + id).textContent = fmt(s[k]); }
 
 function setStatus(state, username) {
@@ -91,7 +123,7 @@ window.onBackend = ({ type, data }) => {
       pushFeed($("#commentFeed"), `<span class="t">${esc(data.time)}</span><span class="who">${esc(data.name)}</span>${esc(data.text)}`);
       break;
     case "event":
-      pushFeed($("#commentFeed"), `<span class="t">${now()}</span><span class="who">${data.type === "gift" ? "🎁" : "➕"} ${esc(data.name)}</span>${esc(data.text)}`, data.type);
+      pushFeed($("#commentFeed"), `<span class="t">${now()}</span><span class="who">${EVENT_ICON[data.type] || "•"} ${esc(data.name)}</span>${esc(data.text)}`, data.type);
       break;
     case "reply": {
       if (data.kind === "script") {
@@ -102,7 +134,7 @@ window.onBackend = ({ type, data }) => {
       pushFeed($("#replyFeed"), `<span class="t">${esc(data.time)}</span>${q}${esc(data.text)}`, "reply");
       break;
     }
-    case "audio": audioQueue.push(data); playNext(); break;
+    case "speaking": $("#speaking").classList.toggle("hidden", !data.on); break;
     case "auto": setAuto(data.on); break;
     case "pinned": setPinned(data); break;
     case "update_progress": onUpdateProgress(data); break;
@@ -192,7 +224,6 @@ function renderPinTimer() {
 }
 setInterval(renderPinTimer, 1000);
 $("#btnAuto").addEventListener("click", () => {
-  player.play().catch(() => {}); // unlock audio with a user gesture
   api.set_auto(!autoOn);
 });
 $("#pinPrev").addEventListener("click", () => api.move_pin(-1, null));
@@ -212,14 +243,13 @@ $("#sampleGeneral").addEventListener("click", () => {
 
 // ---------- live controls ----------
 $("#btnConnect").addEventListener("click", async () => {
-  player.play().catch(() => {}); // unlock audio with a user gesture
   const r = await api.connect($("#username").value.replace(/^@/, ""));
   if (!r.ok) toast(r.error);
 });
 $("#username").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#btnConnect").click(); });
 $("#btnDisconnect").addEventListener("click", () => api.disconnect());
 $("#pauseAi").addEventListener("change", (e) => api.set_paused(e.target.checked));
-$("#btnClearQ").addEventListener("click", () => { audioQueue.length = 0; api.clear_queue(); });
+$("#btnClearQ").addEventListener("click", () => api.clear_queue());
 $("#simForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const t = $("#simText").value.trim();
@@ -244,6 +274,7 @@ function fillForm() {
   });
   $("#rateVal").textContent = settings.rate;
   $("#volVal").textContent = settings.volume;
+  $("#sfxVolVal").textContent = settings.sfx_volume;
   $("#username").value = settings.tiktok_username || "";
   $("#generalLines").value = (settings.general_lines || []).join("\n");
   renderProducts();
@@ -273,6 +304,7 @@ $$(".save-btn").forEach((b) => b.addEventListener("click", save));
 document.addEventListener("keydown", (e) => { if (e.ctrlKey && e.key === "s") { e.preventDefault(); save(); } });
 $("[data-key=rate]").addEventListener("input", (e) => ($("#rateVal").textContent = e.target.value));
 $("[data-key=volume]").addEventListener("input", (e) => ($("#volVal").textContent = e.target.value));
+$("[data-key=sfx_volume]").addEventListener("input", (e) => ($("#sfxVolVal").textContent = e.target.value));
 $("#testVoice").addEventListener("click", async () => { await save(); api.test_voice(); });
 $("#testAi").addEventListener("click", async () => { await save(); log("Đang kiểm tra kết nối Claude..."); api.test_ai(); });
 
@@ -357,7 +389,10 @@ window.addEventListener("pywebviewready", async () => {
   $("#curVersion").textContent = "v" + init.version;
   setTimeout(() => checkUpdate(false), 1500);
   $("#voiceSelect").innerHTML = init.voices.map((v) => `<option value="${esc(v.id)}">${esc(v.label)}</option>`).join("");
+  renderSfx(init.sfx);
+  renderDevices(init.devices, init.cable);
   fillForm();
+  renderDevices(init.devices, init.cable);
   renderStats(init.stats);
   api.move_pin(0, 0); // hiện sản phẩm đầu tiên trên thanh ghim
   log("Sẵn sàng. Nhập tên TikTok đang live rồi bấm Kết nối, hoặc gửi bình luận thử.", "success");
