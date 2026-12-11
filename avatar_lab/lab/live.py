@@ -43,11 +43,6 @@ FPS = 25
 XFADE = 5  # số khung hòa trộn khi chuyển từ trạng thái nghỉ sang câu nói
 
 
-def pingpong(k: int, n: int) -> int:
-    k %= 2 * n
-    return k if k < n else 2 * n - 1 - k
-
-
 def file_key(path: str) -> str:
     h = hashlib.sha1()
     with open(path, "rb") as f:
@@ -174,6 +169,7 @@ class AvatarService:
         self.h, self.w = int(self.av.shape[0]), int(self.av.shape[1])
         self.idle_jpg = self._load_idle()
         tag = f"{Path(unet).stem}_{Path(unet).stat().st_size}_{int(Path(unet).stat().st_mtime)}" if unet else "base"
+        tag += f"_{self.av.loop_tag}"  # đổi cách nối vòng -> clip/vòng nghỉ cũ không còn khớp khung gốc
         if self.r.sharp > 0:  # clip làm nét để riêng: không phát lẫn clip cũ mờ hơn
             tag += f"_sharp{self.r.sharp:g}"
         self.cache_dir = avatar_home() / "cache" / f"{self.av.dir.name}_{tag}"
@@ -181,7 +177,7 @@ class AvatarService:
         self.idle_gen = self._idle_generated()
         self.jobs: queue.PriorityQueue = queue.PriorityQueue()
         self.play_q: queue.Queue = queue.Queue()
-        self.k = 0  # bộ đếm khung nghỉ (chỉ số gốc = pingpong(k))
+        self.k = 0  # bộ đếm khung nghỉ (chỉ số gốc = av.src(k))
         self.current: Clip | None = None
         self.last_frame = None
         self.preview_jpg = b""
@@ -208,13 +204,13 @@ class AvatarService:
 
     def _idle_generated(self) -> list[bytes] | None:
         """Video gốc phần lớn đang NÓI (thường gặp: khách quay mình nói để train) -> nếu phát nguyên làm trạng thái nghỉ,
-        người xem thấy miệng mấp máy mà không có tiếng. Khi đó dựng 1 lần cả vòng nghỉ (pingpong 2n khung) bằng chính
+        người xem thấy miệng mấp máy mà không có tiếng. Khi đó dựng 1 lần cả vòng nghỉ (đủ 1 vòng phát) bằng chính
         mô hình với âm thanh IM LẶNG: miệng ngậm tự nhiên, mắt/đầu/tay vẫn là cử động thật. Lưu lại dùng mãi."""
         closed = float(np.mean(self.av.src_closed))
         if closed >= 0.6:
             return None  # video gốc đa số ngậm miệng -> dùng thẳng làm trạng thái nghỉ
         d = self.cache_dir / "idle_loop"
-        total = 2 * self.n_src
+        total = self.av.cycle
         if (d / "done").exists():
             return [(d / f"{i:06d}.jpg").read_bytes() for i in range(total)]
         self.log(f"Video gốc đang nói ({1 - closed:.0%} khung hở miệng) -> dựng vòng nghỉ ngậm miệng {total} khung "
@@ -399,10 +395,10 @@ class AvatarService:
 
     # ---------- phát ----------
     def idle_frame(self) -> np.ndarray:
-        if self.idle_gen:  # vòng nghỉ đã dựng: khung k ứng đúng khung gốc pingpong(k)
+        if self.idle_gen:  # vòng nghỉ đã dựng: khung k ứng đúng khung gốc src(k)
             f = cv2.imdecode(np.frombuffer(self.idle_gen[self.k % len(self.idle_gen)], np.uint8), cv2.IMREAD_COLOR)
         else:
-            f = self.src_frame(pingpong(self.k, self.n_src))
+            f = self.src_frame(self.av.src(self.k))
         self.k += 1
         return f
 
@@ -479,7 +475,7 @@ class AvatarService:
                 if f is None:  # dựng chưa kịp / lỗi: phát khung gốc tương ứng (giữ tiếng, không đứng hình)
                     k = clip.offset + i
                     f = (cv2.imdecode(np.frombuffer(self.idle_gen[k % len(self.idle_gen)], np.uint8), cv2.IMREAD_COLOR)
-                         if self.idle_gen else self.src_frame(pingpong(k, self.n_src)))
+                         if self.idle_gen else self.src_frame(self.av.src(k)))
                 if i < XFADE and prev is not None and prev.shape == f.shape:
                     a = (i + 1) / (XFADE + 1)
                     f = cv2.addWeighted(prev, 1 - a, f, a, 0)
@@ -636,6 +632,35 @@ def watch_parent(pid: int) -> None:
     threading.Thread(target=run, daemon=True).start()
 
 
+AUTO_PICK_OVER = 40.0  # video gốc dài hơn (giây) -> tự chọn đoạn đẹp nhất
+AUTO_PICK_LEN = 30.0
+
+
+def best_source(video: str, log=print) -> str:
+    """Video gốc dài: tự chọn ~30 giây đẹp nhất (nhìn thẳng, rõ nét, không che mặt) làm khuôn mặt avatar.
+    Chuẩn bị nhanh hơn, tốn ít ổ cứng hơn, và avatar tự nhiên hơn. Làm 1 lần / video (lưu lại)."""
+    try:
+        p = subprocess.run([str(Path(find_ffmpeg()).with_name("ffprobe" + Path(find_ffmpeg()).suffix)), "-v", "error",
+                            "-show_entries", "format=duration", "-of", "csv=p=0", video], capture_output=True, text=True)
+        dur = float(p.stdout.strip() or 0)
+    except Exception:  # noqa: BLE001
+        return video
+    if dur <= AUTO_PICK_OVER:
+        return video
+    st = Path(video).stat()
+    out = avatar_home() / "auto_src" / f"{Path(video).stem}_{st.st_size}_{int(st.st_mtime)}_best.mp4"
+    meta = out.with_suffix(".json")
+    if out.exists() and meta.exists():
+        return str(out)
+    log(f"Tự chọn đoạn đẹp nhất trong video gốc dài {dur:.0f} giây (làm 1 lần)...")
+    from .pick_source import pick
+    rep = pick(video, str(out), AUTO_PICK_LEN, log=log)
+    meta.write_text(json.dumps(rep, ensure_ascii=False), encoding="utf-8")
+    log(f"Tự chọn đoạn đẹp nhất: giây {rep['start']:.0f}–{rep['end']:.0f} (điểm {rep['score']:.2f}, "
+        f"cả video {rep['score_all']:.2f}).")
+    return str(out)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--video", required=True)
@@ -650,7 +675,8 @@ def main(argv=None):
     args = ap.parse_args(argv)
     if args.parent_pid:
         watch_parent(args.parent_pid)
-    svc = AvatarService(str(Path(args.video).resolve()), str(Path(args.unet).resolve()) if args.unet else None,
+    video = best_source(str(Path(args.video).resolve()), log=lambda m: print(m, flush=True))
+    svc = AvatarService(video, str(Path(args.unet).resolve()) if args.unet else None,
                         args.port, batch=args.batch, vcam=not args.no_vcam, log=lambda m: print(m, flush=True), sharp=args.sharp)
     svc.audio.devices = {"main": args.device_main, "monitor": args.device_monitor}
     svc.serve()

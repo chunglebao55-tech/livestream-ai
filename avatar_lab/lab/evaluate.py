@@ -417,7 +417,9 @@ def summarize(a: dict, words: list | None = None, closed_thr: float = 0.035) -> 
                 cc = float(np.corrcoef(x[vv], y[vv])[0, 1])
                 if cc > best_c:
                     best, best_c = L, cc
-    m["av_lag_ms"] = best * 1000 / fps
+    # tương quan quá thấp -> đỉnh tương quan chỉ là nhiễu, độ lệch nhảy lung tung ±400ms (đã gặp khi quét nhiều đoạn
+    # của cùng video) -> không chấm độ lệch, chỉ chấm tương quan
+    m["av_lag_ms"] = best * 1000 / fps if best_c >= 0.2 else None
     m["av_corr"] = best_c
 
     # nghỉ: miệng phải đứng yên/khép khi im lặng (bỏ 150ms đầu mỗi đoạn để miệng kịp khép)

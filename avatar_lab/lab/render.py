@@ -8,7 +8,8 @@ So với script gốc của MuseTalk, bản này sửa các lỗi hay bị lộ 
   * Chuyển ánh sáng tần số thấp từ khung gốc sang vùng miệng mới (giữ bóng đổ dưới cằm, ánh sáng nghiêng).
   * Bơm lại nhiễu hạt của chính camera gốc vào vùng mô hình vẽ (VAE làm mịn mất hạt -> trông như nhựa).
   --blend musetalk để dựng theo cách gốc (so sánh A/B bằng lab.evaluate).
-Kết quả khung i ứng với khung gốc theo kiểu pingpong (0..n-1, n-1..0) — giống MuseTalk.
+Kết quả khung i ứng với khung gốc Avatar.src(i): vòng phát XUÔI nối tại 2 thời điểm giống nhau nhất của video gốc
+(không phát ngược như MuseTalk -> tay/đầu không bị "tua ngược"); video không có điểm nối đủ khớp thì mới phát qua lại.
 """
 from __future__ import annotations
 
@@ -299,7 +300,83 @@ class Avatar:
         fw = np.linalg.norm(self.lms[:, 16] - self.lms[:, 0], axis=1) + 1e-6
         ap = np.linalg.norm(self.lms[:, [61, 62, 63]] - self.lms[:, [67, 66, 65]], axis=2).mean(1) / fw
         self.src_closed = ap < 0.025
+        self.order, self.loop_tag = self._loop_order()
+        self.cycle = len(self.order)
         return self
+
+    def src(self, k: int) -> int:
+        """Khung gốc cho khung phát thứ k."""
+        return int(self.order[k % self.cycle])
+
+    def ref_closed(self) -> np.ndarray | None:
+        """Mỗi khung gốc j -> khung NGẬM MIỆNG có tư thế đầu giống nhất (so 48 điểm mốc ngoài miệng, đã chuẩn hóa).
+
+        MuseTalk dùng chính khung j (kể cả cái miệng) làm ảnh tham chiếu -> nếu người trong video gốc đang nói, mô hình
+        chép luôn độ mở miệng cũ thay vì nghe theo tiếng mới (lệch tiếng-hình, b/p/m không khép). Lúc train, ảnh tham
+        chiếu vốn là một khung KHÁC cùng video, nên dùng khung ngậm miệng là đúng cách mô hình đã học."""
+        if getattr(self, "_ref", None) is not None:
+            return self._ref
+        closed = np.flatnonzero(self.src_closed)
+        if len(closed) < 3:
+            self._ref = None
+            return None
+        p = self.lms[:, :48].astype(np.float32)  # đường viền mặt, lông mày, mũi, mắt (bỏ miệng 48..67)
+        p = p - p.mean(1, keepdims=True)
+        p = p / (np.linalg.norm(p, axis=(1, 2), keepdims=True) + 1e-6)
+        f = p.reshape(len(p), -1)
+        d = ((f[:, None, :] - f[None, closed, :]) ** 2).sum(-1)  # (n, số khung ngậm miệng)
+        self._ref = closed[np.argmin(d, axis=1)]
+        self._ref[self.src_closed] = np.flatnonzero(self.src_closed)  # khung đã ngậm miệng: giữ chính nó
+        return self._ref
+
+    def _loop_order(self):
+        """Tìm đoạn [a, b) dài nhất (≥ 60% video) mà khung b gần giống khung a nhất (so cả 2 khung kề bên để khớp
+        cả hướng chuyển động) -> phát a..b-1 rồi quay về a: chỗ nối chỉ "nhảy" cỡ 1–2 khung chuyển động bình thường,
+        mắt thường không thấy. Không có điểm nối đủ khớp -> phát qua lại (pingpong) như cũ. Lưu loop.json."""
+        q = self.dir / "loop.json"
+        n = self.n
+        if q.exists():
+            d = json.loads(q.read_text(encoding="utf-8"))
+            if d.get("n") == n:
+                return self._order_from(d), d["tag"]
+        sw = 64
+        h, w = self.shape[:2]
+        sh = max(16, round(sw * h / w))
+        X = np.stack([cv2.resize(cv2.imread(str(self.jpg_path(j)), cv2.IMREAD_GRAYSCALE), (sw, sh),
+                                 interpolation=cv2.INTER_AREA) for j in range(n)]).reshape(n, -1).astype(np.float32)
+        sq = (X * X).sum(1)
+        D = np.sqrt(np.maximum(sq[:, None] + sq[None, :] - 2 * X @ X.T, 0) / X.shape[1])  # RMS khác biệt điểm ảnh
+        motion = float(np.median(np.diag(D, 1)))  # khác biệt giữa 2 khung liền nhau (chuyển động bình thường)
+        min_len = int(0.6 * n)
+        d = {"n": n, "motion": round(motion, 3)}
+        if n >= 50 and min_len >= 25:
+            C = D[1:-1, 1:-1] + D[:-2, :-2] + D[2:, 2:]  # C[a-1, b-1]: so khung (a-1,a,a+1) với (b-1,b,b+1)
+            A, B = np.indices(C.shape)
+            C = np.where(B - A >= min_len, C, np.inf) / 3
+            a, b = np.unravel_index(np.argmin(C), C.shape)
+            cost = float(C[a, b])
+            a, b = int(a) + 1, int(b) + 1
+            d.update(a=a, b=b, cost=round(cost, 3), ratio=round(cost / max(motion, 1e-6), 2))
+            if cost <= 2.0 * motion:
+                d.update(mode="loop", tag=f"loop{a}-{b}")
+        if d.get("mode") != "loop":
+            # không nối vòng xuôi được -> phát qua lại, nhưng ĐỔI CHIỀU ở lúc người trong video đứng yên nhất
+            # (đầu/tay gần như không cử động -> đổi chiều trông như một nhịp ngừng tự nhiên, không thấy "tua ngược")
+            m = np.convolve(np.r_[np.diag(D, 1), np.diag(D, 1)[-1]], np.ones(5) / 5, mode="same")
+            edge = max(1, int(0.2 * n))
+            pa = int(np.argmin(m[:edge]))
+            pb = n - edge + int(np.argmin(m[n - edge:]))
+            d.update(mode="pingpong", pa=pa, pb=pb, tag=f"pp{pa}-{pb}",
+                     turn_motion=round(float((m[pa] + m[pb]) / 2 / max(motion, 1e-6)), 2),
+                     old_turn_motion=round(float((m[0] + m[-1]) / 2 / max(motion, 1e-6)), 2))
+        q.write_text(json.dumps(d), encoding="utf-8")
+        return self._order_from(d), d["tag"]
+
+    def _order_from(self, d: dict) -> np.ndarray:
+        if d.get("mode") == "loop":
+            return np.arange(d["a"], d["b"])
+        pa, pb = d.get("pa", 0), d.get("pb", self.n - 1)
+        return np.r_[np.arange(pa, pb + 1), np.arange(pb, pa - 1, -1)]
 
 
 def encode_for_unet(vae, face_bgr: np.ndarray):
@@ -393,9 +470,7 @@ class Compositor:
         return np.clip(m, 0, 1)
 
     def compose(self, i: int, gen_face: np.ndarray, gate: float = 1.0) -> np.ndarray:
-        n = self.a.n
-        k = i % (2 * n)
-        j = k if k < n else 2 * n - 1 - k
+        j = self.a.src(i)
         frame = self.a.frame(j)
         h, w = frame.shape[:2]
         if gate < 1 and not self.a.src_closed[j]:
@@ -482,6 +557,9 @@ class Renderer:
         self.whisper.requires_grad_(False)
         self._fp = None
         self.batch = batch_size
+        # ảnh tham chiếu ngậm miệng (xem Avatar.ref_closed). Đo A/B trên video mẫu: lệch tiếng-hình -40 -> 0 ms nhưng
+        # hàm mở kém hơn (0.28 -> 0.19), tổng điểm như nhau -> để tắt mặc định, bật bằng --ref-closed
+        self.ref_closed = False
         self.sharp = 0.0  # 0 = tắt; 0..1 = độ làm nét miệng (Real-ESRGAN, xem sharpen.py)
         self._sr = None
         if self.device.type == "cuda":
@@ -527,14 +605,17 @@ class Renderer:
         chunks = self.audio.get_whisper_chunk(feats, self.device, self.dtype, self.whisper, length, fps=25,
                                               audio_padding_length_left=2, audio_padding_length_right=2)
         lat = avatar.latents
-        cyc = torch.cat([lat, lat.flip(0)])  # pingpong
+        ref = avatar.ref_closed() if self.ref_closed else None
         t0 = torch.tensor([0], device=self.device)
         n = len(chunks)
         preds = []
         with torch.no_grad():
             for s in range(0, n, self.batch):  # UNet nhanh (~30fps): sinh hết latent trước
-                idx = [((i + offset) % len(cyc)) for i in range(s, min(n, s + self.batch))]  # khung i dùng ảnh gốc i+offset
-                lb = cyc[idx].to(self.device, self.dtype)
+                idx = [avatar.src(i + offset) for i in range(s, min(n, s + self.batch))]  # khung i dùng ảnh gốc src(i+offset)
+                lb = lat[idx]
+                if ref is not None:  # ảnh tham chiếu (kênh 4..8) = khung NGẬM MIỆNG cùng tư thế đầu -> miệng theo tiếng,
+                    lb = torch.cat([lb[:, :4], lat[[int(ref[j]) for j in idx]][:, 4:]], 1)  # không chép miệng gốc
+                lb = lb.to(self.device, self.dtype)
                 ab = self.pe(chunks[s:s + len(idx)].to(self.device, self.dtype))
                 preds.append(self.unet(lb, t0, encoder_hidden_states=ab).sample)
             P = torch.cat(preds)
@@ -674,6 +755,7 @@ def main(argv=None):
     ap.add_argument("--fp32", action="store_true")
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--sharp", type=float, default=0.0, help="làm nét miệng bằng Real-ESRGAN (0 = tắt, 0..1)")
+    ap.add_argument("--ref-closed", action="store_true", help="ảnh tham chiếu = khung ngậm miệng cùng tư thế (thử nghiệm)")
     ap.add_argument("--bench", action="store_true", help="chỉ đo tốc độ từng khâu")
     args = ap.parse_args(argv)
     if args.bench:
@@ -684,6 +766,7 @@ def main(argv=None):
     unet = str(Path(args.unet).resolve()) if args.unet else None
     r = Renderer(unet, fp16=not args.fp32, batch_size=args.batch)
     r.sharp = args.sharp
+    r.ref_closed = args.ref_closed
     r.render(paths["video"], paths["audio"], paths["out"], mode=args.blend, grain=args.grain, light=args.light,
              temporal=args.temporal, gate=not args.no_gate)
 
