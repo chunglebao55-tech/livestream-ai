@@ -403,6 +403,8 @@ function fillForm() {
   repList = JSON.parse(JSON.stringify(settings.tts_replacements || []));
   repRender();
   banRender(settings.banned_terms || []);
+  $("#qaGeneral").value = qaText(settings.qa_general || []);
+  $("#qaGenCount").textContent = `${(settings.qa_general || []).length} câu`;
 }
 function readForm() {
   const out = {};
@@ -419,6 +421,7 @@ function readForm() {
   out.product_set_idx = psIdx;
   out.tts_replacements = repList;
   out.banned_terms = banRead();
+  out.qa_general = qaParse($("#qaGeneral").value);
   out.general_lines = $("#generalLines").value.split("\n").map((s) => s.trim()).filter(Boolean);
   out.rules = [...$$("#ruleList .row")].map((r) => ({
     keywords: r.querySelector(".r-keys").value.trim(),
@@ -485,6 +488,13 @@ function readProductRow(r) {
     script: r.querySelector(".p-script").value.trim(),
     image: r.querySelector(".p-img").value.trim(),
     platform_name: r.querySelector(".p-plat").value.trim(),
+    codes: r.querySelector(".p-codes").value.trim(),
+    offers: r.querySelector(".p-offers").value.trim(),
+    styles: r.querySelector(".p-styles").value.trim(),
+    qa: qaParse(r.querySelector(".p-qa").value),
+    video: r.querySelector(".p-video").value.trim(),
+    video_after_min: Number(r.querySelector(".p-vafter").value) || 1,
+    video_times: Number(r.querySelector(".p-vtimes").value) || 1,
   };
 }
 function addProductRow(p = {}) {
@@ -500,7 +510,26 @@ function addProductRow(p = {}) {
     <textarea class="p-desc" rows="2" placeholder="Mô tả: chất liệu, size, màu, ưu điểm...">${esc(p.desc)}</textarea>
     <div class="p-extra"><input class="p-img" placeholder="Ảnh: link ảnh, hoặc bấm Chọn ảnh" value="${esc(p.image)}"><button class="btn sm p-pick" type="button">🖼 Chọn ảnh</button>
       <input class="p-plat" placeholder="Tên trên sàn (nếu khác, để tự Ghim đúng)" value="${esc(p.platform_name)}"></div>
-    <textarea class="p-script" rows="5" placeholder="Kịch bản: mỗi dòng một câu.&#10;VD: Mẫu {name} này đang hot lắm nha cả nhà.&#10;Giá chỉ {price} thôi, bình luận size để shop tư vấn nha.">${esc(p.script)}</textarea>`;
+    <textarea class="p-script" rows="5" placeholder="Kịch bản: mỗi dòng một câu.&#10;VD: Mẫu {name} này đang hot lắm nha cả nhà.&#10;Giá chỉ {price} thôi, bình luận size để shop tư vấn nha.">${esc(p.script)}</textarea>
+    <details class="p-more"><summary>➕ Mã khách gõ · Ưu đãi · Kịch bản mẫu · Hỏi–đáp (<span class="p-qn">${(p.qa || []).length}</span>) · Video sản phẩm</summary>
+      <div class="p-more-grid">
+        <div class="inline" style="flex-wrap:wrap;gap:6px">
+          <button class="btn sm primary p-kit" type="button">🤖 AI viết thông tin &amp; 15 hỏi–đáp</button>
+          <button class="btn sm ghost p-doc" type="button">📄 Đọc file mô tả &amp; tự điền</button>
+          <button class="btn sm ghost p-qafile" type="button">📥 Nạp hỏi–đáp từ file</button>
+          <button class="btn sm ghost p-up" type="button" title="Đưa lên trên">▲</button><button class="btn sm ghost p-down" type="button" title="Đưa xuống dưới">▼</button>
+        </div>
+        <label class="mini">Mã khách gõ (cách nhau dấu phẩy; tự có sẵn "mã N", "spN" theo thứ tự)<input class="p-codes" placeholder="vd: áo trắng, a1" value="${esc(p.codes || "")}"></label>
+        <label class="mini">🔥 Ưu đãi / FOMO riêng (mỗi dòng một câu, chỉ ghi ưu đãi có thật)<textarea class="p-offers" rows="3">${esc(p.offers || "")}</textarea></label>
+        <label class="mini">📜 Kịch bản mẫu để AI học phong cách (nhiều mẫu thì ngăn bằng dòng ---)<textarea class="p-styles" rows="3" placeholder="Dán kịch bản live bạn thích — AI chỉ học giọng văn, không lấy dữ kiện">${esc(p.styles || "")}</textarea></label>
+        <label class="mini">❓ Hỏi–đáp riêng sản phẩm (mỗi dòng: câu hỏi | câu trả lời; {ten} = tên khách)<textarea class="p-qa" rows="5" placeholder="Áo có size XL không | Dạ có đủ size S tới XL nha {ten}">${esc(qaText(p.qa))}</textarea></label>
+        <div class="inline" style="flex-wrap:wrap;gap:8px;align-items:center">🎬 Video sản phẩm (che avatar khi tới lượt)
+          <input class="p-video" placeholder="Đường dẫn video .mp4" value="${esc(p.video || "")}" style="flex:1;min-width:200px"><button class="btn sm p-vpick" type="button">Chọn video</button>
+          <label class="inline" style="gap:4px">chiếu sau <input class="p-vafter" type="number" min="0" step="0.5" value="${esc(p.video_after_min ?? 1)}" style="width:60px"> phút</label>
+          <label class="inline" style="gap:4px">số lần <input class="p-vtimes" type="number" min="1" max="10" value="${esc(p.video_times ?? 1)}" style="width:56px"></label>
+        </div>
+      </div>
+    </details>`;
   row.querySelector(".del").onclick = () => { row.remove(); emptyRow(list, "Chưa có sản phẩm."); };
   row.querySelector(".p-pick").onclick = async () => {
     const r = await api.pick_image();
@@ -511,6 +540,51 @@ function addProductRow(p = {}) {
     await save();
     const idx = [...$$("#productList .row")].filter((r) => r.querySelector(".p-name").value.trim()).indexOf(row);
     if (idx >= 0) api.move_pin(0, idx);
+  };
+  row.querySelector(".p-qa").addEventListener("input", (e) => { row.querySelector(".p-qn").textContent = qaParse(e.target.value).length; });
+  row.querySelector(".p-up").onclick = () => { const prev = row.previousElementSibling; if (prev) { row.parentNode.insertBefore(row, prev); psRender(); } };
+  row.querySelector(".p-down").onclick = () => { const next = row.nextElementSibling; if (next) { row.parentNode.insertBefore(next, row); psRender(); } };
+  row.querySelector(".p-vpick").onclick = async () => {
+    const r = await api.pick_file("video");
+    if (r && r.ok) { row.querySelector(".p-video").value = r.value; toast("Đã chọn video. Nhớ bấm Lưu."); }
+  };
+  row.querySelector(".p-kit").onclick = async (e) => {
+    const btn = e.currentTarget, prod = readProductRow(row);
+    if (!prod.name) { toast("Nhập tên sản phẩm trước"); return; }
+    btn.disabled = true; btn.textContent = "AI đang viết (~20 giây)...";
+    const r = await api.product_kit(prod);
+    btn.disabled = false; btn.textContent = "🤖 AI viết thông tin & 15 hỏi–đáp";
+    if (!r.ok) { toast(r.error); log(r.error, "error"); return; }
+    if (r.desc) row.querySelector(".p-desc").value = r.desc;
+    if (r.offers && r.offers.length && !row.querySelector(".p-offers").value.trim()) row.querySelector(".p-offers").value = r.offers.join("\n");
+    const qa = qaParse(row.querySelector(".p-qa").value);
+    const have = new Set(qa.map((x) => x.q.toLowerCase()));
+    (r.qa || []).forEach((x) => { if (!have.has(x.q.toLowerCase())) qa.push(x); });
+    row.querySelector(".p-qa").value = qaText(qa);
+    row.querySelector(".p-qn").textContent = qa.length;
+    toast(`AI đã viết thông tin + ${(r.qa || []).length} hỏi–đáp. Xem lại rồi bấm Lưu.`);
+  };
+  row.querySelector(".p-doc").onclick = async (e) => {
+    const r = await api.read_document("info");
+    if (!r || !r.ok) { if (r && r.error) toast(r.error); return; }
+    const btn = e.currentTarget; btn.disabled = true; btn.textContent = "AI đang đọc file...";
+    const x = await api.product_from("", r.text);
+    btn.disabled = false; btn.textContent = "📄 Đọc file mô tả & tự điền";
+    if (!x.ok) { toast(x.error); return; }
+    const p2 = x.product;
+    if (p2.name && !row.querySelector(".p-name").value.trim()) row.querySelector(".p-name").value = p2.name;
+    if (p2.price && !row.querySelector(".p-price").value.trim()) row.querySelector(".p-price").value = p2.price;
+    if (p2.desc) row.querySelector(".p-desc").value = p2.desc;
+    if ((p2.script || []).length && !row.querySelector(".p-script").value.trim()) row.querySelector(".p-script").value = p2.script.join("\n");
+    toast("Đã điền từ file. Xem lại rồi bấm Lưu.");
+  };
+  row.querySelector(".p-qafile").onclick = async () => {
+    const r = await api.read_document("qa");
+    if (!r || !r.ok) { if (r && r.error) toast(r.error); return; }
+    const qa = qaParse(row.querySelector(".p-qa").value).concat(r.qa);
+    row.querySelector(".p-qa").value = qaText(qa);
+    row.querySelector(".p-qn").textContent = qa.length;
+    toast(`Đã nạp ${r.qa.length} hỏi–đáp. Nhớ bấm Lưu.`);
   };
   row.querySelector(".p-ai").onclick = async (e) => {
     const btn = e.currentTarget;
@@ -1263,4 +1337,36 @@ $("#banFind").addEventListener("input", (e) => {
     const txt = (r.querySelector(".b-term").value + " " + r.querySelector(".b-better").value).toLowerCase();
     r.style.display = !q || txt.includes(q) ? "" : "none";
   });
+});
+
+// ---------- hỏi–đáp (dạng chữ "câu hỏi | câu trả lời") ----------
+function qaParse(text) {
+  return (text || "").split("\n").map((l) => l.split(/\s*(?:\||\t)\s*/)).filter((p) => p.length >= 2 && p[0].trim() && p.slice(1).join(" | ").trim())
+    .map((p) => ({ q: p[0].trim(), a: p.slice(1).join(" | ").trim() }));
+}
+function qaText(list) { return (list || []).map((x) => `${x.q} | ${x.a}`).join("\n"); }
+
+$("#qaGeneral").addEventListener("input", (e) => { $("#qaGenCount").textContent = `${qaParse(e.target.value).length} câu`; });
+$("#qaGenFile").addEventListener("click", async () => {
+  const r = await api.read_document("qa");
+  if (!r || !r.ok) { if (r && r.error) toast(r.error); return; }
+  $("#qaGeneral").value = qaText(qaParse($("#qaGeneral").value).concat(r.qa));
+  await save();
+  toast(`Đã nạp ${r.qa.length} hỏi–đáp`);
+});
+$("#qaGenSample").addEventListener("click", async () => {
+  const sample = [
+    { q: "Shop giao hàng mấy ngày", a: "Dạ đơn nội thành 1 đến 2 ngày, đi tỉnh 3 đến 5 ngày tùy khu vực nha {ten}." },
+    { q: "Có được kiểm hàng trước khi nhận không", a: "Dạ shop cho kiểm hàng trước khi nhận theo chính sách của sàn nha {ten}." },
+    { q: "Đổi trả thế nào", a: "Dạ sản phẩm lỗi hoặc không đúng mô tả được đổi trả theo chính sách của sàn, bạn nhắn shop để được hỗ trợ nha." },
+    { q: "Đặt hàng như thế nào", a: "Dạ bạn bấm vào giỏ hàng góc màn hình, chọn sản phẩm và đặt là được nha {ten}." },
+    { q: "Có freeship không", a: "Dạ phí ship hiển thị khi bạn đặt trong giỏ hàng, có mã miễn phí vận chuyển thì sàn tự áp nha." },
+    { q: "Hàng có sẵn không", a: "Dạ hàng có sẵn, bạn đặt trong giỏ là shop gửi đi sớm nhất nha {ten}." },
+  ];
+  const cur = qaParse($("#qaGeneral").value);
+  const have = new Set(cur.map((x) => x.q.toLowerCase()));
+  sample.forEach((x) => { if (!have.has(x.q.toLowerCase())) cur.push(x); });
+  $("#qaGeneral").value = qaText(cur);
+  $("#qaGenCount").textContent = `${cur.length} câu`;
+  await save();
 });

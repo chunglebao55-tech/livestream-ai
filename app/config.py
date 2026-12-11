@@ -118,6 +118,9 @@ DEFAULT_SETTINGS: dict = {
     "products": [],  # [{name, price, desc, script, pin_minutes}] — sản phẩm của bộ đang dùng
     "product_sets": [],  # [{name, products}] nhiều bộ sản phẩm (mỗi nick/sàn một bộ)
     "product_set_idx": 0,
+    # Hỏi–đáp chung (mọi sản phẩm). Q&A riêng nằm trong từng sản phẩm: products[i].qa = [{q, a}]
+    "qa_general": [],
+    "qa_direct_min": 0.6,  # độ giống tối thiểu để đọc thẳng câu trả lời có sẵn (không gọi AI)
     "rules": [],  # [{keywords, answer}]
 }
 

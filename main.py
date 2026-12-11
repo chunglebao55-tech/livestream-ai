@@ -485,6 +485,32 @@ class Api:
         except Exception as exc:  # noqa: BLE001
             return {"ok": False, "error": str(exc)}
 
+    def product_kit(self, product: dict):
+        try:
+            kit = self._engine.product_kit(product or {})
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": describe_error(exc)}
+        if not kit.get("desc") and not kit.get("qa"):
+            return {"ok": False, "error": "AI không trả về nội dung."}
+        return {"ok": True, **kit}
+
+    def read_document(self, purpose: str = "info"):
+        """Chọn file .txt/.md/.docx -> chữ (purpose=info: mô tả sản phẩm; qa: bảng hỏi–đáp 'câu hỏi | câu trả lời')."""
+        from app.qa import parse_qa_text, read_document
+        w = self._window_ref.get("w")
+        files = w.create_file_dialog(webview.FileDialog.OPEN, file_types=(
+            "Văn bản (*.txt;*.md;*.docx;*.csv)", "Tất cả (*.*)")) if w else None
+        if not files:
+            return {"ok": False}
+        try:
+            text = read_document(str(files[0]))
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}
+        if purpose == "qa":
+            rows = parse_qa_text(text)
+            return {"ok": bool(rows), "qa": rows, "error": "" if rows else "Không thấy dòng nào dạng 'câu hỏi | câu trả lời'."}
+        return {"ok": True, "text": text[:20000]}
+
     def generate_script(self, product: dict):
         try:
             lines = self._engine.generate_script(product or {})

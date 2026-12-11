@@ -425,6 +425,10 @@ class Engine:
     def refresh_pin(self) -> None:
         self.loop.call_soon_threadsafe(self._emit_pin)
 
+    def product_kit(self, product: dict) -> dict:
+        """Blocking (UI thread): AI viết thông tin bán hàng + câu ưu đãi + 15 hỏi–đáp cho 1 sản phẩm."""
+        return self.call(self.ai.product_kit(self.settings.all(), product)).result(timeout=180)
+
     def generate_script(self, product: dict) -> list[str]:
         """Blocking call from a UI thread: ask the AI to write script lines for one product."""
         return self.call(self.ai.generate_script(self.settings.all(), product)).result(timeout=120)
@@ -538,6 +542,10 @@ class Engine:
         if rule_answer:
             await self._enqueue(Job("comment", name, text, reply=rule_answer))
             return
+        qa_answer = self._qa_answer(s, text, name)
+        if qa_answer:  # câu hỏi đã có trong hỏi–đáp của shop: đọc ngay, không gọi AI
+            await self._enqueue(Job("comment", name, text, reply=qa_answer))
+            return
         if self.paused or not s["ai_enabled"]:
             return
         if s["reply_mode"] == "questions" and not is_question:
@@ -613,7 +621,8 @@ class Engine:
                 if job.kind == "script":
                     reply = await self.ai.rewrite(s, job.text, pinned) or job.text
                 else:
-                    reply = await self.ai.reply_comment(s, job.name, job.text, list(self.recent), pinned)
+                    reply = await self.ai.reply_comment(s, job.name, job.text, list(self.recent), pinned,
+                                                        refs=self._qa_refs(s, job.text))
                 self.ai_health = {"ok": True, "at": time.time()}
                 self._pipe("ai", "done")
             except Exception as exc:  # noqa: BLE001
@@ -794,6 +803,38 @@ class Engine:
         threading.Thread(target=run, name="sfx", daemon=True).start()
 
     # ---------- live tự động ----------
+    def _qa_product(self, text: str) -> dict | None:
+        from .qa import product_by_code
+        return product_by_code(text, self._products()) or self._pinned()
+
+    def _qa_answer(self, s: dict, text: str, name: str) -> str | None:
+        from .policy import clean_text
+        from .qa import best_match
+        p = self._qa_product(text)
+        sc, it = best_match(text, (p or {}).get("qa") or [])
+        if sc < float(s.get("qa_direct_min") or 0.6):
+            sc2, it2 = best_match(text, s.get("qa_general") or [])
+            sc, it = (sc2, it2) if sc2 > sc else (sc, it)
+        if not it or sc < float(s.get("qa_direct_min") or 0.6):
+            return None
+        ans = it["a"].replace("{ten}", name).replace("{name}", name)
+        return clean_text(s, ans)
+
+    def _qa_refs(self, s: dict, text: str) -> str:
+        """Tài liệu đưa kèm cho AI khi trả lời: sản phẩm khách nhắc mã + hỏi–đáp gần giống nhất."""
+        from .qa import product_by_code, top_matches
+        out = []
+        coded = product_by_code(text, self._products())
+        if coded:
+            out.append(f"Khách đang hỏi về sản phẩm: {coded['name']}"
+                       + (f" (giá {coded['price']})" if coded.get("price") else "") + ".")
+        p = coded or self._pinned()
+        refs = top_matches(text, (p or {}).get("qa") or [], 5) + top_matches(text, s.get("qa_general") or [], 4)
+        if refs:
+            out.append("Hỏi–đáp có sẵn của shop (ưu tiên dùng đúng ý này):\n"
+                       + "\n".join(f"- Hỏi: {r['q']} | Đáp: {r['a']}" for r in refs))
+        return "\n".join(out)
+
     def _products(self) -> list[dict]:
         return [p for p in self.settings.get("products") or [] if (p.get("name") or "").strip()]
 

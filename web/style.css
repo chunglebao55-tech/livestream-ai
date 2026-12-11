@@ -373,3 +373,9 @@ main > .page { flex: 1; min-height: 0; height: auto; }
 .ban-kind.k-hint { color: var(--warn); border-color: #f5a62355; }
 .ban-kind.k-avoid { color: var(--err); border-color: #ff547055; }
 @media (max-width: 800px) { .ban-row { grid-template-columns: 1fr 1fr; } }
+
+/* ---------- sản phẩm mở rộng ---------- */
+.p-more { grid-column: 1 / -1; }
+.p-more > summary { cursor: pointer; color: var(--muted); font-size: 12px; padding: 4px 0; }
+.p-more-grid { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; }
+.p-more-grid label.mini { display: flex; flex-direction: column; gap: 4px; }

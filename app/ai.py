@@ -56,6 +56,9 @@ def build_system_prompt(s: dict) -> str:
                 line += f" | Giá: {p['price']}"
             if p.get("desc"):
                 line += f" | {p['desc']}"
+            offers = [x.strip() for x in (p.get("offers") or "").splitlines() if x.strip()]
+            if offers:
+                line += " | Ưu đãi có thật: " + "; ".join(offers[:5])
             lines.append(line)
     rules = prompt_rules(s)
     if rules:
@@ -87,6 +90,7 @@ _GEMINI_SKIP = ("image", "tts", "audio", "live", "embedding", "aqa", "robotics",
 
 class AIResponder:
     def __init__(self) -> None:
+        self._style_i = 0
         self._clients: dict[tuple, object] = {}
         self._auto_models: dict[tuple, str] = {}
 
@@ -317,9 +321,9 @@ class AIResponder:
         return await self._complete(s, system, prompt, effort="medium")
 
     async def reply_comment(
-        self, s: dict, nickname: str, comment: str, recent: list[str], pinned: str | None = None
+        self, s: dict, nickname: str, comment: str, recent: list[str], pinned: str | None = None, refs: str = ""
     ) -> str | None:
-        context = ""
+        context = (refs + "\n\n") if refs else ""
         if pinned:
             context += f"Sản phẩm đang được ghim và giới thiệu trên live: {pinned}. Nếu khách hỏi chung chung (giá, size, chất liệu...) thì hiểu là hỏi về sản phẩm này.\n\n"
         if recent:
@@ -348,6 +352,18 @@ class AIResponder:
         else:
             about = "Chưa ghim sản phẩm nào: nói chung về shop và các sản phẩm đang bán."
         prev = "\n\n".join(f"[Đoạn {i + 1}]\n{t}" for i, t in enumerate(recent[-3:])) or "(chưa có)"
+        extra = ""
+        if product:
+            offers = [x.strip() for x in (product.get("offers") or "").splitlines() if x.strip()]
+            if offers:
+                extra += ("\nCâu ưu đãi/FOMO được phép nhắc (chỉ dùng đúng các ý này, không bịa thêm khuyến mãi):\n"
+                          + "\n".join(f"- {o}" for o in offers[:8]))
+            styles = [x.strip() for x in re.split(r"\n\s*-{3,}\s*\n", product.get("styles") or "") if x.strip()]
+            if styles:
+                sample = styles[self._style_i % len(styles)]
+                self._style_i += 1
+                extra += ("\nKịch bản mẫu — CHỈ học phong cách (giọng văn, nhịp câu, cách xưng hô), KHÔNG lấy dữ kiện, "
+                          "giá hay ưu đãi từ mẫu:\n<<<\n" + sample[:2500] + "\n>>>")
         who_rule = ""
         if duo:
             who_rule = ("\nĐây là LIVE ĐÔI: viết thành hội thoại tự nhiên giữa người dẫn chính (A, nói khoảng 2/3) và người "
@@ -357,7 +373,7 @@ class AIResponder:
         prompt = (
             f"{about}\n\nViết đoạn kịch bản tiếp theo để người dẫn tự nói liền mạch, dài khoảng {words} chữ "
             f"(~{seconds} giây), {max(4, words // 18)}–{max(6, words // 12)} câu.\n"
-            f"Góc tiếp cận lần này: {angle}.\n{who_rule}\n"
+            f"Góc tiếp cận lần này: {angle}.\n{who_rule}{extra}\n\n"
             "Các đoạn vừa phát gần đây (KHÔNG lặp lại câu mở đầu, ý chính, cách diễn đạt hay câu kêu gọi mua hàng của chúng; "
             f"phải mở đầu khác và kêu gọi mua hàng theo cách khác):\n{prev}"
         )
@@ -376,6 +392,33 @@ class AIResponder:
             if len(ln) > 2:
                 out.append((who if duo else "A", ln))
         return out
+
+    async def product_kit(self, s: dict, product: dict) -> dict:
+        """Thông tin bán hàng + câu ưu đãi + 15 hỏi–đáp, chỉ dựa trên thông tin người bán đưa."""
+        from .policy import clean_text
+        info = (f"Tên: {product.get('name', '')}\nGiá: {product.get('price', '')}\n"
+                f"Thông tin người bán đã có: {product.get('desc', '')}\nƯu đãi người bán đã ghi: {product.get('offers', '')}")
+        schema = {"type": "object", "properties": {
+            "desc": {"type": "string"},
+            "offers": {"type": "array", "items": {"type": "string"}},
+            "qa": {"type": "array", "items": {"type": "object", "properties": {
+                "q": {"type": "string"}, "a": {"type": "string"}}, "required": ["q", "a"], "additionalProperties": False}},
+        }, "required": ["desc", "offers", "qa"], "additionalProperties": False}
+        prompt = (
+            "Soạn bộ tài liệu bán hàng livestream cho sản phẩm dưới đây, CHỈ dựa trên thông tin được cho:\n"
+            "- desc: 4-6 câu thông tin bán hàng (chất liệu/thành phần, công dụng, ai dùng hợp, cách dùng, điểm nổi bật). "
+            "Thiếu dữ kiện thì không bịa, viết chung chung hợp lý.\n"
+            "- offers: 3-5 câu tạo động lực mua (FOMO) TRUNG THỰC: chỉ nhắc ưu đãi người bán đã ghi; nếu không có ưu đãi "
+            "thì dùng lời mời bấm giỏ hàng, hỏi size, chốt đơn trong live — không bịa giảm giá, quà tặng, số lượng có hạn.\n"
+            "- qa: đúng 15 cặp câu hỏi khách hay hỏi khi xem live (giá, size, màu, chất liệu, cách dùng, giao hàng, đổi "
+            "trả, bảo quản...) với câu trả lời ngắn để đọc to (≤ 35 chữ). Câu nào không có dữ kiện thì trả lời mời khách "
+            "nhắn tin cho shop hoặc bấm giỏ hàng xem chi tiết — không bao giờ nói 'không có thông tin'.\n\n" + info
+        )
+        data = await self._ask_json({**s, "max_reply_chars": 4000}, prompt, schema) or {}
+        return {"desc": clean_text(s, data.get("desc") or "") or "",
+                "offers": [o for o in (clean_text(s, x) for x in data.get("offers") or []) if o],
+                "qa": [{"q": x["q"].strip(), "a": clean_text(s, x["a"].strip()) or ""}
+                       for x in data.get("qa") or [] if x.get("q") and x.get("a")]}
 
     async def generate_script(self, s: dict, product: dict) -> list[str]:
         info = f"Tên: {product.get('name', '')}\nGiá: {product.get('price', '')}\nMô tả: {product.get('desc', '')}"
