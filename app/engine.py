@@ -19,7 +19,8 @@ from .facebook_source import FacebookSource
 from .overlay import OverlayServer, image_url
 from .tiktok_source import TikTokSource
 from .web_source import WebSource
-from .tts import is_vietnamese, synthesize
+from .tts import is_vietnamese, set_local, synthesize
+from .voice_local import VoiceLocal
 
 QUESTION_HINTS = (
     "?", "không", "ko", "k ", "khong", "bao nhiêu", "bn", "giá", "gia", "sao", "gì", "gi ",
@@ -59,6 +60,8 @@ class Engine:
         self.stats = {"comments": 0, "replies": 0, "likes": 0, "gifts": 0, "follows": 0, "viewers": 0, "orders": 0}
         self.audio = AudioOut(settings)
         self.avatar_real = AvatarReal(settings, self.log)
+        self.voice_local = VoiceLocal(settings, self.log)
+        set_local(self.voice_local)
         self.overlay = OverlayServer()
         # Phiên live (cho báo cáo) + khách quen
         self.session = self._new_session()

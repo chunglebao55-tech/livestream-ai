@@ -62,6 +62,7 @@ DEFAULT_SETTINGS: dict = {
     "rate": 0,  # phần trăm, -50..+50
     "volume": 100,
     "read_comment_before_reply": False,
+    "voice_port": 17892,  # dịch vụ giọng offline (VieNeu)
     # Thiết bị phát (tên thiết bị; "" = mặc định của Windows)
     "output_main": "",
     "output_monitor": "",

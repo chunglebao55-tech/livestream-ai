@@ -1,0 +1,2 @@
+# Gói giọng offline — VieNeu-TTS v3 Turbo (Apache-2.0, dùng thương mại được). Chạy CPU qua ONNX Runtime, không cần torch.
+vieneu==3.7.1

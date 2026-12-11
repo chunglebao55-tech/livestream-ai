@@ -304,6 +304,23 @@
           <label>Âm lượng (<span id="volVal">100</span>%)<input type="range" data-key="volume" min="10" max="200" step="10"></label>
           <label>&nbsp;<button class="btn" id="testVoice" type="button">▶ Nghe thử</button></label>
         </div>
+        <p class="hint">Giọng <b>Edge</b> cần mạng, chỉ nên dùng thử. Giọng <b>offline</b> (VieNeu) và giọng nhân bản chạy ngay trên máy, không cần card đồ họa, được phép dùng bán hàng. Tốc độ đọc chỉ áp dụng cho giọng Edge.</p>
+      </div>
+
+      <div class="card">
+        <h2>🎙️ Giọng riêng (nhân bản giọng)</h2>
+        <p class="hint">Tạo giọng đọc giống giọng thật của bạn/người dẫn từ <b>file giọng mẫu</b> (ghi âm hoặc video, ≥ 10 giây nói rõ) hoặc lấy thẳng từ <b>video avatar</b>. App tự chọn đoạn 6–8 giây sạch nhất, khử ồn và kiểm tra trong file chỉ có một người nói.</p>
+        <div class="form-grid">
+          <label>Tên giọng<input id="vcName" placeholder="VD: Giọng chị Lan"></label>
+          <label class="switch-row"><input type="checkbox" id="vcAgree"> Tôi xác nhận đây là giọng của tôi hoặc của người đã đồng ý cho dùng giọng (không nhân bản giọng người nổi tiếng/người khác khi chưa được phép).</label>
+        </div>
+        <div class="inline" style="margin-top:10px">
+          <button class="btn primary" id="vcFromFile" type="button">📁 Chọn file giọng mẫu…</button>
+          <button class="btn" id="vcFromAvatar" type="button">🧑 Lấy giọng từ video avatar</button>
+          <button class="btn ghost" id="vcInstall" type="button">📦 Cài gói giọng offline</button>
+        </div>
+        <p class="hint" id="vcStatus"></p>
+        <div id="vcList"></div>
       </div>
 
       <div class="card">

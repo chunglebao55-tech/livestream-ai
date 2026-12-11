@@ -589,7 +589,7 @@ window.addEventListener("pywebviewready", async () => {
   $("#version").textContent = "v" + init.version;
   $("#curVersion").textContent = "v" + init.version;
   setTimeout(() => checkUpdate(false), 1500);
-  $("#voiceSelect").innerHTML = init.voices.map((v) => `<option value="${esc(v.id)}">${esc(v.label)}</option>`).join("");
+  renderVoices(init.voices);
   $("#foreignVoice").innerHTML = init.foreign_voices.map((v) => `<option value="${esc(v.id)}">${esc(v.label)}</option>`).join("");
   renderSfx(init.sfx);
   renderDevices(init.devices, init.cable);
@@ -709,6 +709,82 @@ $$(".pickAv").forEach((b) => b.addEventListener("click", async () => {
 }));
 $("[data-key=avatar_bounce]").addEventListener("input", (e) => ($("#bounceVal").textContent = e.target.value));
 $("[data-key=avatar_bounce]").addEventListener("change", save);
+
+// ---------- giọng đọc: Edge / offline / nhân bản ----------
+let voicesKey = "";
+function renderVoices(list) {
+  const key = JSON.stringify(list);
+  if (key === voicesKey) return;  // không đổi -> không vẽ lại (tránh đóng ô chọn đang mở)
+  voicesKey = key;
+  const groups = { custom: "Giọng nhân bản của bạn", vieneu: "Giọng offline có sẵn (dùng bán hàng được)", edge: "Giọng Edge (online, chỉ để thử)" };
+  const html = ["custom", "vieneu", "edge"].map((g) => {
+    const items = list.filter((v) => (v.group || "edge") === g);
+    return items.length ? `<optgroup label="${esc(groups[g])}">` + items.map((v) => `<option value="${esc(v.id)}">${esc(v.label)}</option>`).join("") + "</optgroup>" : "";
+  }).join("");
+  const sel = $("#voiceSelect");
+  const cur = sel.value || (settings && settings.voice);
+  sel.innerHTML = html;
+  if (cur) sel.value = cur;
+}
+function vcRender(st) {
+  if (!st) return;
+  $("#vcInstall").style.display = st.installed ? "none" : "";
+  $("#vcStatus").textContent = !st.installed ? "⚠ Chưa cài gói giọng offline (~1.5GB, không cần card đồ họa) — bấm Cài gói giọng offline."
+    : st.running ? `✅ Giọng offline đang chạy${st.rtf ? ` · mất ${st.rtf} giây để tạo 1 giây giọng` : ""}.` : "Giọng offline tự bật khi cần.";
+  $("#vcList").innerHTML = (st.custom || []).map((v) => `
+    <div class="inline" style="margin-top:6px">
+      <b>${esc(v.label)}</b>
+      <span class="hint">${v.source_kind === "avatar_video" ? "từ video avatar" : "từ file mẫu"} · độ giống ${v.similarity != null ? Math.round(v.similarity * 100) + "%" : "?"} · ${esc(v.created || "")}</span>
+      <button class="btn sm" data-vplay="${esc(v.id)}" type="button">▶ Câu mẫu</button>
+      <button class="btn sm" data-vuse="${esc(v.id)}" type="button">Dùng giọng này</button>
+      <button class="btn sm ghost" data-vdel="${esc(v.id)}" type="button">🗑</button>
+    </div>${(v.problems || []).length ? `<p class="hint">⚠ ${esc(v.problems.join(" "))}</p>` : ""}`).join("");
+  $$("[data-vplay]").forEach((b) => (b.onclick = () => api.voice_play_sample(b.dataset.vplay)));
+  $$("[data-vuse]").forEach((b) => (b.onclick = async () => { $("#voiceSelect").value = b.dataset.vuse; await save(); toast("Đã chọn giọng — bấm ▶ Nghe thử ở mục Giọng đọc."); }));
+  $$("[data-vdel]").forEach((b) => (b.onclick = async () => {
+    if (!confirm("Xóa giọng nhân bản này?")) return;
+    const r = await api.voice_delete(b.dataset.vdel);
+    if (r.settings) settings = r.settings;
+    $("#voiceSelect").value = settings.voice;
+    renderVoices(r.voices); vcPoll();
+  }));
+}
+let vcBusy = false;
+async function vcPoll() {
+  if (vcBusy) return;
+  try { const st = await api.voice_status(); renderVoices(st.voices); vcRender(st); } catch (e) { /* bỏ qua */ }
+}
+async function vcEnroll(source) {
+  const name = $("#vcName").value.trim();
+  if (!name) return toast("Đặt tên cho giọng trước.");
+  if (!$("#vcAgree").checked) return toast("Cần tích xác nhận quyền dùng giọng.");
+  vcBusy = true;
+  $("#vcStatus").textContent = "⏳ Đang phân tích và nhân bản giọng (lần đầu ~1 phút)...";
+  $("#vcFromFile").disabled = $("#vcFromAvatar").disabled = true;
+  try {
+    const r = await api.voice_enroll(source, name, true, "file");
+    if (!r || !r.ok) { toast((r && r.error) || "Lỗi nhân bản giọng"); $("#vcStatus").textContent = "⚠ " + ((r && r.error) || "Lỗi"); return; }
+    renderVoices(r.voices);
+    $("#voiceSelect").value = r.id; await save();
+    toast(`Đã tạo giọng "${r.name}" (độ giống ${Math.round(r.similarity * 100)}%) và chọn làm giọng đọc.`);
+    $("#vcName").value = "";
+    api.voice_play_sample(r.id);
+  } finally {
+    vcBusy = false;
+    $("#vcFromFile").disabled = $("#vcFromAvatar").disabled = false;
+    vcPoll();
+  }
+}
+$("#vcFromFile").addEventListener("click", async () => {
+  const f = await api.pick_file("voice");
+  if (f && f.ok) vcEnroll(f.value);
+});
+$("#vcFromAvatar").addEventListener("click", () => vcEnroll("avatar"));
+$("#vcInstall").addEventListener("click", async () => {
+  const r = await api.voice_install();
+  toast(r && r.ok ? "Đã mở trình cài gói giọng (~1.5GB, 5–10 phút). Cài xong mở lại app." : (r && r.error) || "Lỗi");
+});
+setInterval(() => { if (api && $("#vcStatus").offsetParent) vcPoll(); }, 5000);
 
 // ---------- avatar người thật ----------
 $$(".pickFile").forEach((b) => b.addEventListener("click", async () => {

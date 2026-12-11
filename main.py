@@ -16,6 +16,7 @@ from app.overlay import IMAGE_TYPES, images_dir
 from app.config import Settings
 from app.engine import Engine
 from app.tts import FOREIGN_VOICES, VOICES
+from app import voice_local
 
 
 def resource_path(rel: str) -> str:
@@ -66,7 +67,7 @@ class Api:
 
     def init(self):
         s = self._settings.all()
-        return {"version": __version__, "settings": s, "voices": VOICES, "foreign_voices": FOREIGN_VOICES, "stats": self._engine.stats,
+        return {"version": __version__, "settings": s, "voices": self.voices(), "foreign_voices": FOREIGN_VOICES, "stats": self._engine.stats,
                 "sfx": audio.list_sfx(), "devices": audio.output_devices(), "cable": audio.find_cable(),
                 "license": self.license_status()}
 
@@ -124,11 +125,62 @@ class Api:
         return {"ok": True}
 
     def pick_file(self, kind: str):
-        """Chọn video mẫu (kind=video) hoặc file mô hình đã train (kind=model); trả về đường dẫn đầy đủ."""
+        """Chọn video mẫu (kind=video), file mô hình đã train (kind=model) hoặc giọng mẫu (kind=voice)."""
         w = self._window_ref.get("w")
-        types = {"video": ("Video (*.mp4;*.mov;*.mkv;*.avi)",), "model": ("Mô hình (*.pth)",)}.get(kind, ("Tất cả (*.*)",))
+        types = {"video": ("Video (*.mp4;*.mov;*.mkv;*.avi)",), "model": ("Mô hình (*.pth)",),
+                 "voice": ("Âm thanh hoặc video (*.mp3;*.wav;*.m4a;*.aac;*.ogg;*.flac;*.mp4;*.mov;*.mkv;*.webm)",
+                           "Tất cả (*.*)")}.get(kind, ("Tất cả (*.*)",))
         files = w.create_file_dialog(webview.FileDialog.OPEN, file_types=types) if w else None
         return {"ok": True, "value": str(files[0])} if files else {"ok": False}
+
+    # ---------- giọng offline / nhân bản giọng ----------
+    def voices(self):
+        """Giọng Edge (online) + giọng VieNeu offline (giọng nhân bản của khách + giọng có sẵn) nếu đã cài gói giọng."""
+        return [dict(v, group="edge") for v in VOICES] + voice_local.voice_options()
+
+    def voice_status(self):
+        return {**self._engine.voice_local.status(), "voices": self.voices()}
+
+    def voice_install(self):
+        """Mở cửa sổ cài gói giọng offline (~1.5GB, không cần card đồ họa) — chỉ khi người dùng bấm nút."""
+        bat = voice_local.lab_dir() / "setup_voice.bat"
+        if sys.platform != "win32" or not bat.exists():
+            return {"ok": False, "error": f"Không thấy trình cài {bat}"}
+        os.startfile(str(bat))  # noqa: S606 - người dùng bấm nút
+        return {"ok": True}
+
+    def voice_enroll(self, source: str, name: str, agree: bool, source_kind: str = "file"):
+        """Nhân bản giọng từ file mẫu (cách 2) hoặc video avatar (cách 3, source='avatar')."""
+        if self._locked():
+            return {"ok": False, "error": "Cần kích hoạt bản quyền để nhân bản giọng."}
+        if source == "avatar":
+            source = self._settings.all().get("avatar_real_video") or ""
+            source_kind = "avatar_video"
+            if not source or not Path(source).exists():
+                return {"ok": False, "error": "Chưa chọn video avatar (mục Avatar người thật)."}
+        if not agree:
+            return {"ok": False, "error": "Cần tích xác nhận bạn có quyền dùng giọng này."}
+        try:
+            r = self._engine.voice_local.enroll(name, source, agree, source_kind)
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}
+        r["voices"] = self.voices()
+        return r
+
+    def voice_delete(self, vid: str):
+        r = self._engine.voice_local.delete(vid)
+        if self._settings.all().get("voice") == vid:
+            self._settings.update({"voice": VOICES[0]["id"]})
+        return {**r, "voices": self.voices(), "settings": self._settings.all()}
+
+    def voice_play_sample(self, vid: str):
+        """Nghe câu mẫu đã tạo lúc nhân bản (không cần bật dịch vụ)."""
+        for v in voice_local.custom_voices():
+            if v["id"] == vid and Path(v["sample"]).exists():
+                samples, sr = audio.decode(Path(v["sample"]))
+                threading.Thread(target=self._engine.audio.play, args=(samples, sr, "speech"), daemon=True).start()
+                return {"ok": True}
+        return {"ok": False, "error": "Không có câu mẫu"}
 
     # ---------- báo cáo ----------
     def session_report(self):
@@ -432,6 +484,7 @@ def main() -> None:
 
     window.events.closing += remember_geometry
     window.events.closing += lambda: engine.avatar_real.stop()
+    window.events.closing += lambda: engine.voice_local.stop()
     # Linux: Qt WebEngine được đóng gói sẵn, máy người dùng không cần cài WebKitGTK.
     gui = "qt" if sys.platform.startswith("linux") else None
     webview.start(gui=gui, debug="--debug" in sys.argv)
