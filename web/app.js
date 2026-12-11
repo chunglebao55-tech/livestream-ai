@@ -1586,6 +1586,7 @@ async function renderAccounts() {
   try { st = await api.web_status(); } catch (e) { /* bỏ qua */ }
   $("#webState").textContent = st.open ? `● Trình duyệt đang mở${st.account ? " (" + ((accList().find((a) => a.id === st.account) || {}).name || st.account) + ")" : ""}` : "";
   const list = accList().filter((a) => (a.platform || "tiktok") === curPlat() || a.platform === "other");
+  if (!$("#accGrid")) return;
   $("#accGrid").innerHTML = list.length ? list.map((a) => `
     <div class="acc-card${st.open && st.account === a.id ? " on" : ""}" data-acc="${esc(a.id)}">
       <div class="acc-top"><input class="acc-name" value="${esc(a.name || "")}" placeholder="Tên gợi nhớ">
@@ -1596,11 +1597,11 @@ async function renderAccounts() {
         <button class="btn sm ghost" data-acc-del type="button">🗑</button></div>
     </div>`).join("") : '<div class="empty">Chưa có tài khoản — bấm “+ Thêm tài khoản”.</div>';
 }
-$("#accAdd").addEventListener("click", () => {
+$("#accAdd")?.addEventListener("click", () => {
   const id = "a" + Date.now().toString(36);
   accSave([...accList(), { id, name: `Tài khoản ${accList().length + 1}`, platform: settings.live_platform || "tiktok", url: "", note: "" }]);
 });
-$("#accGrid").addEventListener("change", (e) => {
+$("#accGrid")?.addEventListener("change", (e) => {
   const card = e.target.closest(".acc-card");
   if (!card) return;
   const list = accList().map((a) => a.id !== card.dataset.acc ? a : {
@@ -1608,7 +1609,7 @@ $("#accGrid").addEventListener("change", (e) => {
     url: card.querySelector(".acc-url").value.trim(), note: card.querySelector(".acc-note").value.trim() });
   accSave(list);
 });
-$("#accGrid").addEventListener("click", async (e) => {
+$("#accGrid")?.addEventListener("click", async (e) => {
   const card = e.target.closest(".acc-card");
   if (!card) return;
   const a = accList().find((x) => x.id === card.dataset.acc);
@@ -1785,5 +1786,79 @@ function applyPlatform() {
   $("#platConnectHint").textContent = p === "shopee" ? "Shopee Live: kết nối qua trình duyệt của app" : "Facebook: Fanpage dùng token, trang cá nhân dùng trình duyệt";
   try { renderAccounts(); } catch (e) { /* chưa sẵn sàng */ }
   try { rdSoon(); } catch (e) { /* chưa sẵn sàng */ }
+  try { loginRender(); } catch (e) { /* chưa sẵn sàng */ }
 }
 setTimeout(applyPlatform, 700);
+
+// ---------- trang Đăng nhập ----------
+const LP_NAME = { tiktok: "TikTok", shopee: "Shopee", facebook: "Facebook" };
+function lpAgo(at) {
+  if (!at) return "";
+  const s = Math.round(Date.now() / 1000 - at);
+  return s < 60 ? "vừa xong" : s < 3600 ? `${Math.round(s / 60)} phút trước` : `${Math.round(s / 3600)} giờ trước`;
+}
+function loginRender() {
+  const info = settings.login_info || {}, urls = settings.live_urls || {}, cur = curPlat();
+  $("#loginPlat").value = cur;
+  $$(".login-card").forEach((c) => {
+    const p = c.dataset.lp, i = info[p];
+    c.classList.toggle("now", p === cur);
+    const st = c.querySelector("[data-lp-state]");
+    if (c.dataset.busy) return;
+    st.innerHTML = !i ? 'Trạng thái: <span class="hint">chưa kiểm tra</span>'
+      : i.logged ? `Trạng thái: <span class="lc-ok">Đã đăng nhập</span>${i.name ? " · " + esc(i.name) : ""} <span class="hint">· ${lpAgo(i.at)}</span>`
+      : `Trạng thái: <span class="lc-no">Chưa đăng nhập</span> <span class="hint">· ${lpAgo(i.at)}</span>`;
+    const u = c.querySelector("[data-lp-url]");
+    if (document.activeElement !== u) u.value = urls[p] || "";
+  });
+  api.web_status().then((w) => {
+    const acc = (w.account || "").replace("plat_", "");
+    $("#loginBrowser").textContent = w.open ? `● Trình duyệt của app đang mở${LP_NAME[acc] ? " (" + LP_NAME[acc] + ")" : ""}` : "";
+  }).catch(() => {});
+}
+async function loginCheck(p) {
+  const c = $(`.login-card[data-lp="${p}"]`);
+  c.dataset.busy = "1";
+  c.querySelector("[data-lp-state]").innerHTML = 'Trạng thái: <span class="hint">đang kiểm tra…</span>';
+  try {
+    const r = await api.login_check(p);
+    delete c.dataset.busy;
+    if (!r.ok) { c.querySelector("[data-lp-state]").innerHTML = `Trạng thái: <span class="lc-no">${esc(r.error)}</span>`; return; }
+    settings = r.settings;
+  } finally { delete c.dataset.busy; }
+  loginRender();
+}
+$("#loginPlat").addEventListener("change", () => {
+  const pp = $("#platPick");
+  pp.value = $("#loginPlat").value;
+  pp.dispatchEvent(new Event("change"));
+  setTimeout(loginRender, 600);
+});
+$(".login-grid").addEventListener("click", async (e) => {
+  const c = e.target.closest(".login-card");
+  if (!c) return;
+  const p = c.dataset.lp;
+  if (e.target.closest("[data-lp-check]")) return loginCheck(p);
+  const kind = e.target.closest("[data-lp-login]") ? "login" : e.target.closest("[data-lp-live]") ? "live" : "";
+  if (!kind) return;
+  await save();
+  const r = await api.login_open(p, kind);
+  if (!r.ok) return toast(r.error);
+  toast(kind === "login" ? `Đã mở trang đăng nhập ${LP_NAME[p]} — đăng nhập xong bấm ↻ Kiểm tra` : `Đã mở cửa sổ live ${LP_NAME[p]}`);
+  setTimeout(loginRender, 1500);
+});
+$(".login-grid").addEventListener("change", async (e) => {
+  const u = e.target.closest("[data-lp-url]");
+  if (!u) return;
+  const urls = { ...(settings.live_urls || {}) };
+  urls[u.closest(".login-card").dataset.lp] = u.value.trim();
+  settings = await api.save_settings({ live_urls: urls });
+});
+$("#loginClose").addEventListener("click", async () => { await api.web_close(); loginRender(); });
+$$(".nav-item").forEach((b) => b.addEventListener("click", () => {
+  if (b.dataset.page !== "login") return;
+  loginRender();
+  const i = (settings.login_info || {})[curPlat()];
+  if (!i || Date.now() / 1000 - i.at > 600) loginCheck(curPlat());  // tự kiểm tra sàn đang chọn (tối đa 10 phút/lần)
+}));
+setTimeout(() => { try { loginRender(); } catch (e) { /* chưa sẵn sàng */ } }, 900);

@@ -267,6 +267,15 @@ class Engine:
         self.settings.update({"browser_account": account or ""})
         return self.call(self.web.open_browser(url, account or "")).result(timeout=30)
 
+    def login_check(self, plat: str) -> dict:
+        from .platform_login import account_of, domain_of
+        s = self.settings.all()
+        res = self.call(self.web.login_status(account_of(plat), plat, domain_of(s, plat))).result(timeout=60)
+        info = dict(s.get("login_info") or {})
+        info[plat] = {**res, "at": time.time()}
+        self.settings.update({"login_info": info})
+        return res
+
     def web_close(self):
         return self.call(self.web.close_browser()).result(timeout=15)
 
@@ -510,7 +519,7 @@ class Engine:
 
     def _platform_pin(self, product: dict) -> None:
         """If enabled, click the pin button on the platform's live manager page (runs on the loop)."""
-        if not self.settings.get("auto_pin_platform") or not self.web.browser_open:
+        if not self.settings.get("auto_pin_platform") or not self.web.browser_open or self.settings.get("live_no_cart"):
             return
         name = (product.get("platform_name") or product.get("name") or "").strip()
 

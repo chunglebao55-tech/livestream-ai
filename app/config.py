@@ -38,6 +38,11 @@ DEFAULT_SETTINGS: dict = {
     "web_url": "",
     "web_selectors": {},  # {host: {item, name, text}} học được khi "dạy" app
     "pin_selectors": {},  # {host: {row, button}} nút Ghim sản phẩm trên trang quản lý live
+    "live_no_cart": False,  # live không gắn giỏ: không mời bấm giỏ, không ghim sản phẩm trên sàn
+    "shopee_region": "vn",  # quốc gia tài khoản Shopee (tên miền đăng nhập/live)
+    "browser_incognito": False,  # mở trình duyệt ẩn danh (không nhớ đăng nhập)
+    "live_urls": {},  # {sàn: link trang live/quản lý live} để nút "Mở lại cửa sổ live"
+    "login_info": {},  # {sàn: {ok, name, at}} lần kiểm tra đăng nhập gần nhất
     "browser_accounts": [],  # [{id, name, platform, url, note}] mỗi tài khoản 1 hồ sơ trình duyệt riêng (giữ đăng nhập)
     "browser_account": "",  # id tài khoản đang mở ("" = hồ sơ chung)
     "reply_selectors": {},  # {host: {box}} ô nhập bình luận đã dạy (để app gõ câu trả lời thành chữ)

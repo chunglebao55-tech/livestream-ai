@@ -394,7 +394,10 @@ class WebSource:
         profile = self.profile_dir(want)
         profile.mkdir(parents=True, exist_ok=True)
         args = [exe, f"--remote-debugging-port={self.port}", f"--user-data-dir={profile}",
-                "--no-first-run", "--no-default-browser-check", url or "about:blank"]
+                "--no-first-run", "--no-default-browser-check"]
+        if self.settings.get("browser_incognito"):
+            args.append("--inprivate" if "msedge" in exe.lower() else "--incognito")
+        args.append(url or "about:blank")
         self.proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(40):
             await asyncio.sleep(0.25)
@@ -407,6 +410,22 @@ class WebSource:
 
     async def close_browser(self) -> None:
         await self.stop()
+        if self.proc and self.proc.poll() is None and self.port:
+            try:  # đóng êm để trình duyệt kịp ghi cookie đăng nhập xuống hồ sơ (tắt cứng có thể mất phiên vừa đăng nhập)
+                ver = await self._http("GET", "/json/version")
+                cdp = CDP()
+                await cdp.open(ver["webSocketDebuggerUrl"])
+                try:
+                    await cdp.send("Browser.close", timeout=5)
+                except Exception:  # noqa: BLE001
+                    pass
+                await cdp.close()
+                for _ in range(40):
+                    if self.proc.poll() is not None:
+                        break
+                    await asyncio.sleep(0.25)
+            except Exception:  # noqa: BLE001
+                pass
         if self.proc and self.proc.poll() is None:
             self.proc.terminate()
             try:
@@ -621,6 +640,84 @@ class WebSource:
             except Exception:  # noqa: BLE001
                 continue
         return hits
+
+    async def login_status(self, account: str, plat: str, domain: str) -> dict:
+        """Đã đăng nhập sàn trong hồ sơ trình duyệt của tài khoản này chưa (đọc cookie phiên của chính hồ sơ app,
+        không gửi đi đâu). Trình duyệt đang mở đúng hồ sơ thì hỏi thẳng; chưa mở thì mở ẩn rồi đóng."""
+        proc = None
+        tmp_port = None
+        try:
+            if self.browser_open and (self.profile or "") == account:
+                port = self.port
+            else:
+                if self.browser_open and (self.profile or "") != account:
+                    pass  # hồ sơ khác đang mở: hồ sơ cần kiểm tra không bị khóa, mở ẩn bình thường
+                profile = self.profile_dir(account)
+                if not (profile / "Default").exists():
+                    return {"logged": False, "name": "", "detail": "Chưa đăng nhập lần nào"}
+                exe = find_browser()
+                if not exe:
+                    raise RuntimeError("Không tìm thấy Microsoft Edge hoặc Google Chrome trên máy.")
+                tmp_port = port = _free_port()
+                proc = subprocess.Popen([exe, "--headless=new", f"--remote-debugging-port={port}",
+                                         f"--user-data-dir={profile}", "--no-first-run", "about:blank"],
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            async with httpx.AsyncClient(timeout=3) as c:
+                ver = None
+                for _ in range(40):
+                    try:
+                        ver = (await c.get(f"http://127.0.0.1:{port}/json/version")).json()
+                        break
+                    except Exception:  # noqa: BLE001
+                        await asyncio.sleep(0.25)
+                if not ver:
+                    raise RuntimeError("Hồ sơ đang bị trình duyệt khác giữ — đóng trình duyệt đó rồi kiểm tra lại.")
+            cdp = CDP()
+            await cdp.open(ver["webSocketDebuggerUrl"])
+            try:
+                cookies = (await cdp.send("Storage.getCookies")).get("cookies", [])
+            finally:
+                await cdp.close()
+            def has(name, dom, bad=("", "-", "0")):
+                for ck in cookies:
+                    if ck.get("name") == name and dom in (ck.get("domain") or "") and (ck.get("value") or "") not in bad:
+                        return ck["value"]
+                return None
+            if plat == "tiktok":
+                sid = has("sessionid", "tiktok.com") or has("sessionid_ss", "tiktok.com")
+                name = ""
+                if sid and tmp_port:  # hỏi tên tài khoản bằng chính phiên đăng nhập (trang ẩn)
+                    try:
+                        async with httpx.AsyncClient(timeout=5) as c:
+                            tgt = (await c.put(f"http://127.0.0.1:{port}/json/new?"
+                                               "https://www.tiktok.com/passport/web/account/info/?aid=1459")).json()
+                        pg = CDP()
+                        await pg.open(tgt["webSocketDebuggerUrl"])
+                        try:
+                            for _ in range(20):
+                                await asyncio.sleep(0.4)
+                                txt = await pg.evaluate("document.body ? document.body.innerText : ''") or ""
+                                if txt.strip().startswith("{"):
+                                    d = (json.loads(txt).get("data") or {})
+                                    name = d.get("username") or d.get("screen_name") or ""
+                                    break
+                        finally:
+                            await pg.close()
+                    except Exception:  # noqa: BLE001
+                        pass
+                return {"logged": bool(sid), "name": name, "detail": "" if sid else "Chưa đăng nhập TikTok"}
+            if plat == "shopee":
+                uid = has("SPC_U", domain.replace("https://", "").replace("www.", ""))
+                return {"logged": bool(uid), "name": f"ID {uid}" if uid else "", "detail": "" if uid else "Chưa đăng nhập Shopee"}
+            uid = has("c_user", "facebook.com")
+            return {"logged": bool(uid), "name": f"ID {uid}" if uid else "", "detail": "" if uid else "Chưa đăng nhập Facebook"}
+        finally:
+            if proc:
+                proc.terminate()
+                try:
+                    proc.wait(5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
 
     async def _pin_tab(self) -> tuple[str, dict] | None:
         """The open tab whose site we were taught a pin button for."""

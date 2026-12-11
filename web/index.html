@@ -18,6 +18,7 @@
     </div>
     <nav>
       <button class="nav-item active" data-page="live"><span class="ico">●</span>Livestream</button>
+      <button class="nav-item" data-page="login"><span class="ico">🔑</span>Đăng nhập</button>
       <button class="nav-item" data-page="sources"><span class="ico">📡</span>Nguồn bình luận</button>
       <button class="nav-item" data-page="script"><span class="ico">▤</span>Kịch bản bán hàng</button>
       <button class="nav-item" data-page="rules"><span class="ico">⚡</span>Trả lời nhanh</button>
@@ -153,6 +154,47 @@
     </section>
 
     <!-- SOURCES -->
+    <section class="page" id="page-login">
+      <header class="page-head"><h1>Đăng nhập</h1></header>
+      <p class="hint">Chọn sàn sẽ live và đăng nhập tài khoản sàn ngay trong trình duyệt của app. Mỗi sàn dùng một hồ sơ trình duyệt riêng nên chỉ cần đăng nhập một lần; nếu sàn hỏi captcha/xác minh, bạn tự giải trên cửa sổ đó.</p>
+      <div class="card">
+        <h2>📡 Sàn livestream</h2>
+        <p class="hint">Mỗi lần chỉ live một sàn. Sản phẩm, kịch bản, hỏi–đáp và cách trả lời bình luận của TikTok, Shopee, Facebook giữ riêng — đổi qua lại không mất dữ liệu.</p>
+        <div class="inline" style="gap:16px;flex-wrap:wrap;align-items:center">
+          <select id="loginPlat" style="min-width:220px"><option value="tiktok">TikTok</option><option value="shopee">Shopee</option><option value="facebook">Facebook</option></select>
+          <label class="inline" style="gap:6px"><input type="checkbox" data-key="live_no_cart"> Live không gắn giỏ hàng <span class="hint">(AI không mời bấm giỏ, app không bấm ghim sản phẩm trên sàn)</span></label>
+        </div>
+      </div>
+      <div class="card">
+        <div class="sub-head"><h2>👥 Tài khoản sàn</h2><label class="inline" style="gap:6px"><input type="checkbox" data-key="browser_incognito"> Mở trình duyệt ẩn danh <span class="hint">(không nhớ đăng nhập)</span></label></div>
+        <div class="login-grid">
+          <div class="login-card" data-lp="tiktok">
+            <div class="lc-head"><span class="lc-ico">🎵</span><b>TikTok</b><span class="lc-now">Đang live sàn này</span></div>
+            <div class="lc-state" data-lp-state>Chưa kiểm tra</div>
+            <label class="lc-url">Trang live (trống = mặc định)<input data-lp-url placeholder="link trang live / quản lý live"></label>
+            <div class="lc-acts"><button class="btn sm ghost" data-lp-check type="button">↻ Kiểm tra</button><button class="btn sm primary" data-lp-login type="button">🔑 Đăng nhập</button></div>
+            <button class="btn sm lc-live" data-lp-live type="button">🌐 Mở lại cửa sổ live</button>
+          </div>
+          <div class="login-card" data-lp="shopee">
+            <div class="lc-head"><span class="lc-ico">🧡</span><b>Shopee</b><span class="lc-now">Đang live sàn này</span></div>
+            <div class="lc-state" data-lp-state>Chưa kiểm tra</div>
+            <label>Tài khoản Shopee<select data-key="shopee_region"><option value="vn">Shopee Việt Nam</option><option value="ph">Shopee Philippines</option><option value="th">Shopee Thái Lan</option><option value="my">Shopee Malaysia</option><option value="id">Shopee Indonesia</option><option value="sg">Shopee Singapore</option><option value="tw">Shopee Đài Loan</option><option value="br">Shopee Brazil</option></select></label>
+            <label class="lc-url">Trang live (trống = mặc định)<input data-lp-url placeholder="link trang live / quản lý live"></label>
+            <div class="lc-acts"><button class="btn sm ghost" data-lp-check type="button">↻ Kiểm tra</button><button class="btn sm primary" data-lp-login type="button">🔑 Đăng nhập</button></div>
+            <button class="btn sm lc-live" data-lp-live type="button">🌐 Mở lại cửa sổ live</button>
+          </div>
+          <div class="login-card" data-lp="facebook">
+            <div class="lc-head"><span class="lc-ico">📘</span><b>Facebook</b><span class="lc-now">Đang live sàn này</span></div>
+            <div class="lc-state" data-lp-state>Chưa kiểm tra</div>
+            <label class="lc-url">Trang live (trống = mặc định)<input data-lp-url placeholder="link trang live / quản lý live"></label>
+            <div class="lc-acts"><button class="btn sm ghost" data-lp-check type="button">↻ Kiểm tra</button><button class="btn sm primary" data-lp-login type="button">🔑 Đăng nhập</button></div>
+            <button class="btn sm lc-live" data-lp-live type="button">🌐 Mở lại cửa sổ live</button>
+          </div>
+        </div>
+        <div class="inline" style="gap:8px;margin-top:10px"><button class="btn sm ghost" id="loginClose" type="button">Đóng trình duyệt của app</button><span class="hint" id="loginBrowser"></span></div>
+      </div>
+    </section>
+
     <section class="page" id="page-sources">
       <header class="page-head"><h1>Nguồn bình luận</h1></header>
       <p class="hint">Mỗi lần chỉ live <b>một sàn</b>. Đang chọn: <b id="platNow">TikTok</b> — đổi ở ô <b>Sàn đang live</b> trên trang Livestream. Trang này chỉ hiện phần dùng cho sàn đó; kết nối sàn này sẽ tự ngắt sàn khác.</p>
@@ -186,10 +228,8 @@
 
       <div class="card">
         <h2><span class="dot-status" data-src-dot="web"></span><span id="webCardTitle">Trình duyệt của app</span></h2>
-        <h3 class="sub-h">👤 Tài khoản</h3>
-        <p class="hint">Mỗi tài khoản dùng một hồ sơ trình duyệt riêng: đăng nhập một lần, lần sau bấm <b>Mở trình duyệt</b> là vào thẳng, không lẫn đăng nhập giữa các tài khoản. Nếu sàn hiện captcha/xác minh, bạn tự giải trên cửa sổ đó, app sẽ kêu và báo khi thấy captcha.</p>
-        <div class="acc-grid" id="accGrid"></div>
-        <div class="inline" style="gap:8px;margin:8px 0 14px"><button class="btn sm" id="accAdd" type="button">+ Thêm tài khoản</button><button class="btn sm ghost" id="webClose" type="button">Đóng trình duyệt của app</button><span class="hint" id="webState"></span></div>
+        <p class="hint">Đăng nhập tài khoản sàn ở trang <button class="btn sm ghost" data-goto="login" type="button">🔑 Đăng nhập</button> — bấm <b>Mở lại cửa sổ live</b> ở đó là trình duyệt của app mở đúng tài khoản.</p>
+        <div class="inline" style="gap:8px;margin:8px 0 14px"><button class="btn sm ghost" id="webClose" type="button">Đóng trình duyệt của app</button><span class="hint" id="webState"></span></div>
         <ol class="steps">
           <li>Mở trình duyệt của app, <b>đăng nhập</b> tài khoản của bạn và mở <b>trang đang live</b> (trang có khung bình luận).
             <div class="inline"><input id="webUrl" placeholder="Link trang live (vd: shopee.vn/...), có thể để trống"><button class="btn" id="webOpen" type="button">Mở trình duyệt</button></div></li>

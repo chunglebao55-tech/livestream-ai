@@ -133,7 +133,8 @@ class Api:
         prods = [p for p in s.get("products") or [] if (p.get("name") or "").strip()]
         add("products", "Sản phẩm để bán", "ok" if prods else "bad",
             f"{len(prods)} sản phẩm, đang ghim: {(e._pinned() or {}).get('name', '—')}" if prods
-            else "Chưa có sản phẩm — thêm ít nhất 1 sản phẩm (tên, giá, mô tả).", goto="script#cardProducts")
+            else "Chưa có sản phẩm — thêm ít nhất 1 sản phẩm (tên, giá, mô tả).", goto="script#cardProducts",
+            required=not s.get("live_no_cart"))
 
         names = _plat_sources(s)
         on = [names[k] for k, v in e.source_state.items() if v == "connected" and k in names]
@@ -738,6 +739,24 @@ class Api:
         if not items:
             return {"ok": False, "error": "Không thấy sản phẩm nào trên trang này."}
         return {"ok": True, "products": items}
+
+    # ---------- trang Đăng nhập ----------
+    def login_open(self, plat: str, kind: str = "login"):
+        from app import platform_login as pl
+        s = self._settings.all()
+        url = pl.login_url(s, plat) if kind == "login" else pl.live_url(s, plat)
+        try:
+            self._engine.web_open_account(url, pl.account_of(plat))
+            return {"ok": True, "url": url}
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}
+
+    def login_check(self, plat: str):
+        try:
+            res = self._engine.login_check(plat)
+            return {"ok": True, **res, "settings": self._settings.all()}
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}
 
     def stop_sources(self, keep: str = ""):
         self._engine.stop_sources(keep or "")

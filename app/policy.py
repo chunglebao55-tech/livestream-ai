@@ -84,6 +84,9 @@ def _pat(term: str):
 def prompt_rules(s: dict) -> str:
     """Lời dặn thêm vào prompt hệ thống (cho cả trả lời bình luận và kịch bản)."""
     parts = []
+    if s.get("live_no_cart"):
+        parts.append("Buổi live này KHÔNG gắn giỏ hàng: không mời khách bấm giỏ hàng/giỏ vàng hay đặt trong giỏ; "
+                     "muốn mua thì hướng dẫn khách bình luận hoặc nhắn tin cho shop.")
     rules = [ln.strip() for ln in (s.get("content_rules") or "").splitlines() if ln.strip()]
     if rules:
         parts.append("Nguyên tắc bắt buộc của shop (tránh cả những ý tương tự):\n" + "\n".join(f"- {r}" for r in rules))
