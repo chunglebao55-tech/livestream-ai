@@ -17,7 +17,8 @@ from .config import config_dir
 
 IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif"}
 
-PUBLISHED = {"pinned", "reply", "event", "speaking", "avatar"}
+PUBLISHED = {"pinned", "reply", "event", "speaking", "avatar", "clock", "pvideo"}
+VIDEO_TYPES = {".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".m4v": "video/mp4"}
 
 
 def images_dir() -> Path:
@@ -41,6 +42,7 @@ def _resource(rel: str) -> Path:
 
 class OverlayServer:
     def __init__(self) -> None:
+        self._media: dict[str, Path] = {}
         self.port: int | None = None
         self._server: ThreadingHTTPServer | None = None
         self._clients: list[queue.Queue] = []
@@ -81,6 +83,8 @@ class OverlayServer:
                     self.send_header("Cache-Control", "max-age=3600")
                     self.end_headers()
                     self.wfile.write(body)
+                elif path.startswith("/media/"):
+                    server_ref._serve_media(self, path[7:])
                 elif path == "/events":
                     server_ref._serve_events(self)
                 elif path == "/state":
@@ -105,6 +109,54 @@ class OverlayServer:
             raise RuntimeError(f"Không mở được cổng overlay: {last_err}")
         threading.Thread(target=self._server.serve_forever, name="overlay", daemon=True).start()
         return self.port
+
+    def media_url(self, path: str) -> str | None:
+        """Đăng ký 1 file video để overlay phát (chỉ file đã đăng ký mới được phục vụ)."""
+        import hashlib
+        p = Path(path)
+        if not p.is_file() or p.suffix.lower() not in VIDEO_TYPES:
+            return None
+        tok = hashlib.sha1(str(p.resolve()).encode("utf-8")).hexdigest()[:16] + p.suffix.lower()
+        self._media[tok] = p
+        return f"/media/{tok}"
+
+    def _serve_media(self, h: BaseHTTPRequestHandler, tok: str) -> None:
+        """Phục vụ video có hỗ trợ Range (trình duyệt cần để tua tới giây bất kỳ)."""
+        p = self._media.get(tok)
+        if not p or not p.is_file():
+            h.send_error(404)
+            return
+        size = p.stat().st_size
+        start, end = 0, size - 1
+        rng = h.headers.get("Range") or ""
+        if rng.startswith("bytes="):
+            a, _, b = rng[6:].partition("-")
+            try:
+                start = int(a) if a else max(0, size - int(b))
+                end = int(b) if a and b else size - 1
+            except ValueError:
+                start, end = 0, size - 1
+        end = min(end, size - 1)
+        length = max(0, end - start + 1)
+        try:
+            h.send_response(206 if rng else 200)
+            h.send_header("Content-Type", VIDEO_TYPES.get(p.suffix.lower(), "application/octet-stream"))
+            h.send_header("Accept-Ranges", "bytes")
+            h.send_header("Content-Length", str(length))
+            if rng:
+                h.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+            h.end_headers()
+            with open(p, "rb") as f:
+                f.seek(start)
+                left = length
+                while left > 0:
+                    chunk = f.read(min(256 * 1024, left))
+                    if not chunk:
+                        break
+                    h.wfile.write(chunk)
+                    left -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+            pass
 
     def stop(self) -> None:
         if self._server:
@@ -147,7 +199,7 @@ class OverlayServer:
     def publish(self, kind: str, data: dict) -> None:
         if kind not in PUBLISHED or not self._server:
             return
-        if kind in ("pinned", "avatar"):
+        if kind in ("pinned", "avatar", "clock"):
             self.state[kind] = data
         with self._lock:
             for q in list(self._clients):

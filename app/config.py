@@ -75,7 +75,22 @@ DEFAULT_SETTINGS: dict = {
     # Kịch bản tự làm mới: AI viết đoạn mới, dựng sẵn, phát lần lượt; máy yếu phát lại đoạn cũ khi chưa kịp
     "settings_rev": 1,
     "program_enabled": True,
-    "program_duo": False,  # Live đôi: AI viết hội thoại host (giọng chính) + phụ live (voice2)  # mặc định mọi máy: đi kịch bản dựng sẵn trước
+    "program_duo": False,  # Live đôi: AI viết hội thoại host (giọng chính) + phụ live (voice2)
+    "duo_call_host": "chị",  # người phụ gọi người dẫn là: chị / anh / "" (không xưng hô)
+    "duo_greets": True,  # người phụ chào người vào / cảm ơn follow, quà, chốt đơn thay người dẫn
+    "duo_read_comments": "alternate",  # người phụ đọc bình luận trước khi người dẫn trả lời: always / alternate / off
+    "duo_deal_min": 0,  # người phụ "xin deal" mỗi N phút (0 = tắt), người dẫn đáp bằng ưu đãi có thật
+    "duo_real_coupon": False,  # giỏ có mã giảm thật (người dẫn nhắc lấy mã; vẫn không tự bịa ưu đãi)
+    # Trong lúc live
+    "time_announce_min": 0,  # đọc giờ hiện tại mỗi N phút (0 = tắt)
+    "join_thanks_min": 0,  # gom tên người mới vào, cứ N phút cảm ơn 2 người gần nhất (0 = chào từng người)
+    "ignore_users": "",  # bỏ qua bình luận của các nick này (cách nhau dấu phẩy)
+    "product_video_enabled": True,  # chiếu video sản phẩm che avatar trên overlay
+    # Đồng hồ trên overlay
+    "clock_enabled": False,
+    "clock_style": "classic",  # classic | neon | minimal
+    "clock_size": "m",  # s | m | l
+    "clock_align": "left",  # left | center | right  # mặc định mọi máy: đi kịch bản dựng sẵn trước
     "program_refresh_min": 2,  # bắt đầu viết đoạn tiếp khi nội dung mới còn ≤ X phút (tối thiểu 2)
     "program_segment_sec": 120,  # độ dài mỗi đoạn kịch bản (giây)
     "program_keep": 6,  # số đoạn giữ lại mỗi sản phẩm (dọn đoạn cũ để không đầy ổ cứng)

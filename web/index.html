@@ -230,6 +230,10 @@
         <h2>Live tự động</h2>
         <div class="form-grid">
           <label>Im lặng bao lâu thì đọc câu tiếp (giây)<input type="number" data-key="auto_gap_sec" min="1" max="120"></label>
+          <label>🕐 Đọc giờ hiện tại mỗi … phút (0 = tắt)<input type="number" data-key="time_announce_min" min="0" max="240" step="5"></label>
+          <label>🙏 Cảm ơn người mới vào mỗi … phút, gọi tên 2 người (0 = chào từng người)<input type="number" data-key="join_thanks_min" min="0" max="60" step="0.5"></label>
+          <label>Bỏ qua bình luận của nick (cách nhau dấu phẩy, vd nick của shop)<input data-key="ignore_users" placeholder="shop_cua_toi"></label>
+          <label class="switch-row"><input type="checkbox" data-key="product_video_enabled"> 🎬 Chiếu video sản phẩm che avatar (chọn video trong từng sản phẩm; thêm nguồn overlay "Video sản phẩm" lên trên avatar)</label>
           <label>Chen 1 câu chung sau mỗi … câu sản phẩm<input type="number" data-key="general_every" min="0" max="20"></label>
           <label class="switch-row"><input type="checkbox" data-key="rotation_enabled"> Tự chuyển sản phẩm ghim theo thời gian</label>
           <label>Thời gian ghim mặc định (phút)<input type="number" data-key="default_pin_minutes" min="0.5" max="120" step="0.5"></label>
@@ -247,6 +251,11 @@
           <label class="switch-row"><input type="checkbox" data-key="program_enabled"> Bật kịch bản tự làm mới khi live tự động</label>
           <label class="switch-row"><input type="checkbox" data-key="program_duo"> 👥 Live đôi: AI viết hội thoại người dẫn + người phụ live (2 giọng)</label>
           <label>Giọng người phụ live<select data-key="voice2" id="voice2Select"></select></label>
+          <label>Người phụ gọi người dẫn là<select data-key="duo_call_host"><option value="chị">chị</option><option value="anh">anh</option><option value="">(không xưng hô)</option></select></label>
+          <label>Người phụ đọc bình luận cho người dẫn trả lời<select data-key="duo_read_comments"><option value="alternate">Xen kẽ</option><option value="always">Luôn luôn</option><option value="off">Tắt</option></select></label>
+          <label>Người phụ "xin deal" mỗi<select data-key="duo_deal_min"><option value="0">Tắt</option><option value="5">5 phút</option><option value="8">8 phút</option><option value="10">10 phút</option><option value="15">15 phút</option><option value="20">20 phút</option></select></label>
+          <label class="switch-row"><input type="checkbox" data-key="duo_greets"> Người phụ chào người vào / cảm ơn follow, quà, chốt đơn</label>
+          <label class="switch-row"><input type="checkbox" data-key="duo_real_coupon"> Giỏ hàng có mã giảm giá thật (người dẫn nhắc lấy mã; vẫn không tự bịa ưu đãi)</label>
           <label>Viết đoạn mới khi nội dung mới còn ≤ (phút)<input type="number" data-key="program_refresh_min" min="2" max="30" step="0.5"></label>
           <label>Độ dài mỗi đoạn (giây)<input type="number" data-key="program_segment_sec" min="45" max="300" step="15"></label>
           <label>Giữ tối đa bao nhiêu đoạn mỗi sản phẩm<input type="number" data-key="program_keep" min="2" max="20"></label>
@@ -489,6 +498,14 @@
           <label>Ảnh ngậm miệng<span class="inline"><input data-key="avatar_idle" placeholder="trống = nhân vật mặc định"><button class="btn sm pickAv" data-target="avatar_idle" type="button">🖼</button></span></label>
           <label>Ảnh há miệng (không bắt buộc)<span class="inline"><input data-key="avatar_talk"><button class="btn sm pickAv" data-target="avatar_talk" type="button">🖼</button></span></label>
           <label>Độ nhún khi nói (<span id="bounceVal">60</span>)<input type="range" data-key="avatar_bounce" min="0" max="100" step="10"></label>
+        </div>
+        <h2 style="margin-top:16px">🕒 Đồng hồ trên live</h2>
+        <p class="hint">Ngày giờ thật (có giây) để người xem thấy đang live thật. Đổi kiểu ở đây là đồng hồ trên live tự đổi theo, không cần dán lại link.</p>
+        <div class="form-grid">
+          <label class="switch-row"><input type="checkbox" data-key="clock_enabled"> Hiện đồng hồ</label>
+          <label>Kiểu<select data-key="clock_style"><option value="classic">Cổ điển (nền đen)</option><option value="neon">Neon</option><option value="minimal">Tối giản (không nền)</option></select></label>
+          <label>Cỡ<select data-key="clock_size"><option value="s">Nhỏ</option><option value="m">Vừa</option><option value="l">Lớn</option></select></label>
+          <label>Căn<select data-key="clock_align"><option value="left">Trái</option><option value="center">Giữa</option><option value="right">Phải</option></select></label>
         </div>
         <div class="inline" style="margin-top:10px"><button class="btn" id="overlayTest" type="button">✨ Gửi thử lên overlay</button></div>
         <details class="guide">

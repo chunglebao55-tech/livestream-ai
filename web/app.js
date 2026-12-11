@@ -436,7 +436,7 @@ async function save() {
 }
 
 // ---------- overlay ----------
-const OL_LABEL = { all: "Tất cả", product: "Sản phẩm", subtitle: "Phụ đề AI", alerts: "Thông báo", avatar: "Avatar" };
+const OL_LABEL = { all: "Tất cả", product: "Sản phẩm", subtitle: "Phụ đề AI", alerts: "Thông báo", avatar: "Avatar", clock: "Đồng hồ", video: "Video sản phẩm (đặt trên avatar)" };
 function renderOverlay(info) {
   const box = $("#overlayLinks");
   if (!info.running) { box.innerHTML = `<span class="hint">Overlay đang tắt.</span>`; return; }

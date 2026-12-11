@@ -160,6 +160,8 @@ class Engine:
                 self.emit("avatar", {"idle": image_url(s.get("avatar_idle", "")),
                                      "talk": image_url(s.get("avatar_talk", "")),
                                      "bounce": int(s.get("avatar_bounce", 60))})
+                self.emit("clock", {"on": bool(s.get("clock_enabled")), "style": s.get("clock_style") or "classic",
+                                    "size": s.get("clock_size") or "m", "align": s.get("clock_align") or "left"})
             elif not s["overlay_enabled"] and self.overlay.running:
                 self.overlay.stop()
         except Exception as exc:  # noqa: BLE001
@@ -171,7 +173,7 @@ class Engine:
             return {"running": False}
         base = f"http://127.0.0.1:{self.overlay.port}/overlay"
         return {"running": True, "port": self.overlay.port,
-                "urls": {w: f"{base}?w={w}" for w in ("all", "product", "subtitle", "alerts", "avatar")}}
+                "urls": {w: f"{base}?w={w}" for w in ("all", "product", "subtitle", "alerts", "avatar", "clock", "video")}}
 
     def _run_loop(self) -> None:
         asyncio.set_event_loop(self.loop)
@@ -303,6 +305,8 @@ class Engine:
         def _set():
             self.auto_on = on
             if on:
+                now = time.monotonic()
+                self._timers = {"time": now, "join": now, "deal": now}
                 products = self._products()
                 if not products:
                     self.log("Chưa có sản phẩm nào. Live tự động sẽ chỉ đọc câu chung.", "warn")
@@ -488,21 +492,28 @@ class Engine:
             self.play_sfx(s["sfx_gift_big"] if big else s["sfx_gift"])
             if s["thank_gifts"]:
                 text = s["gift_template"].format(name=data["name"], gift=data["gift"], count=data.get("count", 1))
-                await self._enqueue(Job("gift", data["name"], label, reply=text))
+                await self._enqueue(Job("gift", data["name"], label, reply=text, who=self._greeter(s)))
         elif kind == "follow":
             self.stats["follows"] += 1
             self.emit("stats", self.stats)
             self.emit("event", {"type": "follow", "name": data["name"], "text": "đã follow"})
             self.play_sfx(s["sfx_follow"])
             if s["thank_follows"]:
-                await self._enqueue(Job("follow", data["name"], reply=s["follow_template"].format(name=data["name"])))
+                await self._enqueue(Job("follow", data["name"], reply=s["follow_template"].format(name=data["name"]),
+                                        who=self._greeter(s)))
         elif kind == "join":
-            if s["welcome_joins"]:
-                await self._enqueue(Job("join", data["name"], reply=s["join_template"].format(name=data["name"])))
+            if float(s.get("join_thanks_min") or 0) > 0:  # gom tên, cảm ơn theo nhịp (đỡ ồn hơn chào từng người)
+                self._joined = ([n for n in getattr(self, "_joined", []) if n != data["name"]] + [data["name"]])[-20:]
+            elif s["welcome_joins"]:
+                await self._enqueue(Job("join", data["name"], reply=s["join_template"].format(name=data["name"]),
+                                        who=self._greeter(s)))
 
     async def _handle_comment(self, s: dict, name: str, text: str, platform: str = "tiktok") -> None:
         text = (text or "").strip()
         if not text:
+            return
+        ignore = {_fold(x.strip()) for x in (s.get("ignore_users") or "").split(",") if x.strip()}
+        if ignore and _fold(name or "") in ignore:
             return
         self.stats["comments"] += 1
         self.emit("stats", self.stats)
@@ -536,7 +547,8 @@ class Engine:
                                            "time": time.strftime("%H:%M")})
             self.play_sfx(s["sfx_order"])
             if s["thank_orders"]:
-                await self._enqueue(Job("order", name, text, reply=s["order_template"].replace("{name}", name)), force=True)
+                await self._enqueue(Job("order", name, text, reply=s["order_template"].replace("{name}", name),
+                                        who=self._greeter(s)), force=True)
             return
         rule_answer = self._match_rule(s, folded, name)
         if rule_answer:
@@ -645,10 +657,21 @@ class Engine:
         self._last_activity = time.monotonic()
         if s["tts_enabled"]:
             spoken = reply
-            if s.get("read_comment_before_reply") and job.kind == "comment" and job.text:
+            cohost_reads = False
+            if job.kind == "comment" and job.text and self._duo(s):
+                mode = s.get("duo_read_comments") or "off"
+                self._duo_flip = not getattr(self, "_duo_flip", False)
+                cohost_reads = mode == "always" or (mode == "alternate" and self._duo_flip)
+            if cohost_reads:
+                call = (s.get("duo_call_host") or "").strip()
+                try:
+                    await self._say(f"{call.capitalize() + ' ơi, ' if call else ''}bạn {job.name} hỏi: {job.text}", who="B")
+                except Exception:  # noqa: BLE001
+                    pass
+            elif s.get("read_comment_before_reply") and job.kind == "comment" and job.text:
                 spoken = f"{job.name} hỏi: {job.text}. {reply}"
             try:
-                await self._say(spoken, filler=job.kind == "comment", who=job.who)
+                await self._say(spoken, filler=job.kind == "comment" and not cohost_reads, who=job.who)
             except Exception as exc:  # noqa: BLE001
                 self.tts_health = {"ok": False, "at": time.time(), "error": str(exc)[:200]}
                 self._pipe("voice", "error", str(exc)[:120])
@@ -803,6 +826,93 @@ class Engine:
         threading.Thread(target=run, name="sfx", daemon=True).start()
 
     # ---------- live tự động ----------
+    @staticmethod
+    def _duo(s: dict) -> bool:
+        return bool(s.get("program_duo") and s.get("voice2"))
+
+    def _greeter(self, s: dict) -> str:
+        return "B" if self._duo(s) and s.get("duo_greets") else ""
+
+    def _timed_jobs(self, s: dict) -> list[Job]:
+        """Việc theo nhịp giữa các đoạn: đọc giờ, cảm ơn người vào, người phụ xin deal."""
+        import random
+        now = time.monotonic()
+        t = getattr(self, "_timers", None)
+        if t is None:
+            t = self._timers = {"time": now, "join": now, "deal": now}
+        n_time, n_join, n_deal = (float(s.get(k) or 0) for k in ("time_announce_min", "join_thanks_min", "duo_deal_min"))
+        if n_time > 0 and now - t["time"] >= n_time * 60:
+            t["time"] = now
+            lt = time.localtime()
+            h, m = lt.tm_hour, lt.tm_min
+            buoi = "sáng" if h < 11 else "trưa" if h < 13 else "chiều" if h < 18 else "tối" if h < 23 else "khuya"
+            hh = h if h <= 12 else h - 12
+            clock = f"{hh} giờ" + (f" {m} phút" if m else "") + f" {buoi}"
+            text = random.choice([
+                f"Bây giờ là {clock}, cảm ơn cả nhà vẫn đang xem live cùng shop nha.",
+                f"Đã {clock} rồi, bạn nào mới vào thì thả tim và bấm theo dõi shop nha.",
+                f"Live đang chạy lúc {clock}, cả nhà cần tư vấn gì cứ bình luận cho shop nha.",
+            ])
+            return [Job("promo", reply=text)]
+        joined = getattr(self, "_joined", [])
+        if n_join > 0 and joined and now - t["join"] >= n_join * 60:
+            t["join"] = now
+            who = " và ".join(joined[-2:])
+            self._joined = []
+            text = random.choice([
+                f"Cảm ơn {who} vừa vào live nha, thả tim ủng hộ shop nhé!",
+                f"Chào mừng {who} đã ghé live, xem sản phẩm trong giỏ hàng nha!",
+            ])
+            return [Job("join", reply=text, who=self._greeter(s))]
+        if n_deal > 0 and self._duo(s) and now - t["deal"] >= n_deal * 60:
+            t["deal"] = now
+            from .policy import clean_text
+            p = self._pinned() or {}
+            name = p.get("name") or "sản phẩm này"
+            call = (s.get("duo_call_host") or "").strip()
+            hey = f"{call.capitalize()} ơi, " if call else ""
+            ask = random.choice([
+                f"{hey}nhiều bạn đang hỏi {name} có ưu đãi gì không, xin thêm deal cho mọi người đi!",
+                f"{hey}cả nhà chờ deal của {name} nãy giờ đó, có gì tốt cho mọi người không?",
+            ])
+            offers = [x.strip() for x in (p.get("offers") or "").splitlines() if x.strip()]
+            if offers:
+                ans = "Có luôn nha cả nhà: " + random.choice(offers)
+            else:
+                ans = ("Giá trong giỏ hàng đã là giá tốt cho buổi live rồi, cả nhà bấm giỏ hàng"
+                       + (" và lấy mã giảm giá bên dưới" if s.get("duo_real_coupon") else "") + " để chốt liền nha.")
+            return [Job("promo", reply=clean_text(s, ask) or ask, who="B"), Job("promo", reply=clean_text(s, ans) or ans)]
+        return []
+
+    def _product_video(self, s: dict) -> None:
+        """Tới lượt thì chiếu video sản phẩm đang ghim trên overlay (mỗi lần 10 giây, mỗi lần một đoạn khác)."""
+        p = self._pinned()
+        if not (p and p.get("video") and s.get("product_video_enabled") and self.overlay.running):
+            return
+        st = getattr(self, "_vid", None)
+        if not st or st["pin"] != self._pin_started:
+            st = self._vid = {"pin": self._pin_started, "n": 0}
+        times = max(1, int(p.get("video_times") or 1))
+        va = p.get("video_after_min")
+        after = max(0.0, float(1 if va in (None, "") else va)) * 60
+        if st["n"] >= times:
+            return
+        gap = max(60.0, (self._pin_seconds(p) - after) / times)
+        if time.monotonic() - self._pin_started < after + st["n"] * gap:
+            return
+        url = self.overlay.media_url(p["video"])
+        if not url:
+            self.log(f"Không mở được video sản phẩm: {p['video']}", "error")
+            st["n"] = times
+            return
+        offs = getattr(self, "_vid_offset", {})
+        start = offs.get(p["name"], 0)
+        offs[p["name"]] = start + 10
+        self._vid_offset = offs
+        st["n"] += 1
+        self.emit("pvideo", {"url": url, "start": start, "dur": 10, "name": p["name"]})
+        self.log(f"Chiếu video sản phẩm {p['name']} (lần {st['n']}/{times}).")
+
     def _qa_product(self, text: str) -> dict | None:
         from .qa import product_by_code
         return product_by_code(text, self._products()) or self._pinned()
@@ -918,9 +1028,17 @@ class Engine:
                     self._emit_pin()
                     self.log(f"Chuyển ghim sang: {new['name']}")
                     self._platform_pin(new)
+            self._product_video(s)
             if self.paused or self._busy or self.queue.qsize() > 0:
                 continue
             program = s.get("program_enabled")
+            if not (program and self.program.in_segment()) and \
+                    time.monotonic() - self._last_speech_end >= max(1, float(s["auto_gap_sec"])) / 2:
+                extra = self._timed_jobs(s)
+                if extra:
+                    for jb in extra:
+                        await self._enqueue(jb, force=True)
+                    continue
             # trong 1 đoạn kịch bản: nói liền mạch (nghỉ 0.3 giây giữa các câu); hết đoạn mới nghỉ theo cài đặt
             gap = 0.3 if program and self.program.in_segment() else max(1, float(s["auto_gap_sec"]))
             if time.monotonic() - self._last_speech_end < gap:
