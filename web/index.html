@@ -609,6 +609,17 @@
               <option value="0">Tắt (nhanh nhất, miệng mềm hơn)</option>
             </select></label>
           <label>Mô hình đã train riêng (không bắt buộc)<span class="inline"><input data-key="avatar_real_unet" placeholder="trống = mô hình gốc"><button class="btn sm pickFile" data-target="avatar_real_unet" data-kind="model" type="button">📁</button></span></label>
+          <label class="full">Chỉnh cằm (<span id="chinVal">0</span>) — kéo khi đang live, áp ngay cho câu dựng mới
+            <input type="range" id="chinRange" min="-0.15" max="0.15" step="0.01">
+            <span class="hint">Cằm AI vẽ bị ngắn/hụt so với cằm thật thì kéo sang phải (+), bị dài/xệ thì kéo sang trái (−). Câu đã dựng sẵn sẽ tự dựng lại theo cằm mới.</span></label>
+        </div>
+        <h3 class="sub-h">🔁 Nhiều video avatar (đổi trang phục / góc quay)</h3>
+        <p class="hint">Thêm nhiều video <b>của cùng người dẫn</b> (đã đồng ý quay); app xoay vòng giữa các video mà không tắt camera ảo. Mỗi video mới cần <b>Chuẩn bị</b> một lần (chạy trên card đồ họa vài phút, nên làm trước khi live).</p>
+        <div id="avList" class="av-list"></div>
+        <div class="inline" style="gap:8px;margin-top:6px"><input id="avNew" placeholder="Đường dẫn video" style="flex:1"><button class="btn sm" id="avPick" type="button">📁</button><button class="btn sm" id="avAdd" type="button">+ Thêm</button></div>
+        <div class="form-grid" style="margin-top:8px">
+          <label>Xoay vòng<select data-key="avatar_rotate"><option value="off">Tắt</option><option value="time">Theo thời gian</option><option value="product">Mỗi sản phẩm một video (theo thứ tự)</option></select></label>
+          <label>Đổi sau mỗi (phút)<input type="number" min="1" max="240" data-key="avatar_rotate_min"></label>
         </div>
         <div class="inline" style="margin-top:10px">
           <button class="btn primary" id="arStart" type="button">▶ Khởi động avatar</button>

@@ -40,6 +40,10 @@ def lab_dir() -> Path:
 def speech_key(text: str, voice: str, rate, volume) -> str:
     from .tts import replacement_sig
     sig = replacement_sig()  # trống khi chưa dùng từ thay thế -> khóa cũ giữ nguyên
+    from . import tts as _tts
+    chin = float((_tts._settings.get("avatar_chin") if _tts._settings is not None else 0) or 0)
+    if abs(chin) > 1e-3:  # chỉnh cằm -> câu đã dựng với cằm cũ phải dựng lại
+        sig = f"{sig}|chin{chin:+.2f}"
     return hashlib.sha1(f"{text}|{voice}|{rate}|{volume}{'|' + sig if sig else ''}".encode("utf-8")).hexdigest()[:20]
 
 
@@ -105,6 +109,7 @@ class AvatarReal:
             if s.get("avatar_real_unet"):
                 cmd += ["--unet", s["avatar_real_unet"]]
             cmd += ["--sharp", str(float(s.get("avatar_sharp", 1.0)))]
+            cmd += ["--chin", str(float(s.get("avatar_chin") or 0))]
             logf = open(config_dir() / "avatar_service.log", "a", encoding="utf-8")
             flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
             env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
@@ -227,6 +232,27 @@ class AvatarReal:
             return "error" not in r
         except (urllib.error.URLError, TimeoutError, OSError):
             return False
+
+    def set_chin(self, v: float) -> bool:
+        if not self.running:
+            return False
+        try:
+            self._post("/config", {"chin": float(v)}, timeout=3)
+            return True
+        except Exception:  # noqa: BLE001
+            return False
+
+    def switch(self, video: str) -> dict:
+        try:
+            return self._post("/switch", {"video": video}, timeout=10)
+        except Exception as exc:  # noqa: BLE001
+            return {"error": str(exc)}
+
+    def prepare(self, video: str) -> dict:
+        try:
+            return self._post("/prepare", {"video": video}, timeout=10)
+        except Exception as exc:  # noqa: BLE001
+            return {"error": str(exc)}
 
     def skip(self):
         if self.running:

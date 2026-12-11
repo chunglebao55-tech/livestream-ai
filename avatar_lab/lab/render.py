@@ -401,6 +401,7 @@ class Compositor:
         self.mode = mode
         self.grain = grain
         self.light = light
+        self.chin = 0.0  # chỉnh cằm: kéo dãn (+) / thu (−) nửa dưới mặt AI vẽ theo chiều dọc, tỉ lệ chiều cao khung mặt
         self._mask_cache: dict[int, np.ndarray] = {}
 
     def raw_mask(self, j: int) -> np.ndarray:
@@ -480,7 +481,14 @@ class Compositor:
         box = self.a.boxes[j] if self.mode == "pro" else self.a.boxes_raw[j]
         x1, y1, x2, y2 = [int(v) for v in box]
         bw, bh = x2 - x1, y2 - y1
-        face = cv2.resize(gen_face, (bw, bh), interpolation=cv2.INTER_LANCZOS4 if self.mode == "pro" else cv2.INTER_LINEAR)
+        interp = cv2.INTER_LANCZOS4 if self.mode == "pro" else cv2.INTER_LINEAR
+        face = cv2.resize(gen_face, (bw, bh), interpolation=interp)
+        if abs(self.chin) > 1e-3:  # giữ nửa trên (mắt, mũi) đứng yên, chỉ dãn/thu phần dưới (miệng, cằm)
+            top = bh // 2
+            low_h = max(2, int(round((bh - top) * (1 + self.chin))))
+            low = cv2.resize(face[top:], (bw, low_h), interpolation=interp)
+            low = low[:bh - top] if low_h >= bh - top else np.vstack([low, np.repeat(low[-1:], bh - top - low_h, 0)])
+            face = np.vstack([face[:top], low])
         cb = crop_box(box, h, w)
         large = safe_crop(frame, cb)
         ox, oy = x1 - cb[0], y1 - cb[1]

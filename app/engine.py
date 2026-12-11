@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import re
 import threading
 import time
@@ -919,6 +920,32 @@ class Engine:
     def _greeter(self, s: dict) -> str:
         return "B" if self._duo(s) and s.get("duo_greets") else ""
 
+    def _avatar_rotate(self, s: dict) -> None:
+        """Xoay vòng video avatar (đổi trang phục/góc quay) theo thời gian hoặc theo sản phẩm đang ghim."""
+        mode = s.get("avatar_rotate") or "off"
+        vids = [v for v in s.get("avatar_videos") or [] if v]
+        if mode == "off" or len(vids) < 2 or not self.avatar_real.running:
+            return
+        now = time.monotonic()
+        if not hasattr(self, "_rot"):
+            self._rot = {"at": now, "i": 0, "pin": self.pin_index}
+        r = self._rot
+        due = False
+        if mode == "time" and now - r["at"] >= max(1.0, float(s.get("avatar_rotate_min") or 20)) * 60:
+            due = True
+        if mode == "product" and r["pin"] != self.pin_index:
+            r["pin"] = self.pin_index
+            due = True
+        if not due:
+            return
+        r["at"] = now
+        r["i"] = (self.pin_index if mode == "product" else r["i"] + 1) % len(vids)
+        res = self.avatar_real.switch(vids[r["i"]])
+        if res.get("error"):
+            self.log(f"Đổi video avatar: {res['error']}", "warn")
+        else:
+            self.log(f"Đổi video avatar → {os.path.basename(vids[r['i']])}")
+
     def _timed_jobs(self, s: dict) -> list[Job]:
         """Việc theo nhịp giữa các đoạn: đọc giờ, cảm ơn người vào, người phụ xin deal."""
         import random
@@ -1115,6 +1142,7 @@ class Engine:
                     self.log(f"Chuyển ghim sang: {new['name']}")
                     self._platform_pin(new)
             self._product_video(s)
+            self._avatar_rotate(s)
             if self.paused or self._busy or self.queue.qsize() > 0:
                 continue
             program = s.get("program_enabled")

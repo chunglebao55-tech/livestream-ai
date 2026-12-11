@@ -159,21 +159,22 @@ class AudioPlayer:
 
 class AvatarService:
     def __init__(self, video: str, unet: str | None, port: int, batch: int = 8, vcam: bool = True, log=print,
-                 sharp: float = 1.0):
+                 sharp: float = 1.0, chin: float = 0.0):
         self.log = log
         self.r = Renderer(unet, batch_size=batch, log=log)
         self.r.sharp = max(0.0, min(1.0, float(sharp)))
+        self.chin = max(-0.15, min(0.15, float(chin)))
+        self.unet_tag = f"{Path(unet).stem}_{Path(unet).stat().st_size}_{int(Path(unet).stat().st_mtime)}" if unet else "base"
+        self.swap_lock = threading.Lock()
+        self.video = video
         self.av = self.r.avatar(video)
         self.comp = Compositor(self.av)
+        self.comp.chin = self.chin
         self.n_src = self.av.n
         self.h, self.w = int(self.av.shape[0]), int(self.av.shape[1])
+        self.cam_size = (self.w, self.h)  # camera ảo giữ cỡ ban đầu; video đổi sau khác cỡ thì co giãn cho vừa
         self.idle_jpg = self._load_idle()
-        tag = f"{Path(unet).stem}_{Path(unet).stat().st_size}_{int(Path(unet).stat().st_mtime)}" if unet else "base"
-        tag += f"_{self.av.loop_tag}"  # đổi cách nối vòng -> clip/vòng nghỉ cũ không còn khớp khung gốc
-        tag += "_rest1"  # lúc ngừng nói/vòng nghỉ dùng miệng thật đang ngậm -> dựng lại clip cũ (miệng hé, mấp máy)
-        if self.r.sharp > 0:  # clip làm nét để riêng: không phát lẫn clip cũ mờ hơn
-            tag += f"_sharp{self.r.sharp:g}"
-        self.cache_dir = avatar_home() / "cache" / f"{self.av.dir.name}_{tag}"
+        self.cache_dir = self._cache_dir_for(self.av)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.idle_gen = self._idle_generated()
         self.jobs: queue.PriorityQueue = queue.PriorityQueue()
@@ -199,19 +200,64 @@ class AvatarService:
         self._seq = 0
         self.forgotten: set[str] = set()  # khóa đã bị xóa -> bỏ qua nếu còn trong hàng dựng sẵn
 
+    def _cache_dir_for(self, av) -> Path:
+        tag = self.unet_tag
+        tag += f"_{av.loop_tag}"  # đổi cách nối vòng -> clip/vòng nghỉ cũ không còn khớp khung gốc
+        tag += "_rest1"  # lúc ngừng nói/vòng nghỉ dùng miệng thật đang ngậm -> dựng lại clip cũ (miệng hé, mấp máy)
+        if self.r.sharp > 0:  # clip làm nét để riêng: không phát lẫn clip cũ mờ hơn
+            tag += f"_sharp{self.r.sharp:g}"
+        if abs(self.chin) > 1e-3:  # chỉnh cằm -> vòng nghỉ/clip riêng (không lẫn hình cằm cũ)
+            tag += f"_chin{self.chin:+.2f}"
+        return avatar_home() / "cache" / f"{av.dir.name}_{tag}"
+
+    # ---------- nhiều video avatar: chuẩn bị trước, đổi nóng không tắt camera ảo ----------
+    def prepare_video(self, video: str) -> dict:
+        """Chuẩn bị video (khuôn mặt, latent, vòng nghỉ) mà chưa đổi sang. Chạy trong luồng dựng."""
+        from .render import Avatar
+        av = self.r.avatar(video)
+        comp = Compositor(av)
+        comp.chin = self.chin
+        cdir = self._cache_dir_for(av)
+        cdir.mkdir(parents=True, exist_ok=True)
+        idle = self._idle_generated(av, comp, cdir)
+        return {"av": av, "comp": comp, "cache_dir": cdir, "idle_gen": idle}
+
+    def switch_video(self, video: str) -> None:
+        if str(Path(video).resolve()) == str(Path(self.video).resolve()):
+            return
+        from .render import Avatar
+        if not Avatar(video).ready:
+            self.log(f"Video {Path(video).name} chưa chuẩn bị — đang chuẩn bị (lần đầu mất vài phút)...")
+        t0 = time.perf_counter()
+        d = self.prepare_video(video)
+        idle_jpg = [d["av"].jpg_path(j).read_bytes() for j in range(d["av"].n)]
+        with self.swap_lock:
+            self.av, self.comp, self.cache_dir, self.idle_gen, self.idle_jpg = (d["av"], d["comp"], d["cache_dir"],
+                                                                               d["idle_gen"], idle_jpg)
+            self.n_src = self.av.n
+            self.h, self.w = int(self.av.shape[0]), int(self.av.shape[1])
+            self.k = 0
+            self.video = video
+        self.log(f"Đã đổi avatar sang {Path(video).name} ({time.perf_counter() - t0:.1f}s)")
+
+    def set_chin(self, v: float) -> None:
+        self.chin = max(-0.15, min(0.15, float(v)))
+        self.comp.chin = self.chin
+
     def _load_idle(self) -> list[bytes]:
         """Khung nghỉ giữ sẵn dạng JPEG trong RAM (giải mã ~8ms thay vì đọc PNG 1080p ~30ms) -> giữ đều 25 khung/giây."""
         return [self.av.jpg_path(j).read_bytes() for j in range(self.av.n)]
 
-    def _idle_generated(self) -> list[bytes] | None:
+    def _idle_generated(self, av=None, comp=None, cache_dir=None) -> list[bytes] | None:
         """Video gốc phần lớn đang NÓI (thường gặp: khách quay mình nói để train) -> nếu phát nguyên làm trạng thái nghỉ,
         người xem thấy miệng mấp máy mà không có tiếng. Khi đó dựng 1 lần cả vòng nghỉ (đủ 1 vòng phát) bằng chính
         mô hình với âm thanh IM LẶNG: miệng ngậm tự nhiên, mắt/đầu/tay vẫn là cử động thật. Lưu lại dùng mãi."""
-        closed = float(np.mean(self.av.src_closed))
+        av, comp, cache_dir = av or self.av, comp or self.comp, cache_dir or self.cache_dir
+        closed = float(np.mean(av.src_closed))
         if closed >= 0.6:
             return None  # video gốc đa số ngậm miệng -> dùng thẳng làm trạng thái nghỉ
-        d = self.cache_dir / "idle_loop"
-        total = self.av.cycle
+        d = cache_dir / "idle_loop"
+        total = av.cycle
         if (d / "done").exists():
             return [(d / f"{i:06d}.jpg").read_bytes() for i in range(total)]
         self.log(f"Video gốc đang nói ({1 - closed:.0%} khung hở miệng) -> dựng vòng nghỉ ngậm miệng {total} khung "
@@ -225,12 +271,12 @@ class AvatarService:
         def job(i, face):
             if i >= total:
                 return None
-            b = cv2.imencode(".jpg", self.comp.compose(i, face, 1.0), [cv2.IMWRITE_JPEG_QUALITY, 94])[1].tobytes()
+            b = cv2.imencode(".jpg", comp.compose(i, face, 1.0), [cv2.IMWRITE_JPEG_QUALITY, 94])[1].tobytes()
             (d / f"{i:06d}.jpg").write_bytes(b)
             return b
 
         calm = np.ones(total + 50, np.float32)  # cả vòng là im lặng -> miệng thật đang ngậm (xem Renderer._rest)
-        faces = self.r.faces(str(silent), self.av, offset=0, calm=calm, loop=total)
+        faces = self.r.faces(str(silent), av, offset=0, calm=calm, loop=total)
         for i, b in enumerate(pipeline(enumerate(faces), job, workers=3)):
             if b is None:
                 break
@@ -343,6 +389,20 @@ class AvatarService:
                 prio, _, kind, clip = self.jobs.get(timeout=0.5)
             except queue.Empty:
                 continue
+            if kind == "switch":
+                try:
+                    self.switch_video(clip)
+                except Exception as e:  # noqa: BLE001
+                    self.log(f"Không đổi được avatar ({e})")
+                    traceback.print_exc()
+                continue
+            if kind == "prepare":
+                try:
+                    self.prepare_video(clip)
+                    self.log(f"Đã chuẩn bị xong {Path(clip).name}")
+                except Exception as e:  # noqa: BLE001
+                    self.log(f"Không chuẩn bị được {Path(clip).name} ({e})")
+                continue
             if kind == "say":
                 if self.cached(clip.key):
                     self.stats["cached_hits"] += 1
@@ -398,11 +458,12 @@ class AvatarService:
 
     # ---------- phát ----------
     def idle_frame(self) -> np.ndarray:
-        if self.idle_gen:  # vòng nghỉ đã dựng: khung k ứng đúng khung gốc src(k)
-            f = cv2.imdecode(np.frombuffer(self.idle_gen[self.k % len(self.idle_gen)], np.uint8), cv2.IMREAD_COLOR)
-        else:
-            f = self.src_frame(self.av.src(self.k))
-        self.k += 1
+        with self.swap_lock:  # không đọc lẫn khung của video cũ/mới lúc đang đổi avatar
+            if self.idle_gen:  # vòng nghỉ đã dựng: khung k ứng đúng khung gốc src(k)
+                f = cv2.imdecode(np.frombuffer(self.idle_gen[self.k % len(self.idle_gen)], np.uint8), cv2.IMREAD_COLOR)
+            else:
+                f = self.src_frame(self.av.src(self.k))
+            self.k += 1
         return f
 
     def ready_to_start(self, clip: Clip) -> bool:
@@ -416,6 +477,8 @@ class AvatarService:
         return (clip.n - have) / r * 1.1 <= clip.n / FPS
 
     def emit(self, frame: np.ndarray):
+        if (frame.shape[1], frame.shape[0]) != self.cam_size:  # video avatar sau khác cỡ camera ảo
+            frame = cv2.resize(frame, self.cam_size, interpolation=cv2.INTER_AREA)
         self.last_frame = frame
         if self.cam is not None:
             try:
@@ -510,7 +573,8 @@ class AvatarService:
         return {"state": "speaking" if c else ("rendering" if not self.jobs.empty() else "idle"),
                 "clip": c.id if c else None, "queue": self.jobs.qsize(), "gen_fps": round(self.gen_fps, 1),
                 "cache_items": len(list(self.cache_dir.glob("*.json"))), "vcam": self.cam.device if self.cam else None,
-                "size": [self.w, self.h], "picked": PICKED or None, **self.stats}
+                "size": [self.w, self.h], "picked": PICKED or None, "video": self.video, "chin": self.chin,
+                **self.stats}
 
     def serve(self):
         svc = self
@@ -583,6 +647,17 @@ class AvatarService:
                             svc.audio.devices["monitor"] = body["device_monitor"] or ""
                         if "volume" in body:
                             svc.audio.volume = max(0, min(200, float(body["volume"]))) / 100
+                        if "chin" in body:
+                            svc.set_chin(body["chin"])
+                        return self._json({"ok": True})
+                    if self.path in ("/switch", "/prepare"):
+                        v = body.get("video") or ""
+                        if not Path(v).is_file():
+                            return self._json({"error": "Không thấy file video."}, 400)
+                        svc._seq += 1
+                        # đổi sau các câu đang chờ dựng (ưu tiên 0), trước việc dựng sẵn (ưu tiên 1)
+                        svc.jobs.put((0 if self.path == "/switch" else 2, svc._seq + 10 ** 9,
+                                      self.path[1:], v))
                         return self._json({"ok": True})
                     if self.path == "/quit":
                         svc.quit_ev.set()
@@ -680,6 +755,7 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=17891)
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--sharp", type=float, default=1.0, help="làm nét miệng Real-ESRGAN (0 = tắt, 0..1)")
+    ap.add_argument("--chin", type=float, default=0.0, help="chỉnh cằm -0.15..0.15")
     ap.add_argument("--no-vcam", action="store_true")
     ap.add_argument("--device-main", default="")
     ap.add_argument("--device-monitor", default="")
@@ -689,7 +765,7 @@ def main(argv=None):
         watch_parent(args.parent_pid)
     video = best_source(str(Path(args.video).resolve()), log=lambda m: print(m, flush=True))
     svc = AvatarService(video, str(Path(args.unet).resolve()) if args.unet else None,
-                        args.port, batch=args.batch, vcam=not args.no_vcam, log=lambda m: print(m, flush=True), sharp=args.sharp)
+                        args.port, batch=args.batch, vcam=not args.no_vcam, log=lambda m: print(m, flush=True), sharp=args.sharp, chin=args.chin)
     svc.audio.devices = {"main": args.device_main, "monitor": args.device_monitor}
     svc.serve()
 

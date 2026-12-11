@@ -330,6 +330,21 @@ class Api:
             return {"ok": False, "error": "Cần kích hoạt bản quyền để dùng avatar người thật."}
         return self._engine.avatar_real.start()
 
+    def avatar_set_chin(self, v: float):
+        v = max(-0.15, min(0.15, float(v)))
+        self._settings.update({"avatar_chin": v})
+        return {"ok": True, "live": self._engine.avatar_real.set_chin(v)}
+
+    def avatar_switch(self, video: str):
+        r = self._engine.avatar_real.switch(video)
+        return {"ok": "error" not in r, "error": r.get("error")}
+
+    def avatar_prepare(self, video: str):
+        if not self._engine.avatar_real.running:
+            return {"ok": False, "error": "Khởi động avatar trước rồi bấm Chuẩn bị (việc chạy trên card đồ họa)."}
+        r = self._engine.avatar_real.prepare(video)
+        return {"ok": "error" not in r, "error": r.get("error")}
+
     def avatar_real_stop(self):
         return self._engine.avatar_real.stop()
 

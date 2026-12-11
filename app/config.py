@@ -121,6 +121,10 @@ DEFAULT_SETTINGS: dict = {
     "program_refresh_min": 2,  # bắt đầu viết đoạn tiếp khi nội dung mới còn ≤ X phút (tối thiểu 2)
     "program_segment_sec": 120,  # độ dài mỗi đoạn kịch bản (giây)
     "program_keep": 6,  # số đoạn giữ lại mỗi sản phẩm (dọn đoạn cũ để không đầy ổ cứng)
+    "avatar_chin": 0.0,  # chỉnh cằm avatar (-0.15..0.15): + dài/hạ cằm, − ngắn/nâng cằm; áp ngay cho câu dựng mới
+    "avatar_videos": [],  # nhiều video của người dẫn (đổi trang phục/góc quay) để xoay vòng
+    "avatar_rotate": "off",  # off | time | product — đổi video theo thời gian hoặc khi chuyển sản phẩm
+    "avatar_rotate_min": 20,
     "avatar_sharp": 1.0,  # làm nét miệng avatar (Real-ESRGAN): 0 = tắt, 1 = nét nhất (chậm hơn ~20%)
     "avatar_gen_fps": 0,  # tốc độ dựng avatar đo được lần gần nhất (để xếp hạng cấu hình máy)
     # Thiết bị phát (tên thiết bị; "" = mặc định của Windows)

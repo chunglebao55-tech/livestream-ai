@@ -1693,3 +1693,51 @@ $("#vdPresets").addEventListener("click", async (e) => {
   toast(`Đã chọn kiểu giọng ${p.name.replace(/^\S+\s/, "")} — đang đọc thử`);
 });
 setTimeout(vdLabels, 600);
+
+// ---------- chỉnh cằm ----------
+(function () {
+  const r = $("#chinRange");
+  const show = () => ($("#chinVal").textContent = (+r.value > 0 ? "+" : "") + (+r.value).toFixed(2));
+  setTimeout(() => { r.value = settings.avatar_chin || 0; show(); }, 700);
+  let tm = null;
+  r.addEventListener("input", () => {
+    show();
+    clearTimeout(tm);
+    tm = setTimeout(async () => {
+      const res = await api.avatar_set_chin(+r.value);
+      settings.avatar_chin = +r.value;
+      if (res.live) toast("Đã áp chỉnh cằm cho câu dựng mới");
+    }, 300);
+  });
+})();
+
+// ---------- nhiều video avatar ----------
+function avVideos() { return settings.avatar_videos || []; }
+async function avSave(list) { settings = await api.save_settings({ avatar_videos: list }); avRender(); }
+function avRender() {
+  const cur = settings.avatar_real_video || "";
+  const list = avVideos();
+  $("#avList").innerHTML = list.length ? list.map((v, i) => `<div class="av-row" data-i="${i}">
+      <span class="av-name" title="${esc(v)}">${i + 1}. ${esc(v.split(/[\\/]/).pop())}${v === cur ? ' <span class="hint">(video chính)</span>' : ""}</span>
+      <span class="inline" style="gap:4px"><button class="btn sm ghost" data-av-prep type="button">⚙ Chuẩn bị</button><button class="btn sm" data-av-go type="button">▶ Đổi sang</button><button class="btn sm ghost" data-av-del type="button">🗑</button></span></div>`).join("")
+    : '<div class="empty">Chưa có — video chính ở trên vẫn được dùng.</div>';
+}
+$("#avAdd").addEventListener("click", () => {
+  const v = $("#avNew").value.trim();
+  if (!v) return toast("Chọn hoặc dán đường dẫn video.");
+  const list = avVideos();
+  if (!list.length && settings.avatar_real_video && settings.avatar_real_video !== v) list.push(settings.avatar_real_video);
+  if (!list.includes(v)) list.push(v);
+  $("#avNew").value = "";
+  avSave(list);
+});
+$("#avList").addEventListener("click", async (e) => {
+  const row = e.target.closest(".av-row");
+  if (!row) return;
+  const v = avVideos()[+row.dataset.i];
+  if (e.target.closest("[data-av-del]")) return avSave(avVideos().filter((_, i) => i !== +row.dataset.i));
+  if (e.target.closest("[data-av-prep]")) { const r = await api.avatar_prepare(v); return toast(r.ok ? "Đang chuẩn bị video (xem nhật ký)…" : r.error); }
+  if (e.target.closest("[data-av-go]")) { const r = await api.avatar_switch(v); return toast(r.ok ? "Đang đổi avatar (xong câu đang nói sẽ đổi)…" : (r.error || "Avatar chưa chạy")); }
+});
+$("#avPick").addEventListener("click", async () => { const r = await api.pick_file("video"); if (r && r.value) $("#avNew").value = r.value; });
+setTimeout(() => { try { avRender(); } catch (e) { /* chưa sẵn sàng */ } }, 800);
