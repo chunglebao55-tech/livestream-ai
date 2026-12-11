@@ -82,6 +82,17 @@
         </div>
       </div>
 
+      <div class="ready-row">
+        <details class="panel ready-box" id="readyBox" open>
+          <summary class="panel-head"><span>🧭 Trước khi live</span><span class="ready-sum" id="readySum">đang kiểm tra...</span></summary>
+          <ul class="ready-list" id="readyList"></ul>
+        </details>
+        <div class="panel pipe-box">
+          <div class="panel-head"><span>🔀 Bình luận gần nhất đi qua từng khâu</span><span class="ready-sum" id="pipeWait"></span></div>
+          <div class="pipe-view" id="pipeView"><div class="empty">Chưa có bình luận nào được xử lý. Gửi thử 1 bình luận ở khung bên dưới để xem từng khâu mất bao lâu.</div></div>
+        </div>
+      </div>
+
       <div class="stats">
         <div class="stat"><div class="stat-label">Người xem</div><div class="stat-val" id="stViewers">0</div></div>
         <div class="stat"><div class="stat-label">Bình luận</div><div class="stat-val" id="stComments">0</div></div>
@@ -187,7 +198,7 @@
         <label class="full">Thông tin shop (ship, đổi trả, khuyến mãi, cách đặt hàng...)
           <textarea data-key="shop_info" rows="4" placeholder="VD: Freeship đơn từ 300k. Đổi trả trong 7 ngày. Đặt hàng bấm giỏ hàng góc trái."></textarea></label>
       </div>
-      <div class="sub-head"><h2>Sản phẩm</h2>
+      <div class="sub-head" id="cardProducts"><h2>Sản phẩm</h2>
         <span class="inline"><button class="btn" id="toggleFromLink">🔗 Thêm từ link (AI đọc)</button><button class="btn" id="addProduct">+ Thêm sản phẩm</button></span></div>
       <div class="card hidden" id="fromLinkCard">
         <div class="form-grid">
@@ -214,7 +225,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="cardProgram">
         <h2>🔄 Kịch bản tự làm mới (AI viết + dựng sẵn)</h2>
         <p class="hint">AI viết từng đoạn kịch bản mới cho sản phẩm đang ghim (mỗi đoạn một góc nói khác, không lặp các đoạn vừa phát), đọc thành tiếng và dựng sẵn avatar. Live phát lần lượt; khi nội dung mới còn ≤ X phút thì tự viết đoạn tiếp. Máy dựng chậm hơn thời gian thật sẽ phát lại đoạn cũ trong lúc chờ đoạn mới — hình luôn mượt, không chớp đen. Đoạn cũ tự xóa để không đầy ổ cứng. Cần bật AI.</p>
         <div class="form-grid">
@@ -268,7 +279,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="cardAI">
         <h2>AI</h2>
         <div class="form-grid">
           <label class="switch-row"><input type="checkbox" data-key="ai_enabled"> Bật AI trả lời bình luận</label>
@@ -320,7 +331,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="cardVoice">
         <h2>Giọng đọc</h2>
         <div class="form-grid">
           <label class="switch-row"><input type="checkbox" data-key="tts_enabled"> Đọc to câu trả lời</label>
@@ -333,7 +344,7 @@
         <p class="hint">Giọng <b>Edge</b> cần mạng, chỉ nên dùng thử. Giọng <b>offline</b> (VieNeu) và giọng nhân bản chạy ngay trên máy, không cần card đồ họa, được phép dùng bán hàng. Tốc độ đọc chỉ áp dụng cho giọng Edge.</p>
       </div>
 
-      <div class="card">
+      <div class="card" id="cardClone">
         <h2>🎙️ Giọng riêng (nhân bản giọng)</h2>
         <p class="hint">Tạo giọng đọc giống giọng thật của bạn/người dẫn từ <b>file giọng mẫu</b> (ghi âm hoặc video, ≥ 10 giây nói rõ) hoặc lấy thẳng từ <b>video avatar</b>. App tự chọn đoạn 6–8 giây sạch nhất, khử ồn và kiểm tra trong file chỉ có một người nói.</p>
         <div class="form-grid">
@@ -349,7 +360,7 @@
         <div id="vcList"></div>
       </div>
 
-      <div class="card">
+      <div class="card" id="cardOutput">
         <h2>Thiết bị phát & đưa tiếng lên live</h2>
         <div class="cable-status" id="cableStatus"></div>
         <div class="form-grid">
@@ -400,7 +411,7 @@
         </details>
       </div>
 
-      <div class="card">
+      <div class="card" id="cardAvatarReal">
         <h2>🧑 Avatar người thật (thử nghiệm)</h2>
         <p class="hint">Dùng video thật của người dẫn; AI vẽ lại khẩu hình theo giọng đọc và phát ra camera ảo <b>OBS Virtual Camera</b> — trong TikTok LIVE Studio/OBS chọn camera này (giữ nguyên giỏ hàng, hiệu ứng của TikTok). Tiếng vẫn đi qua thiết bị phát ở trên (VB-Cable). Lúc không nói, avatar phát chính video gốc (chớp mắt, thở) nên không bị đứng hình. Cần card NVIDIA ≥ 6GB, OBS Studio và gói Avatar.</p>
         <div class="form-grid">

@@ -108,6 +108,110 @@ class Api:
             self._settings.update({"avatar_gen_fps": round(fps, 1)})  # nhớ tốc độ dựng thật để xếp hạng máy
         return st
 
+    # ---------- bảng "trước khi live" ----------
+    def readiness(self):
+        """Từng việc cần xong trước khi live: trạng thái thật + nút sửa nhanh (action) hoặc trang cần mở (goto)."""
+        e, s = self._engine, self._settings.all()
+        items = []
+
+        def add(key, label, state, detail, action=None, action_label="", goto=None, required=True):
+            items.append({"id": key, "label": label, "state": state, "detail": detail, "action": action,
+                          "action_label": action_label, "goto": goto, "required": required})
+
+        def ago(h):
+            sec = int(time.time() - (h or {}).get("at", time.time()))
+            return "vừa xong" if sec < 60 else f"{sec // 60} phút trước" if sec < 3600 else f"{sec // 3600} giờ trước"
+
+        prods = [p for p in s.get("products") or [] if (p.get("name") or "").strip()]
+        add("products", "Sản phẩm để bán", "ok" if prods else "bad",
+            f"{len(prods)} sản phẩm, đang ghim: {(e._pinned() or {}).get('name', '—')}" if prods
+            else "Chưa có sản phẩm — thêm ít nhất 1 sản phẩm (tên, giá, mô tả).", goto="script#cardProducts")
+
+        names = {"tiktok": "TikTok", "facebook": "Facebook", "web": "Shopee/Web"}
+        on = [names.get(k, k) for k, v in e.source_state.items() if v == "connected"]
+        wait = [names.get(k, k) for k, v in e.source_state.items() if v == "connecting"]
+        add("source", "Nguồn bình luận", "ok" if on else "run" if wait else "warn",
+            f"Đang nhận bình luận từ {', '.join(on)}" if on else f"Đang kết nối {', '.join(wait)}..." if wait
+            else "Chưa kết nối — live tự động vẫn chạy kịch bản nhưng chưa trả lời bình luận.", goto="sources",
+            required=False)
+
+        prov = s.get("ai_provider") or "builtin"
+        key_name = {"gemini": "gemini_api_key", "openai": "openai_api_key", "claude": "anthropic_api_key"}.get(prov)
+        h = e.ai_health
+        if not s.get("ai_enabled"):
+            add("ai", "AI trả lời bình luận", "off", "Đang tắt — chỉ trả lời nhanh theo từ khóa.", goto="settings#cardAI",
+                required=False)
+        elif key_name and not s.get(key_name):
+            add("ai", "AI trả lời bình luận", "bad", "Chưa nhập khóa AI.", goto="settings#cardAI")
+        elif h is None:
+            add("ai", "AI trả lời bình luận", "warn", "Chưa thử kết nối AI trong lần mở app này.", "test_ai", "Thử AI")
+        elif h["ok"]:
+            add("ai", "AI trả lời bình luận", "ok", f"Trả lời được ({ago(h)}).")
+        else:
+            add("ai", "AI trả lời bình luận", "bad", f"Lỗi {ago(h)}: {h.get('error', '')[:160]}", "test_ai", "Thử lại",
+                goto="settings#cardAI")
+
+        voice = s.get("voice") or ""
+        h = e.tts_health
+        if not s.get("tts_enabled"):
+            add("voice", "Giọng đọc", "off", "Đang tắt giọng đọc.", goto="settings#cardVoice", required=False)
+        elif voice.startswith("vieneu:") and not e.voice_local.status().get("installed"):
+            add("voice", "Giọng đọc", "bad", "Chọn giọng offline nhưng chưa cài gói giọng.", goto="settings#cardClone")
+        elif h is not None and not h["ok"]:
+            add("voice", "Giọng đọc", "bad", f"Lỗi {ago(h)}: {h.get('error', '')[:160]}", "test_voice", "Nghe thử",
+                goto="settings#cardVoice")
+        else:
+            kind = "giọng offline (không cần mạng)" if voice.startswith("vieneu:") else "giọng online (cần mạng)"
+            add("voice", "Giọng đọc", "ok" if h else "warn",
+                f"{kind}" + (f" · đọc được {ago(h)}" if h else " · chưa đọc thử lần nào"),
+                None if h else "test_voice", "" if h else "Nghe thử")
+
+        out = s.get("output_main") or ""
+        add("output", "Đưa tiếng lên live", "ok" if "cable" in out.lower() else "warn",
+            f"Phát vào {out}" if "cable" in out.lower()
+            else "Đang phát ra loa mặc định — phần mềm live cần lấy tiếng từ VB-Cable.",
+            "use_cable", "Dùng VB-Cable", goto="settings#cardOutput", required=False)
+
+        if s.get("avatar_real_enabled"):
+            st = e.avatar_real.status()
+            if st.get("running") and not st.get("error"):
+                cam = st.get("vcam")
+                add("avatar", "Avatar người thật", "ok" if cam else "warn",
+                    f"Đang chạy · camera ảo: {cam}" if cam else "Đang chạy nhưng chưa mở được camera ảo (cài OBS Studio).",
+                    goto="settings#cardAvatarReal")
+            elif st.get("want") or st.get("running"):
+                add("avatar", "Avatar người thật", "run", "Đang khởi động... (lần đầu với video/mô hình mới mất vài phút)")
+            elif st.get("problems"):
+                add("avatar", "Avatar người thật", "bad", " ".join(st["problems"])[:200], goto="settings#cardAvatarReal")
+            else:
+                add("avatar", "Avatar người thật", "bad", "Chưa khởi động.", "avatar_start", "Khởi động avatar")
+        else:
+            add("avatar", "Avatar", "ok", "Avatar 2D trên overlay (bật avatar người thật ở Cài đặt nếu cần).",
+                goto="settings#cardAvatarReal", required=False)
+
+        if s.get("program_enabled"):
+            pst = e.program.status()
+            fresh = pst.get("fresh_sec") or 0
+            if fresh >= 120:
+                add("program", "Kịch bản dựng sẵn", "ok", f"Còn {fresh / 60:.1f} phút nội dung mới đã dựng.")
+            elif pst.get("busy"):
+                add("program", "Kịch bản dựng sẵn", "run", f"Đang chuẩn bị đoạn mới · có sẵn {fresh / 60:.1f} phút.")
+            else:
+                add("program", "Kịch bản dựng sẵn", "warn", f"Mới có {fresh / 60:.1f} phút — nên chuẩn bị trước 2 đoạn.",
+                    "program_prepare", "Chuẩn bị ngay", goto="script#cardProgram")
+        else:
+            add("program", "Kịch bản dựng sẵn", "off", "Đang tắt kịch bản tự làm mới — app đọc kịch bản thường.",
+                goto="script#cardProgram", required=False)
+
+        need = [i for i in items if i["required"]]
+        ready = all(i["state"] == "ok" for i in need)
+        add("live", "Live tự động", "ok" if e.auto_on else ("warn" if ready else "off"),
+            "Đang chạy." if e.auto_on else "Mọi thứ đã sẵn sàng — bật live tự động." if ready
+            else "Hoàn tất các mục bắt buộc ở trên trước.", None if e.auto_on else "auto_on", "▶ Bật live tự động",
+            required=False)
+        return {"items": items, "ready": ready, "done": sum(i["state"] == "ok" for i in items), "total": len(items),
+                "last_pipe": e.last_pipe}
+
     # ---------- cấu hình máy / kịch bản tự làm mới ----------
     def hw_scan(self):
         from app import hwcheck

@@ -46,7 +46,17 @@ function goPage(name) {
   $$(".page").forEach((p) => p.classList.toggle("active", p.id === "page-" + name));
 }
 $$(".nav-item").forEach((b) => b.addEventListener("click", () => goPage(b.dataset.page)));
-document.addEventListener("click", (e) => { const g = e.target.closest("[data-goto]"); if (g) goPage(g.dataset.goto); });
+function goTarget(t) {
+  const [pg, id] = String(t).split("#");
+  goPage(pg);
+  const el = id && document.getElementById(id);
+  if (el) {
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    el.classList.add("flash");
+    setTimeout(() => el.classList.remove("flash"), 1700);
+  }
+}
+document.addEventListener("click", (e) => { const g = e.target.closest("[data-goto]"); if (g) goTarget(g.dataset.goto); });
 
 // ---------- nguồn bình luận ----------
 const PLAT_LABEL = { tiktok: "TikTok", facebook: "FB", shopee: "Shopee", youtube: "YouTube", lazada: "Lazada", web: "Web", test: "Thử" };
@@ -194,7 +204,7 @@ window.onBackend = ({ type, data }) => {
     case "comment":
       pushFeed($("#commentFeed"), `<span class="t">${esc(data.time)}</span><span class="plat ${esc(data.platform)}">${esc(PLAT_LABEL[data.platform] || data.platform)}</span>${data.regular ? '<span class="badge-regular">quen</span>' : ""}<span class="who">${esc(data.name)}</span>${esc(data.text)}`);
       break;
-    case "source": setSource(data); break;
+    case "source": setSource(data); rdSoon(); break;
     case "event":
       pushFeed($("#commentFeed"), `<span class="t">${now()}</span><span class="who">${EVENT_ICON[data.type] || "•"} ${esc(data.name)}</span>${esc(data.text)}`, data.type);
       break;
@@ -208,7 +218,8 @@ window.onBackend = ({ type, data }) => {
       break;
     }
     case "speaking": $("#speaking").classList.toggle("hidden", !data.on); break;
-    case "auto": setAuto(data.on); break;
+    case "auto": setAuto(data.on); rdSoon(); break;
+    case "pipe": renderPipe(data); break;
     case "pinned": setPinned(data); break;
     case "update_progress": onUpdateProgress(data); break;
     case "update_error":
@@ -989,3 +1000,72 @@ $("#arInstall").addEventListener("click", async () => {
   const r = await api.avatar_real_install();
   toast(r && r.ok ? "Đã mở trình cài gói Avatar (~12GB, 20–40 phút). Cài xong bấm Khởi động avatar." : (r && r.error) || "Lỗi");
 });
+
+// ---------- trước khi live: từng việc + nút sửa nhanh ----------
+const RD_ICO = { ok: "✓", warn: "!", bad: "✕", run: "…", off: "–" };
+const RD_ACT = {
+  test_ai: () => { api.test_ai(); toast("Đang thử AI..."); },
+  test_voice: () => $("#testVoice").click(),
+  avatar_start: () => $("#arStart").click(),
+  program_prepare: () => $("#pgPrepare").click(),
+  auto_on: () => $("#btnAuto").click(),
+  use_cable: () => $("#useCable").click(),
+};
+let rdBusy = false, rdTimer = null, rdWasReady = null;
+function renderReady(r) {
+  if (!r) return;
+  const req = r.items.filter((i) => i.required);
+  const bad = req.filter((i) => i.state !== "ok").length;
+  const sum = $("#readySum");
+  sum.textContent = r.ready ? `✓ Sẵn sàng live · ${r.done}/${r.total} mục xong` : `Còn ${bad} mục bắt buộc chưa xong · ${r.done}/${r.total}`;
+  sum.className = "ready-sum" + (r.ready ? " ok" : "");
+  if (rdWasReady !== r.ready) {  // chỉ tự mở/gập khi trạng thái sẵn sàng đổi, không giành quyền người dùng
+    $("#readyBox").open = !r.ready;
+    rdWasReady = r.ready;
+  }
+  $("#readyList").innerHTML = r.items.map((i) => `
+    <li class="rd-${i.state}">
+      <span class="rd-ico">${RD_ICO[i.state] || "?"}</span>
+      <div><div class="rd-label">${esc(i.label)}${i.required ? "" : '<span class="rd-opt">không bắt buộc</span>'}</div>
+        <div class="rd-detail">${esc(i.detail)}</div></div>
+      <div class="rd-acts">${i.action ? `<button class="btn sm ${i.id === "live" ? "primary" : ""}" data-rd-act="${i.action}" type="button">${esc(i.action_label)}</button>` : ""}${i.goto && i.state !== "ok" ? `<button class="btn ghost sm" data-goto="${i.goto}" type="button">Mở</button>` : ""}</div>
+    </li>`).join("");
+  if (r.last_pipe && !pipeShown) renderPipe(r.last_pipe);
+}
+async function rdPoll() {
+  clearTimeout(rdTimer);
+  if (!rdBusy && !document.hidden && $("#page-live").classList.contains("active")) {
+    rdBusy = true;
+    try { renderReady(await api.readiness()); } catch (e) { /* bỏ qua */ }
+    rdBusy = false;
+  }
+  rdTimer = setTimeout(rdPoll, 4000);
+}
+function rdSoon() { clearTimeout(rdTimer); rdTimer = setTimeout(rdPoll, 600); }
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-rd-act]");
+  if (!b) return;
+  const fn = RD_ACT[b.dataset.rdAct];
+  if (fn) { fn(); rdSoon(); setTimeout(rdPoll, 3000); }
+});
+$$(".nav-item").forEach((b) => b.addEventListener("click", rdSoon));
+
+// ---------- bình luận gần nhất đi qua từng khâu ----------
+let pipeShown = false;
+function fmtMs(ms) { return ms == null ? "" : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} giây`; }
+function renderPipe(p) {
+  if (!p) return;
+  pipeShown = true;
+  const ST = { wait: "chờ", run: "đang chạy", done: "xong", skip: "bỏ qua", error: "lỗi" };
+  $("#pipeView").innerHTML = `
+    <div class="pipe-steps">${p.stages.map((s) => `
+      <div class="pipe-step st-${s.state}"><b>${esc(s.label)}</b>
+        <div class="ps-ms">${s.ms != null ? fmtMs(s.ms) : ST[s.state] || ""}</div>
+        <div class="ps-note">${esc(s.note || (s.ms != null ? ST[s.state] : ""))}</div></div>`).join("")}</div>
+    <div class="pipe-qa">
+      <div><span>${esc(p.time)} · ${esc(p.name)}</span>${esc(p.text)}</div>
+      <div><span>Trả lời</span>${p.reply ? esc(p.reply) : "—"}</div>
+    </div>`;
+  $("#pipeWait").textContent = p.first_sound_ms != null ? `khách chờ ${fmtMs(p.first_sound_ms)} tới khi nghe trả lời` : "";
+}
+rdPoll();

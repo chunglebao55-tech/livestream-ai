@@ -82,6 +82,62 @@ class Engine:
         self._line_counter = 0
         self._product_line_idx: dict[str, int] = {}
         self._general_idx = 0
+        # Bảng "trước khi live": tình trạng thật lần gần nhất của từng dịch vụ
+        self.source_state: dict[str, str] = {}
+        self.ai_health: dict | None = None  # {"ok", "at", "error"}
+        self.tts_health: dict | None = None
+        self._cur_pipe: dict | None = None  # bình luận đang xử lý: đi qua từng khâu
+        self.last_pipe: dict | None = None
+
+    # ---------- đường đi của bình luận ----------
+    PIPE_STAGES = (("recv", "Nhận bình luận"), ("ai", "AI viết câu trả lời"), ("voice", "Đọc thành tiếng"),
+                   ("out", "Phát lên live"))
+
+    def _pipe_begin(self, job: Job) -> None:
+        now = time.monotonic()
+        self._cur_pipe = {"name": job.name, "text": job.text, "reply": "", "t0": job.created or now,
+                          "stages": {k: {"label": lb, "state": "wait"} for k, lb in self.PIPE_STAGES},
+                          "time": time.strftime("%H:%M:%S")}
+        st = self._cur_pipe["stages"]["recv"]
+        st.update(state="done", ms=int((now - self._cur_pipe["t0"]) * 1000),
+                  note="chờ trong hàng" if now - self._cur_pipe["t0"] > 0.5 else "")
+        self._pipe_emit()
+
+    def _pipe(self, stage: str, state: str, note: str = "") -> None:
+        p = self._cur_pipe
+        if not p:
+            return
+        st = p["stages"][stage]
+        now = time.monotonic()
+        if state == "run":
+            st["t"] = now
+            if stage == "out":
+                p["first_sound_ms"] = int((now - p["t0"]) * 1000)  # khách chờ bao lâu mới nghe trả lời
+        elif "t" in st and state in ("done", "error"):
+            st["ms"] = int((now - st["t"]) * 1000)
+        st["state"] = state
+        if note:
+            st["note"] = note
+        self._pipe_emit()
+
+    def _pipe_emit(self) -> None:
+        p = self._cur_pipe
+        if not p:
+            return
+        out = {"name": p["name"], "text": p["text"], "reply": p["reply"], "time": p["time"],
+               "first_sound_ms": p.get("first_sound_ms"),
+               "stages": [{"id": k, **{x: v for x, v in s.items() if x != "t"}} for k, s in p["stages"].items()]}
+        self.last_pipe = out
+        self.emit("pipe", out)
+
+    def _pipe_end(self) -> None:
+        p = self._cur_pipe
+        if p:
+            for st in p["stages"].values():
+                if st["state"] in ("wait", "run"):
+                    st["state"] = "skip" if st["state"] == "wait" else "done"
+            self._pipe_emit()
+        self._cur_pipe = None
 
     # ---------- lifecycle ----------
     def start(self) -> None:
@@ -138,6 +194,14 @@ class Engine:
         return asyncio.run_coroutine_threadsafe(coro, self.loop)
 
     def emit(self, kind: str, data: dict) -> None:
+        if kind == "source" and data.get("platform"):
+            self.source_state[data["platform"]] = data.get("state") or ""
+        if kind == "pipe":  # chỉ cho bảng điều khiển, không đẩy lên overlay
+            try:
+                self._emit(kind, data)
+            except Exception:  # noqa: BLE001
+                pass
+            return
         self.overlay.publish(kind, data)
         try:
             self._emit(kind, data)
@@ -227,6 +291,7 @@ class Engine:
             try:
                 await self._say(text)
             except Exception as exc:  # noqa: BLE001
+                self.tts_health = {"ok": False, "at": time.time(), "error": str(exc)[:200]}
                 self.log(f"Lỗi giọng đọc: {exc}", "error")
         self.call(_t())
 
@@ -365,8 +430,10 @@ class Engine:
             s = self.settings.all()
             try:
                 reply = await self.ai.reply_comment(s, "Khách test", "Shop ơi giá bao nhiêu vậy?", [])
-                self.log(f"Kết nối Claude OK. Trả lời thử: {reply or '(bỏ qua)'}", "success")
+                self.ai_health = {"ok": True, "at": time.time()}
+                self.log(f"Kết nối AI OK. Trả lời thử: {reply or '(bỏ qua)'}", "success")
             except Exception as exc:  # noqa: BLE001
+                self.ai_health = {"ok": False, "at": time.time(), "error": describe_error(exc)}
                 self.log(describe_error(exc), "error")
         self.call(_t())
 
@@ -513,12 +580,28 @@ class Engine:
                 await asyncio.sleep(cooldown)
 
     async def _process(self, job: Job) -> None:
+        if job.kind != "comment":
+            return await self._process_job(job)
+        self._pipe_begin(job)
+        try:
+            await self._process_job(job)
+        except Exception:
+            self._pipe("out", "error")
+            raise
+        finally:
+            self._pipe_end()
+
+    async def _process_job(self, job: Job) -> None:
         s = self.settings.all()
         # Drop stale comments (older than 90s) so replies stay relevant.
         if job.kind == "comment" and job.reply is None and time.monotonic() - job.created > 90:
+            self._pipe("ai", "skip", "bỏ qua: bình luận đã cũ hơn 90 giây")
             return
         reply = job.reply
+        if reply is not None:
+            self._pipe("ai", "skip", "trả lời nhanh theo từ khóa")
         if reply is None:
+            self._pipe("ai", "run")
             if self.paused and job.kind != "manual":
                 return
             pinned = self._pinned_label()
@@ -527,13 +610,20 @@ class Engine:
                     reply = await self.ai.rewrite(s, job.text, pinned) or job.text
                 else:
                     reply = await self.ai.reply_comment(s, job.name, job.text, list(self.recent), pinned)
+                self.ai_health = {"ok": True, "at": time.time()}
+                self._pipe("ai", "done")
             except Exception as exc:  # noqa: BLE001
+                self.ai_health = {"ok": False, "at": time.time(), "error": describe_error(exc)}
+                self._pipe("ai", "error", describe_error(exc)[:120])
                 self.log(describe_error(exc), "error")
                 if job.kind != "script":
                     return
                 reply = job.text  # kịch bản vẫn đọc câu gốc khi AI lỗi
             if not reply:
+                self._pipe("ai", "skip", "AI chọn không trả lời")
                 return
+        if self._cur_pipe:
+            self._cur_pipe["reply"] = reply
         if job.kind != "script":
             self.stats["replies"] += 1
             self.emit("stats", self.stats)
@@ -547,16 +637,25 @@ class Engine:
             try:
                 await self._say(spoken, filler=job.kind == "comment")
             except Exception as exc:  # noqa: BLE001
+                self.tts_health = {"ok": False, "at": time.time(), "error": str(exc)[:200]}
+                self._pipe("voice", "error", str(exc)[:120])
                 self.log(f"Lỗi giọng đọc: {exc}", "error")
+        else:
+            self._pipe("voice", "skip", "đang tắt giọng đọc")
 
     async def _say(self, text: str, filler: bool = False) -> None:
         s = self.settings.all()
         voice = s["voice"]
         if s.get("reply_language") == "auto" and not is_vietnamese(text):
             voice = s.get("foreign_voice") or "en-US-AvaMultilingualNeural"
+        self._pipe("voice", "run", "giọng offline" if voice.startswith("vieneu:") else "giọng online")
         mp3 = await synthesize(text, voice, s["rate"], s["volume"])
         if not mp3:
+            self.tts_health = {"ok": False, "at": time.time(), "error": "Không đọc được câu (kiểm tra mạng / giọng)."}
+            self._pipe("voice", "error", "không đọc được câu")
             return
+        self.tts_health = {"ok": True, "at": time.time()}
+        self._pipe("voice", "done")
         samples, sr = decode(mp3)
         self.emit("speaking", {"on": True, "env": envelope(samples, sr), "frame_ms": 50})
         try:
@@ -568,10 +667,16 @@ class Engine:
                     await asyncio.to_thread(_write_wav, wav, samples, sr)
                 if filler:
                     await self._avatar_filler(key, len(samples) / sr)
+                if self._cur_pipe:
+                    pre = (await asyncio.to_thread(self.avatar_real.cached, key)).get("cached")
+                    self._pipe("out", "run", "avatar · câu đã dựng sẵn" if pre else "avatar đang dựng hình (có câu đệm)")
                 if await asyncio.to_thread(self.avatar_real.say, str(wav), key):
+                    self._pipe("out", "done")
                     return
                 self.log("Avatar người thật không phản hồi — phát tiếng thường.", "error")
+            self._pipe("out", "run", "phát tiếng (avatar 2D trên overlay)")
             await asyncio.to_thread(self.audio.play, samples, sr, "speech")
+            self._pipe("out", "done")
         finally:
             self.emit("speaking", {"on": False})
 
