@@ -229,7 +229,17 @@ class Engine:
         self.emit("log", {"level": level, "message": message, "time": time.strftime("%H:%M:%S")})
 
     # ---------- public API (called from UI threads) ----------
+    def stop_sources(self, keep: str = "") -> None:
+        """Chỉ live 1 sàn: ngắt mọi nguồn bình luận khác `keep` (tiktok | facebook | web)."""
+        if keep != "tiktok" and self.source and self.source.running:
+            self.disconnect()
+        if keep != "facebook" and self.facebook and getattr(self.facebook, "running", False):
+            self.disconnect_facebook()
+        if keep != "web" and self.web and self.web.running:
+            self.web_stop()
+
     def connect(self, username: str) -> None:
+        self.stop_sources("tiktok")
         self.settings.update({"tiktok_username": username})
         self.log(f"Đang kết nối tới live của @{username.lstrip('@')}...")
         self.emit("status", {"state": "connecting"})
@@ -243,6 +253,7 @@ class Engine:
 
     # Facebook (Graph API)
     def connect_facebook(self, token: str, live: str) -> None:
+        self.stop_sources("facebook")
         self.settings.update({"fb_page_token": token, "fb_live": live})
         self.log("Đang kết nối Facebook Live...")
         self.emit("source", {"platform": "facebook", "state": "connecting"})
@@ -348,7 +359,7 @@ class Engine:
         while True:
             await asyncio.sleep(2)
             try:
-                if not self.settings.get("studio_watch", True):
+                if not self.settings.get("studio_watch", True) or (self.settings.get("live_platform") or "tiktok") != "tiktok":
                     continue
                 running, sus = await asyncio.to_thread(w.poll)
                 self.studio_running = running
@@ -416,6 +427,7 @@ class Engine:
         return self.call(self.web.teach(tab_id)).result(timeout=320)
 
     def web_start(self, tab_id: str) -> None:
+        self.stop_sources("web")
         self.emit("source", {"platform": "web", "state": "connecting"})
         self.call(self.web.start(tab_id))
 

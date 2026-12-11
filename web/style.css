@@ -442,3 +442,5 @@ details.seg-row > summary::-webkit-details-marker { display: none; }
 @keyframes capblink { from { box-shadow: 0 0 0 0 #ff5a4f00; } to { box-shadow: 0 0 0 4px #ff5a4f88; } }
 
 .studio-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; font-size: 13px; }
+
+.plat-off { display: none !important; }

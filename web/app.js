@@ -1520,8 +1520,10 @@ document.addEventListener("click", async (e) => {
 
 // ---------- đổi sàn: nạp bộ dữ liệu riêng của sàn ----------
 $("#platPick").addEventListener("change", async () => {
+  await api.stop_sources("");  // chỉ live 1 sàn: đổi sàn thì ngắt nguồn của sàn cũ
   await save();
   fillForm();
+  applyPlatform();
   toast(`Đã chuyển sang dữ liệu sàn ${$("#platPick").selectedOptions[0].textContent}`);
 });
 
@@ -1583,7 +1585,7 @@ async function renderAccounts() {
   let st = { open: false, account: "" };
   try { st = await api.web_status(); } catch (e) { /* bỏ qua */ }
   $("#webState").textContent = st.open ? `● Trình duyệt đang mở${st.account ? " (" + ((accList().find((a) => a.id === st.account) || {}).name || st.account) + ")" : ""}` : "";
-  const list = accList();
+  const list = accList().filter((a) => (a.platform || "tiktok") === curPlat() || a.platform === "other");
   $("#accGrid").innerHTML = list.length ? list.map((a) => `
     <div class="acc-card${st.open && st.account === a.id ? " on" : ""}" data-acc="${esc(a.id)}">
       <div class="acc-top"><input class="acc-name" value="${esc(a.name || "")}" placeholder="Tên gợi nhớ">
@@ -1769,3 +1771,18 @@ $("#captchaNot").addEventListener("click", async () => {
 });
 setInterval(studioRefresh, 15000);
 setTimeout(studioRefresh, 1500);
+
+// ---------- chỉ live một sàn: ẩn phần của sàn khác ----------
+const PLAT_NAME = { tiktok: "TikTok", shopee: "Shopee", facebook: "Facebook" };
+function curPlat() { return (settings && settings.live_platform) || "tiktok"; }
+function applyPlatform() {
+  const p = curPlat();
+  $$("[data-plat]").forEach((el) => el.classList.toggle("plat-off", !el.dataset.plat.split(/\s+/).includes(p)));
+  $("#platNow").textContent = PLAT_NAME[p];
+  $$(".web-chip-label").forEach((el) => (el.textContent = p === "facebook" ? "Facebook cá nhân" : "Shopee"));
+  $("#webCardTitle").textContent = { tiktok: "Công cụ TikTok trên trình duyệt của app (ghim, gõ trả lời, lấy giỏ hàng)",
+    shopee: "Shopee Live (qua trình duyệt của app)", facebook: "Facebook cá nhân / công cụ trên trình duyệt" }[p];
+  $("#platConnectHint").textContent = p === "shopee" ? "Shopee Live: kết nối qua trình duyệt của app" : "Facebook: Fanpage dùng token, trang cá nhân dùng trình duyệt";
+  try { renderAccounts(); } catch (e) { /* chưa sẵn sàng */ }
+}
+setTimeout(applyPlatform, 700);

@@ -48,11 +48,15 @@
     <!-- LIVE -->
     <section class="page active" id="page-live">
       <header class="page-head">
-        <div class="connect">
+        <div class="connect" data-plat="tiktok">
           <span class="at">@</span>
           <input id="username" placeholder="tên tài khoản TikTok đang live" autocomplete="off">
           <button class="btn primary" id="btnConnect">Kết nối</button>
           <button class="btn danger hidden" id="btnDisconnect">Ngắt</button>
+        </div>
+        <div class="connect" data-plat="shopee facebook">
+          <span class="hint" id="platConnectHint"></span>
+          <button class="btn primary" data-goto="sources" type="button">Kết nối →</button>
         </div>
         <div class="head-actions">
           <label class="switch"><input type="checkbox" id="pauseAi"><span></span>Tạm dừng AI</label>
@@ -65,9 +69,9 @@
       <div class="source-chips" id="sourceChips">
         <label class="plat-pick" title="Mỗi sàn giữ riêng sản phẩm, bộ sản phẩm, hỏi–đáp, câu chung, quy tắc và cách trả lời">Sàn đang live
           <select data-key="live_platform" id="platPick"><option value="tiktok">TikTok</option><option value="shopee">Shopee</option><option value="facebook">Facebook</option></select></label>
-        <span class="chip" data-src="tiktok"><span class="dot"></span>TikTok</span>
-        <span class="chip" data-src="facebook"><span class="dot"></span>Facebook</span>
-        <span class="chip" data-src="web"><span class="dot"></span>Shopee / Web</span>
+        <span class="chip" data-src="tiktok" data-plat="tiktok"><span class="dot"></span>TikTok</span>
+        <span class="chip" data-src="facebook" data-plat="facebook"><span class="dot"></span>Facebook Fanpage</span>
+        <span class="chip" data-src="web" data-plat="shopee facebook"><span class="dot"></span><span class="web-chip-label">Shopee</span></span>
         <button class="btn ghost sm" data-goto="sources">Quản lý nguồn →</button>
       </div>
 
@@ -85,7 +89,7 @@
       </div>
 
       <div class="captcha-banner hidden" id="captchaBanner"><b>⚠ Cần xác minh:</b> <span id="captchaText"></span> <button class="btn sm" id="captchaHide" type="button">Ẩn</button><button class="btn sm ghost" id="captchaNot" type="button">Không phải captcha</button></div>
-      <div class="studio-row"><button class="btn sm" id="studioOpen" type="button">🎥 Mở TikTok LIVE Studio</button>
+      <div class="studio-row" data-plat="tiktok"><button class="btn sm" id="studioOpen" type="button">🎥 Mở TikTok LIVE Studio</button>
         <label class="inline" style="gap:6px"><input type="checkbox" data-key="studio_watch"> Theo dõi LIVE Studio: hiện xác minh thì kêu, đưa lên trên, báo điện thoại</label>
         <span class="hint" id="studioState"></span></div>
       <div class="ready-row">
@@ -151,14 +155,14 @@
     <!-- SOURCES -->
     <section class="page" id="page-sources">
       <header class="page-head"><h1>Nguồn bình luận</h1></header>
-      <p class="hint">Có thể bật nhiều nguồn cùng lúc (live song song TikTok + Facebook + Shopee). AI trả lời chung một hàng đợi.</p>
+      <p class="hint">Mỗi lần chỉ live <b>một sàn</b>. Đang chọn: <b id="platNow">TikTok</b> — đổi ở ô <b>Sàn đang live</b> trên trang Livestream. Trang này chỉ hiện phần dùng cho sàn đó; kết nối sàn này sẽ tự ngắt sàn khác.</p>
 
-      <div class="card">
+      <div class="card" data-plat="tiktok">
         <h2><span class="dot-status" data-src-dot="tiktok"></span>TikTok LIVE</h2>
         <p class="hint">Nhập tên tài khoản đang live ở thanh trên cùng màn hình <b>Livestream</b> rồi bấm Kết nối. Không cần đăng nhập.</p>
       </div>
 
-      <div class="card">
+      <div class="card" data-plat="facebook">
         <h2><span class="dot-status" data-src-dot="facebook"></span>Facebook Live (Trang / Fanpage)</h2>
         <div class="form-grid">
           <label class="full">Token Trang (Page access token)<input type="password" id="fbToken" placeholder="EAAG..."></label>
@@ -181,7 +185,7 @@
       </div>
 
       <div class="card">
-        <h2><span class="dot-status" data-src-dot="web"></span>Shopee Live / Facebook cá nhân / trang web bất kỳ</h2>
+        <h2><span class="dot-status" data-src-dot="web"></span><span id="webCardTitle">Trình duyệt của app</span></h2>
         <h3 class="sub-h">👤 Tài khoản</h3>
         <p class="hint">Mỗi tài khoản dùng một hồ sơ trình duyệt riêng: đăng nhập một lần, lần sau bấm <b>Mở trình duyệt</b> là vào thẳng, không lẫn đăng nhập giữa các tài khoản. Nếu sàn hiện captcha/xác minh, bạn tự giải trên cửa sổ đó, app sẽ kêu và báo khi thấy captcha.</p>
         <div class="acc-grid" id="accGrid"></div>
@@ -191,10 +195,10 @@
             <div class="inline"><input id="webUrl" placeholder="Link trang live (vd: shopee.vn/...), có thể để trống"><button class="btn" id="webOpen" type="button">Mở trình duyệt</button></div></li>
           <li>Chọn tab đang mở trang live:
             <div class="inline"><select id="webTab"><option value="">(chưa có tab)</option></select><button class="btn ghost" id="webRefresh" type="button">↻</button></div></li>
-          <li>Lần đầu với mỗi trang: bấm <b>Dạy app</b>, rồi trên trình duyệt bấm vào <b>tên</b> người bình luận, sau đó bấm vào <b>nội dung</b> bình luận đó.
+          <li data-plat="shopee facebook">Lần đầu với mỗi trang: bấm <b>Dạy app</b>, rồi trên trình duyệt bấm vào <b>tên</b> người bình luận, sau đó bấm vào <b>nội dung</b> bình luận đó.
             <div class="inline"><button class="btn" id="webTeach" type="button">🎯 Dạy app nhận bình luận</button></div>
             <div class="hint" id="webTaught"></div></li>
-          <li><div class="inline"><button class="btn primary" id="webStart" type="button">Bắt đầu đọc bình luận</button><button class="btn danger" id="webStop" type="button">Dừng</button></div></li>
+          <li data-plat="shopee facebook"><div class="inline"><button class="btn primary" id="webStart" type="button">Bắt đầu đọc bình luận</button><button class="btn danger" id="webStop" type="button">Dừng</button></div></li>
         </ol>
         <h2 style="margin-top:18px">💬 Gõ câu trả lời thành chữ lên trang live</h2>
         <p class="hint">Ngoài đọc to, app gõ luôn câu trả lời vào ô bình luận của trang live (đang đăng nhập tài khoản shop) để khách đọc được. Chọn tab trang live ở bước 2, bấm <b>Dạy ô bình luận</b> rồi bấm vào ô gõ chat trên trang. App giãn cách giữa 2 lần gõ để sàn không coi là spam.</p>

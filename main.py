@@ -740,6 +740,10 @@ class Api:
             return {"ok": False, "error": "Không thấy sản phẩm nào trên trang này."}
         return {"ok": True, "products": items}
 
+    def stop_sources(self, keep: str = ""):
+        self._engine.stop_sources(keep or "")
+        return {"ok": True}
+
     def studio_open(self):
         from app import studio_watch
         try:
