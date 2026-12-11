@@ -337,6 +337,16 @@
         </div>
       </div>
 
+      <div class="card" id="cardCache">
+        <h2>🗂️ Câu trả lời đã lưu <span class="hint" id="rcCount"></span></h2>
+        <p class="hint">Câu hỏi chưa có trong hỏi–đáp thì AI trả lời một lần rồi app lưu lại; khách sau hỏi giống thì đọc lại ngay (không gọi AI, không chờ). Tự xóa sau 48 giờ không dùng, trừ mục tích <b>Giữ</b>. Sửa câu trả lời ở đây để lần sau đọc theo bản đã sửa.</p>
+        <div class="inline" style="gap:8px;margin-bottom:8px"><input id="rcFind" placeholder="🔍 Lọc..." style="flex:1"><button class="btn sm ghost" id="rcReload" type="button">↻ Tải lại</button></div>
+        <div id="rcList" class="rc-list"></div>
+        <h3 class="sub-h" style="margin-top:14px">❓ Câu hỏi khách hỏi mà chưa có trong hỏi–đáp</h3>
+        <p class="hint">Câu hỏi nhiều lần nên đưa vào hỏi–đáp chung để lần sau trả lời đúng ý shop ngay.</p>
+        <div id="rcMiss" class="rc-list"></div>
+      </div>
+
       <div class="sub-head"><h2>Quy tắc</h2><button class="btn" id="addRule">+ Thêm quy tắc</button></div>
       <div id="ruleList" class="rows"></div>
 

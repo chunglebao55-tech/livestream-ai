@@ -91,6 +91,8 @@ class Engine:
         self.ai_health: dict | None = None  # {"ok", "at", "error"}
         self.tts_health: dict | None = None
         self._cur_pipe: dict | None = None  # bình luận đang xử lý: đi qua từng khâu
+        from .reply_cache import ReplyCache
+        self.reply_cache = ReplyCache()
         self.last_pipe: dict | None = None
 
     # ---------- đường đi của bình luận ----------
@@ -558,6 +560,13 @@ class Engine:
         if qa_answer:  # câu hỏi đã có trong hỏi–đáp của shop: đọc ngay, không gọi AI
             await self._enqueue(Job("comment", name, text, reply=qa_answer))
             return
+        prod_name = (self._qa_product(text) or {}).get("name", "")
+        hit = self.reply_cache.lookup(text, prod_name)
+        if hit:  # AI đã trả lời câu giống hệt trước đó: đọc lại, không gọi AI
+            await self._enqueue(Job("comment", name, text, reply=hit["a"].replace("{ten}", name)))
+            return
+        if is_question:
+            self.reply_cache.miss(text, prod_name)
         if self.paused or not s["ai_enabled"]:
             return
         if s["reply_mode"] == "questions" and not is_question:
@@ -649,6 +658,9 @@ class Engine:
                 return
         if self._cur_pipe:
             self._cur_pipe["reply"] = reply
+        if job.kind == "comment" and job.reply is None and reply and job.text:
+            tpl = reply.replace(job.name, "{ten}") if job.name else reply  # đổi tên khách -> {ten} để dùng lại
+            self.reply_cache.add(job.text, tpl, (self._qa_product(job.text) or {}).get("name", ""))
         if job.kind != "script":
             self.stats["replies"] += 1
             self.emit("stats", self.stats)

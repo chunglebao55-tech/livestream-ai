@@ -561,6 +561,30 @@ class Api:
         return {"ok": True}
 
     # ---------- AI: model, sản phẩm từ link, câu hỏi hay gặp ----------
+    # ---------- câu trả lời đã lưu / câu hỏi chưa có hỏi–đáp ----------
+    def reply_cache_list(self):
+        return self._engine.reply_cache.listing()
+
+    def reply_cache_update(self, iid: str, answer=None, keep=None):
+        return self._engine.reply_cache.update(iid, answer, keep)
+
+    def reply_cache_delete(self, iid: str):
+        return self._engine.reply_cache.delete(iid)
+
+    def reply_cache_promote(self, key: str):
+        """Chép câu hỏi chưa có sang hỏi–đáp chung (kèm câu trả lời AI đã lưu nếu có)."""
+        rc = self._engine.reply_cache
+        m = rc.misses.get(key)
+        if not m:
+            return {"ok": False, "error": "Không thấy câu hỏi này."}
+        qa = list(self._settings.get("qa_general") or [])
+        qa.append({"q": m["q"], "a": rc.answer_for(m["q"]) or "Dạ bạn nhắn tin cho shop để được tư vấn kỹ hơn nha {ten}."})
+        rc.drop_miss(key)
+        return {"ok": True, "settings": self._settings.update({"qa_general": qa})}
+
+    def reply_cache_drop_miss(self, key: str):
+        return self._engine.reply_cache.drop_miss(key)
+
     def ai_test_tier(self, provider: str, question: str = ""):
         s = self._settings.all()
         q = (question or "").strip() or "Shop ơi áo này giá bao nhiêu vậy?"

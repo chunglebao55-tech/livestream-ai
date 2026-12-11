@@ -397,3 +397,9 @@ details.seg-row > summary::-webkit-details-marker { display: none; }
 .tier-res { overflow-wrap: anywhere; }
 .tier-acts { display: flex; gap: 6px; }
 @media (max-width: 900px) { .tier-row { grid-template-columns: minmax(0, 1fr) auto; } .tier-n, .tier-res { grid-column: 1 / -1; } }
+
+/* ---------- câu trả lời đã lưu ---------- */
+.rc-list { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto; }
+.rc-row { background: var(--panel2); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.rc-row.miss { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.rc-q { overflow-wrap: anywhere; }

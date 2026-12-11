@@ -1460,3 +1460,45 @@ $("#tierList").addEventListener("click", async (e) => {
     res.textContent = r.ok ? `✅ ${r.ms} ms — ${r.text}` : `❌ ${r.error}`;
   }
 });
+
+// ---------- câu trả lời đã lưu ----------
+let rcData = { items: [], misses: [] };
+async function rcLoad() {
+  try { rcData = await api.reply_cache_list(); } catch (e) { return; }
+  rcRender();
+}
+function rcRender() {
+  const q = ($("#rcFind").value || "").trim().toLowerCase();
+  const items = rcData.items.filter((x) => !q || (x.q + " " + x.a + " " + (x.product || "")).toLowerCase().includes(q));
+  $("#rcCount").textContent = `· ${items.length}/${rcData.items.length} câu`;
+  $("#rcList").innerHTML = items.length ? items.map((x) => `
+    <div class="rc-row" data-id="${esc(x.id)}">
+      <div class="rc-q"><b>${esc(x.q)}</b><span class="hint"> · ${esc(x.product || "chung")} · đã phát lại ${x.plays || 0} lần · ${x.keep ? "giữ mãi" : `tự xóa sau ~${x.expires_h} giờ`}</span></div>
+      <textarea class="rc-a" rows="2">${esc(x.a)}</textarea>
+      <div class="inline" style="gap:8px"><label class="inline" style="gap:4px"><input type="checkbox" class="rc-keep" ${x.keep ? "checked" : ""}> Giữ</label>
+        <button class="btn sm" data-rc-save type="button">💾 Lưu</button><button class="btn sm ghost" data-rc-del type="button">🗑 Xóa</button></div>
+    </div>`).join("") : '<div class="empty">Chưa có câu nào.</div>';
+  $("#rcMiss").innerHTML = rcData.misses.length ? rcData.misses.map((m) => `
+    <div class="rc-row miss" data-key="${esc(m.key)}"><div class="rc-q"><b>${esc(m.q)}</b><span class="hint"> · hỏi ${m.n} lần${m.product ? " · " + esc(m.product) : ""}</span></div>
+      <div class="inline" style="gap:8px"><button class="btn sm" data-rc-promote type="button">📋 Chép sang hỏi–đáp chung</button><button class="btn sm ghost" data-rc-drop type="button">Bỏ qua</button></div></div>`).join("")
+    : '<div class="empty">Chưa có.</div>';
+}
+$("#rcFind").addEventListener("input", rcRender);
+$("#rcReload").addEventListener("click", rcLoad);
+$$(".nav-item").forEach((b) => b.addEventListener("click", () => { if (b.dataset.page === "rules") rcLoad(); }));
+document.addEventListener("click", async (e) => {
+  const row = e.target.closest(".rc-row");
+  if (!row) return;
+  if (e.target.closest("[data-rc-save]")) {
+    await api.reply_cache_update(row.dataset.id, row.querySelector(".rc-a").value, row.querySelector(".rc-keep").checked);
+    toast("Đã lưu"); rcLoad();
+  } else if (e.target.closest("[data-rc-del]")) {
+    await api.reply_cache_delete(row.dataset.id); rcLoad();
+  } else if (e.target.closest("[data-rc-promote]")) {
+    const r = await api.reply_cache_promote(row.dataset.key);
+    if (r.ok) { settings = r.settings; $("#qaGeneral").value = qaText(settings.qa_general || []); toast("Đã chép sang hỏi–đáp chung — sửa câu trả lời rồi bấm Lưu"); }
+    rcLoad();
+  } else if (e.target.closest("[data-rc-drop]")) {
+    await api.reply_cache_drop_miss(row.dataset.key); rcLoad();
+  }
+});

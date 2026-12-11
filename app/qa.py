@@ -10,6 +10,7 @@ import zipfile
 from pathlib import Path
 
 STOP = {"shop", "oi", "a", "ah", "nha", "nhe", "vay", "the", "la", "co", "khong", "ko", "k", "cho", "em", "minh",
+        "nay", "ni", "kia", "cai", "do", "day", "nay", "con",
         "chi", "anh", "ban", "voi", "di", "duoc", "dc", "j", "gi", "nao", "sao", "ak", "ha", "hả", "nhi", "luon"}
 
 
