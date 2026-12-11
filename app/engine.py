@@ -21,6 +21,7 @@ from .tiktok_source import TikTokSource
 from .web_source import WebSource
 from .tts import is_vietnamese, set_local, synthesize
 from .voice_local import VoiceLocal
+from .program import Program
 
 QUESTION_HINTS = (
     "?", "không", "ko", "k ", "khong", "bao nhiêu", "bn", "giá", "gia", "sao", "gì", "gi ",
@@ -62,6 +63,7 @@ class Engine:
         self.avatar_real = AvatarReal(settings, self.log)
         self.voice_local = VoiceLocal(settings, self.log)
         set_local(self.voice_local)
+        self.program = Program(self)
         self.overlay = OverlayServer()
         # Phiên live (cho báo cáo) + khách quen
         self.session = self._new_session()
@@ -737,6 +739,10 @@ class Engine:
     async def _auto_loop(self) -> None:
         while True:
             await asyncio.sleep(1)
+            try:
+                await self.program.tick()  # cả lúc chưa live: chuẩn bị trước các đoạn kịch bản
+            except Exception as exc:  # noqa: BLE001
+                self.log(f"Lỗi kịch bản tự làm mới: {exc}", "error")
             if not self.auto_on:
                 continue
             s = self.settings.all()
@@ -752,8 +758,19 @@ class Engine:
                     self._platform_pin(new)
             if self.paused or self._busy or self.queue.qsize() > 0:
                 continue
-            if time.monotonic() - self._last_speech_end < max(1, float(s["auto_gap_sec"])):
+            program = s.get("program_enabled")
+            # trong 1 đoạn kịch bản: nói liền mạch (nghỉ 0.3 giây giữa các câu); hết đoạn mới nghỉ theo cài đặt
+            gap = 0.3 if program and self.program.in_segment() else max(1, float(s["auto_gap_sec"]))
+            if time.monotonic() - self._last_speech_end < gap:
                 continue
+            if program:
+                line = self.program.next_line()
+                if line:
+                    await self._enqueue(Job("script", text=line, reply=line), force=True)  # đã dựng sẵn: đọc nguyên văn
+                    continue
+                if self.program.task is not None and not self.program.task.done():
+                    continue  # đang chuẩn bị đoạn đầu -> avatar ở trạng thái nghỉ, chờ
+                # chưa có đoạn nào (AI lỗi / chưa có khóa AI): đọc kịch bản thường để live không im lặng
             line = self._next_script_line(s)
             if not line:
                 continue

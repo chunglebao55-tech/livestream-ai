@@ -274,6 +274,30 @@ class AIResponder:
             f"Chỉ trả về câu đã viết lại.\n\nCâu gốc: {line}",
         )
 
+    async def generate_segment(self, s: dict, product: dict | None, recent: list[str], seconds: int,
+                               angle: str) -> list[str]:
+        """Đoạn kịch bản liền mạch ~seconds giây (mỗi phần tử 1 câu), KHÁC các đoạn vừa phát (recent)."""
+        words = max(40, int(seconds * 3.6))  # giọng đọc tiếng Việt ~3.6 chữ/giây
+        if product:
+            about = (f"Sản phẩm đang giới thiệu: {product.get('name', '')}"
+                     + (f" | Giá: {product['price']}" if product.get("price") else "")
+                     + (f" | {product['desc']}" if product.get("desc") else ""))
+        else:
+            about = "Chưa ghim sản phẩm nào: nói chung về shop và các sản phẩm đang bán."
+        prev = "\n\n".join(f"[Đoạn {i + 1}]\n{t}" for i, t in enumerate(recent[-3:])) or "(chưa có)"
+        prompt = (
+            f"{about}\n\nViết đoạn kịch bản tiếp theo để người dẫn tự nói liền mạch, dài khoảng {words} chữ "
+            f"(~{seconds} giây), {max(4, words // 18)}–{max(6, words // 12)} câu.\n"
+            f"Góc tiếp cận lần này: {angle}.\n\n"
+            "Các đoạn vừa phát gần đây (KHÔNG lặp lại câu mở đầu, ý chính, cách diễn đạt hay câu kêu gọi mua hàng của chúng; "
+            f"phải mở đầu khác và kêu gọi mua hàng theo cách khác):\n{prev}"
+        )
+        schema = {"type": "object", "properties": {"lines": {"type": "array", "items": {"type": "string"}}},
+                  "required": ["lines"], "additionalProperties": False}
+        data = await self._ask_json({**s, "max_reply_chars": words * 8}, prompt, schema, system=build_host_prompt(s))
+        lines = [str(x).strip().lstrip("-•*0123456789.) ").strip() for x in (data or {}).get("lines") or []]
+        return [ln for ln in lines if len(ln) > 2]
+
     async def generate_script(self, s: dict, product: dict) -> list[str]:
         info = f"Tên: {product.get('name', '')}\nGiá: {product.get('price', '')}\nMô tả: {product.get('desc', '')}"
         text = await self._ask(
@@ -286,6 +310,29 @@ class AIResponder:
             return []
         lines = [ln.strip().lstrip("-•*0123456789.) ").strip() for ln in text.splitlines()]
         return [ln for ln in lines if ln]
+
+
+# góc tiếp cận xoay vòng cho kịch bản tự làm mới (chỉ dựa trên thông tin thật của sản phẩm, không bịa đánh giá)
+SEGMENT_ANGLES = [
+    "mở đầu bằng một câu hỏi gợi tò mò, rồi giới thiệu sản phẩm và ưu điểm chính",
+    "hướng dẫn cách dùng / cách bảo quản từng bước, xen lời mời đặt hàng",
+    "trả lời trước các thắc mắc khách hay hỏi (giá, giao hàng, đổi trả, ai dùng được)",
+    "gợi ý ai nên dùng và dùng vào lúc nào, nói về lợi ích thiết thực",
+    "nhấn mạnh chất lượng, nguồn gốc, điểm khác biệt so với hàng thông thường",
+    "tóm tắt nhanh 3 lý do nên mua hôm nay rồi kêu gọi bình luận/đặt hàng",
+    "chào khách mới vào live, giới thiệu shop đang bán gì, mời thả tim và follow",
+]
+
+
+def build_host_prompt(s: dict) -> str:
+    """Prompt hệ thống cho người dẫn TỰ NÓI (không trả lời bình luận): giữ tính cách + thông tin shop/sản phẩm."""
+    base = build_system_prompt(s).split("\nBạn đang trả lời bình luận")[0]
+    return base + (
+        "\nBạn là người dẫn livestream bán hàng đang TỰ NÓI (không có ai hỏi). Lời của bạn được đọc to bằng giọng nói:\n"
+        "- Viết tiếng Việt nói tự nhiên, thân thiện, câu ngắn (tối đa ~25 chữ mỗi câu).\n"
+        "- Không markdown, emoji, ký hiệu, số thứ tự, đường link.\n"
+        "- Chỉ dùng thông tin shop/sản phẩm ở trên. Không bịa giá, khuyến mãi, thông số, lời khen của khách hay cam kết chữa bệnh."
+    )
 
 
 def describe_error(exc: Exception) -> str:

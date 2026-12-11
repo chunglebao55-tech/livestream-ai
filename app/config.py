@@ -63,6 +63,12 @@ DEFAULT_SETTINGS: dict = {
     "volume": 100,
     "read_comment_before_reply": False,
     "voice_port": 17892,  # dịch vụ giọng offline (VieNeu)
+    # Kịch bản tự làm mới: AI viết đoạn mới, dựng sẵn, phát lần lượt; máy yếu phát lại đoạn cũ khi chưa kịp
+    "program_enabled": False,
+    "program_refresh_min": 2,  # bắt đầu viết đoạn tiếp khi nội dung mới còn ≤ X phút (tối thiểu 2)
+    "program_segment_sec": 120,  # độ dài mỗi đoạn kịch bản (giây)
+    "program_keep": 6,  # số đoạn giữ lại mỗi sản phẩm (dọn đoạn cũ để không đầy ổ cứng)
+    "avatar_gen_fps": 0,  # tốc độ dựng avatar đo được lần gần nhất (để xếp hạng cấu hình máy)
     # Thiết bị phát (tên thiết bị; "" = mặc định của Windows)
     "output_main": "",
     "output_monitor": "",

@@ -234,3 +234,12 @@ class AvatarReal:
 
     def prerender(self, items: list[dict]) -> dict:
         return self._post("/prerender", {"items": items}, timeout=60)
+
+    def cached_many(self, keys: list[str]) -> dict:
+        try:
+            return self._post("/cached_many", {"keys": keys}, timeout=10)
+        except Exception:  # noqa: BLE001
+            return {}
+
+    def forget(self, keys: list[str]) -> dict:
+        return self._post("/forget", {"keys": keys}, timeout=15)

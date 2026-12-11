@@ -589,6 +589,7 @@ window.addEventListener("pywebviewready", async () => {
   $("#version").textContent = "v" + init.version;
   $("#curVersion").textContent = "v" + init.version;
   setTimeout(() => checkUpdate(false), 1500);
+  setTimeout(hwShow, 300);
   renderVoices(init.voices);
   $("#foreignVoice").innerHTML = init.foreign_voices.map((v) => `<option value="${esc(v.id)}">${esc(v.label)}</option>`).join("");
   renderSfx(init.sfx);
@@ -709,6 +710,70 @@ $$(".pickAv").forEach((b) => b.addEventListener("click", async () => {
 }));
 $("[data-key=avatar_bounce]").addEventListener("input", (e) => ($("#bounceVal").textContent = e.target.value));
 $("[data-key=avatar_bounce]").addEventListener("change", save);
+
+// ---------- cấu hình máy (quét khi mở app) ----------
+async function hwShow() {
+  let h;
+  try { h = await api.hw_scan(); } catch (e) { return; }
+  if (!h) return;
+  const ico = { realtime: "🟢", hybrid: "🔵", render: "🟠", none: "⚪" }[h.tier] || "🖥️";
+  const b = $("#hwBanner");
+  b.className = "hw-banner t-" + h.tier;
+  $("#hwIco").textContent = ico;
+  $("#hwTitle").textContent = h.title;
+  $("#hwMsg").textContent = h.message;
+  const spec = [h.gpu ? `${h.gpu} ${h.vram_gb}GB` : "Không có card NVIDIA", h.ram_gb ? `RAM ${h.ram_gb}GB` : "",
+    h.disk_free_gb != null ? `ổ trống ${h.disk_free_gb}GB` : "",
+    h.gen_fps ? `dựng avatar đo được ${h.gen_fps} khung/giây (live cần 25)` : "chưa đo tốc độ dựng (bật avatar 1 lần để đo chính xác)"];
+  if (h.disk_free_gb != null && h.disk_free_gb < 15) spec.push("⚠ ổ cứng sắp đầy");
+  $("#hwSpec").textContent = spec.filter(Boolean).join(" · ");
+  let hidden = false;
+  try { hidden = localStorage.getItem("hwHidden") === h.tier + "|" + (h.gen_fps || ""); } catch (e) { /* bỏ qua */ }
+  if (!hidden) b.classList.remove("hidden");
+  $("#hwClose").onclick = () => {
+    b.classList.add("hidden");
+    try { localStorage.setItem("hwHidden", h.tier + "|" + (h.gen_fps || "")); } catch (e) { /* bỏ qua */ }
+  };
+}
+
+// ---------- kịch bản tự làm mới ----------
+function pgRender(st) {
+  if (!st) return;
+  const ST = { writing: "✍️ AI đang viết", voice: "🔊 đang đọc", render: "🎬 đang dựng", ready: "✅ sẵn sàng", error: "⚠ lỗi" };
+  const ready = st.segments.filter((g) => g.status === "ready" && g.usable);
+  const fresh = ready.filter((g) => !g.plays);
+  let line = st.enabled ? `Thư viện: ${ready.length} đoạn dùng được (${fresh.length} chưa phát) · nội dung mới còn ~${Math.round(st.fresh_sec / 60 * 10) / 10} phút`
+    : "Đang tắt — bật ô trên hoặc bấm Chuẩn bị ngay.";
+  if (st.busy) line += " · đang chuẩn bị đoạn mới...";
+  if (st.render_min_per_segment) {
+    line += ` · avatar dựng 1 đoạn mất ~${st.render_min_per_segment} phút`;
+    if (st.keeps_up === false) line += " (máy chậm hơn thời gian thật → sẽ phát lại đoạn cũ xen kẽ; nên chuẩn bị trước nhiều đoạn)";
+  }
+  if (st.error) line += ` · lỗi gần nhất: ${st.error}`;
+  $("#pgStatus").textContent = line;
+  $("#pgList").innerHTML = st.segments.slice(0, 20).map((g) => `
+    <div class="seg-row"><span class="seg-st">${ST[g.status] || esc(g.status)}</span>
+      <span>${g.current ? "▶ " : ""}${g.lines} câu · ${Math.round(g.dur)}s · phát ${g.plays} lần${g.usable ? "" : " · (sản phẩm/giọng khác)"}</span>
+      <span class="seg-txt">${esc(g.preview)}</span></div>`).join("");
+}
+async function pgPoll() {
+  try { pgRender(await api.program_status()); } catch (e) { /* bỏ qua */ }
+}
+$("#pgPrepare").addEventListener("click", async () => {
+  await save();
+  const r = await api.program_prepare(parseInt($("#pgN").value, 10) || 2);
+  settings.program_enabled = true;
+  const cb = $("[data-key=program_enabled]");
+  if (cb) cb.checked = true;
+  toast(r && r.ok ? `Đang chuẩn bị ${r.want} đoạn kịch bản (chạy nền).` : "Lỗi");
+  pgPoll();
+});
+$("#pgClear").addEventListener("click", async () => {
+  if (!confirm("Xóa toàn bộ đoạn kịch bản đã chuẩn bị (cả video avatar đã dựng)?")) return;
+  await api.program_clear();
+  pgPoll();
+});
+setInterval(() => { if (api && $("#pgStatus").offsetParent) pgPoll(); }, 3000);
 
 // ---------- giọng đọc: Edge / offline / nhân bản ----------
 let voicesKey = "";

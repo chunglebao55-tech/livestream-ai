@@ -17,6 +17,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -343,9 +344,14 @@ class Compositor:
                     return m.astype(np.float32) / 255
             m = self._blend_mask(j, cb, box, large)
             q.parent.mkdir(exist_ok=True)
-            tmp = q.with_suffix(".tmp.png")
-            cv2.imwrite(str(tmp), np.round(m * 255).astype(np.uint8))
-            tmp.replace(q)
+            # nhiều luồng ghép có thể cùng tính 1 khung gốc j (vòng phát qua lại) -> file tạm riêng mỗi luồng;
+            # Windows không cho đổi tên đè khi luồng khác đang ghi/đọc -> bỏ qua, mặt nạ vẫn đúng (cùng j)
+            tmp = q.with_name(f"{q.stem}.{threading.get_ident()}.tmp.png")
+            try:
+                cv2.imwrite(str(tmp), np.round(m * 255).astype(np.uint8))
+                tmp.replace(q)
+            except OSError:
+                tmp.unlink(missing_ok=True)
             return m
         return self._blend_mask(j, cb, box, large)
 

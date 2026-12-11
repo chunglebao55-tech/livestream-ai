@@ -102,7 +102,27 @@ class Api:
 
     # ---------- avatar người thật ----------
     def avatar_real_status(self):
-        return self._engine.avatar_real.status()
+        st = self._engine.avatar_real.status()
+        fps = float(st.get("gen_fps") or 0)
+        if st.get("running") and fps > 0 and abs(fps - float(self._settings.get("avatar_gen_fps") or 0)) > 0.5:
+            self._settings.update({"avatar_gen_fps": round(fps, 1)})  # nhớ tốc độ dựng thật để xếp hạng máy
+        return st
+
+    # ---------- cấu hình máy / kịch bản tự làm mới ----------
+    def hw_scan(self):
+        from app import hwcheck
+        return hwcheck.scan(float(self._settings.get("avatar_gen_fps") or 0) or None)
+
+    def program_status(self):
+        return self._engine.program.status()
+
+    def program_prepare(self, n: int):
+        if not self._settings.get("program_enabled"):
+            self._settings.update({"program_enabled": True})
+        return self._engine.program.prepare(n)
+
+    def program_clear(self):
+        return self._engine.program.clear()
 
     def avatar_real_start(self):
         if self._locked():

@@ -11,6 +11,8 @@ Phát liên tục 25 khung/giây ra CAMERA ẢO (TikTok Live Studio / OBS chọn
 API (chỉ 127.0.0.1):
   POST /say        {"audio": "...wav/mp3", "key": "khóa đệm (tùy chọn)", "wait": true}  -> phát; wait=true: chờ nói xong
   POST /prerender  {"items": [{"audio": "...", "key": "..."}]}                         -> dựng sẵn vào bộ nhớ đệm
+  POST /forget     {"keys": [...]}                                                     -> xóa clip cũ khỏi bộ nhớ đệm / hàng dựng
+  POST /cached_many {"keys": [...]}                                                    -> {key: đã dựng xong?}
   POST /skip                                                                           -> bỏ câu đang nói
   POST /config     {"device_main": "...", "device_monitor": "...", "volume": 100}
   GET  /status     GET /preview.mjpg (xem trước)    POST /quit
@@ -194,6 +196,7 @@ class AvatarService:
                 log(f"Không mở được camera ảo ({e}). Cài OBS Studio (có sẵn OBS Virtual Camera) rồi chạy lại.")
         self.port = port
         self._seq = 0
+        self.forgotten: set[str] = set()  # khóa đã bị xóa -> bỏ qua nếu còn trong hàng dựng sẵn
 
     def _load_idle(self) -> list[bytes]:
         """Khung nghỉ giữ sẵn dạng JPEG trong RAM (giải mã ~8ms thay vì đọc PNG 1080p ~30ms) -> giữ đều 25 khung/giây."""
@@ -343,6 +346,8 @@ class AvatarService:
                     self.load_cached(clip)
                 else:
                     self.render_clip(clip, save=True)
+            elif kind == "pre" and clip.key in self.forgotten:
+                continue
             elif kind == "pre" and not self.cached(clip.key):
                 self.render_clip(clip, save=True)
                 self.stats["prerendered"] += 1
@@ -364,11 +369,29 @@ class AvatarService:
     def prerender(self, audio: str, key: str | None = None) -> str:
         audio = str(Path(audio).resolve())
         key = key or file_key(audio)
+        self.forgotten.discard(key)
         if not self.cached(key):
             self._seq += 1
             self.jobs.put((1, self._seq, "pre", Clip(f"p{self._seq}", audio, key, offset=0,
                                                        n=int(self.r.audio_len(audio) * FPS))))
         return key
+
+    def forget(self, keys: list[str]) -> int:
+        """Xóa clip không dùng nữa (kịch bản cũ) để không đầy ổ cứng. Bỏ qua clip đang phát."""
+        playing = self.current.key if self.current else None
+        n = 0
+        for key in keys:
+            if not key or key == playing or "/" in key or "\\" in key or ".." in key:
+                continue
+            self.forgotten.add(key)
+            for ext in (".mp4", ".json", ".wav", ".part.mp4"):
+                f = self.cache_path(key).with_suffix(ext) if ext != ".part.mp4" else self.cache_dir / f"{key}.part.mp4"
+                try:
+                    f.unlink(missing_ok=True)
+                    n += ext == ".mp4"
+                except OSError:  # đang được đọc -> để lần dọn sau
+                    pass
+        return n
 
     # ---------- phát ----------
     def idle_frame(self) -> np.ndarray:
@@ -540,6 +563,10 @@ class AvatarService:
                     if self.path == "/prerender":
                         keys = [svc.prerender(it["audio"], it.get("key")) for it in body.get("items", [])]
                         return self._json({"keys": keys, "queue": svc.jobs.qsize()})
+                    if self.path == "/forget":
+                        return self._json({"deleted": svc.forget(list(body.get("keys") or []))})
+                    if self.path == "/cached_many":
+                        return self._json({k: svc.cached(k) for k in body.get("keys") or []})
                     if self.path == "/skip":
                         svc.skip_ev.set()
                         return self._json({"ok": True})
