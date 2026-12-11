@@ -13,6 +13,7 @@ from typing import Callable
 from . import history
 from .ai import AIResponder, describe_error
 from .audio import AudioOut, decode, envelope, sfx_path
+from .avatar_real import AvatarReal, audio_dir, speech_key
 from .config import Settings
 from .facebook_source import FacebookSource
 from .overlay import OverlayServer, image_url
@@ -57,6 +58,7 @@ class Engine:
         self.recent: deque[str] = deque(maxlen=20)
         self.stats = {"comments": 0, "replies": 0, "likes": 0, "gifts": 0, "follows": 0, "viewers": 0, "orders": 0}
         self.audio = AudioOut(settings)
+        self.avatar_real = AvatarReal(settings, self.log)
         self.overlay = OverlayServer()
         # Phiên live (cho báo cáo) + khách quen
         self.session = self._new_session()
@@ -208,6 +210,7 @@ class Engine:
 
     def skip_speech(self) -> None:
         self.audio.stop("speech")
+        self.avatar_real.skip()
 
     def stop_sfx(self) -> None:
         self.audio.stop("sfx")
@@ -535,11 +538,11 @@ class Engine:
             if s.get("read_comment_before_reply") and job.kind == "comment" and job.text:
                 spoken = f"{job.name} hỏi: {job.text}. {reply}"
             try:
-                await self._say(spoken)
+                await self._say(spoken, filler=job.kind == "comment")
             except Exception as exc:  # noqa: BLE001
                 self.log(f"Lỗi giọng đọc: {exc}", "error")
 
-    async def _say(self, text: str) -> None:
+    async def _say(self, text: str, filler: bool = False) -> None:
         s = self.settings.all()
         voice = s["voice"]
         if s.get("reply_language") == "auto" and not is_vietnamese(text):
@@ -550,9 +553,102 @@ class Engine:
         samples, sr = decode(mp3)
         self.emit("speaking", {"on": True, "env": envelope(samples, sr), "frame_ms": 50})
         try:
+            if s.get("avatar_real_enabled") and self.avatar_real.running:
+                # avatar người thật tự phát tiếng + hình cho khớp; câu đã dựng sẵn (cùng khóa) phát ngay
+                key = speech_key(text, voice, s["rate"], s["volume"])
+                wav = audio_dir() / f"{key}.wav"
+                if not wav.exists():
+                    await asyncio.to_thread(_write_wav, wav, samples, sr)
+                if filler:
+                    await self._avatar_filler(key, len(samples) / sr)
+                if await asyncio.to_thread(self.avatar_real.say, str(wav), key):
+                    return
+                self.log("Avatar người thật không phản hồi — phát tiếng thường.", "error")
             await asyncio.to_thread(self.audio.play, samples, sr, "speech")
         finally:
             self.emit("speaking", {"on": False})
+
+    async def _avatar_filler(self, key: str, seconds: float) -> None:
+        """Câu trả lời chưa dựng sẵn và card dựng chậm -> nói trước 1 câu đệm (đã dựng sẵn) trong lúc chờ."""
+        info = await asyncio.to_thread(self.avatar_real.cached, key)
+        if info.get("cached"):
+            return
+        gen = float(info.get("gen_fps") or 0)
+        wait = seconds * max(0.0, 1 - gen / 25) * 1.1 if gen else seconds
+        if wait < 2.5:
+            return
+        s = self.settings.all()
+        fillers = [f for f in s.get("avatar_fillers") or [] if f.strip()]
+        if not fillers:
+            return
+        self._filler_i = (getattr(self, "_filler_i", -1) + 1) % len(fillers)
+        text = fillers[self._filler_i]
+        fkey = speech_key(text, s["voice"], s["rate"], s["volume"])
+        if not (await asyncio.to_thread(self.avatar_real.cached, fkey)).get("cached"):
+            return  # chưa dựng sẵn câu đệm (bấm "Dựng sẵn kịch bản")
+        await asyncio.to_thread(self.avatar_real.say_nowait, str(audio_dir() / f"{fkey}.wav"), fkey)
+
+    def script_lines(self) -> list[str]:
+        """Mọi câu kịch bản live tự động có thể đọc (để dựng sẵn cho avatar người thật)."""
+        s = self.settings.all()
+        out: list[str] = []
+        prods = self._products()
+        general = [ln.strip() for ln in s.get("general_lines") or [] if ln.strip()]
+        for p in prods:
+            lines = [ln.strip() for ln in (p.get("script") or "").splitlines() if ln.strip()]
+            if not lines:
+                lines = [f"Sản phẩm shop đang giới thiệu là {p['name']}"
+                         + (f", giá chỉ {p['price']}" if p.get("price") else "")
+                         + (f". {p['desc']}" if p.get("desc") else "") + ". Bạn nào quan tâm bình luận ngay cho shop nha."]
+            out += [self._fill(ln, p) for ln in lines] + [self._fill(g, p) for g in general]
+        if not prods:
+            out += [self._fill(g, None) for g in general]
+        out += [f.strip() for f in s.get("avatar_fillers") or [] if f.strip()]  # câu đệm cũng dựng sẵn
+        seen, uniq = set(), []
+        for ln in out:
+            if ln and ln not in seen:
+                seen.add(ln)
+                uniq.append(ln)
+        return uniq
+
+    def prerender_script(self) -> dict:
+        """Đọc sẵn (TTS) mọi câu kịch bản và gửi cho avatar dựng trước khi rảnh -> lúc live phát ngay."""
+        if not self.avatar_real.running:
+            return {"ok": False, "error": "Avatar người thật chưa chạy."}
+        lines = self.script_lines()
+        if not lines:
+            return {"ok": False, "error": "Chưa có câu kịch bản nào (thêm sản phẩm/câu chung ở trang Kịch bản)."}
+
+        async def _run():
+            s = self.settings.all()
+            items = []
+            failed = 0
+            for text in lines:
+                key = speech_key(text, s["voice"], s["rate"], s["volume"])
+                wav = audio_dir() / f"{key}.wav"
+                if not wav.exists():
+                    try:
+                        mp3 = await synthesize(text, s["voice"], s["rate"], s["volume"])
+                    except Exception:  # noqa: BLE001 - bỏ câu lỗi, làm tiếp câu khác
+                        failed += 1
+                        continue
+                    if not mp3:
+                        continue
+                    samples, sr = decode(mp3)
+                    await asyncio.to_thread(_write_wav, wav, samples, sr)
+                    await asyncio.sleep(0.3)  # đừng gọi dồn dịch vụ giọng đọc
+                items.append({"audio": str(wav), "key": key})
+            if failed:
+                self.log(f"{failed} câu chưa đọc được (lỗi mạng giọng đọc) — bấm Dựng sẵn lần nữa sau.", "error")
+            r = await asyncio.to_thread(self.avatar_real.prerender, items)
+            self.log(f"Đã gửi {len(items)} câu kịch bản cho avatar dựng sẵn (hàng chờ {r.get('queue')}).", "success")
+
+        self.call(_run())
+        if self.settings.get("auto_ai_rewrite"):
+            if True:
+                self.log("Lưu ý: đang bật 'AI diễn đạt lại' nên câu đọc mỗi lần khác nhau — không dùng được bản dựng sẵn.",
+                         "error")
+        return {"ok": True, "count": len(lines)}
 
     # ---------- hiệu ứng âm thanh ----------
     def play_sfx(self, sfx_id: str, force: bool = False) -> None:
@@ -660,3 +756,10 @@ class Engine:
                 continue
             rewrite = s["auto_ai_rewrite"] and s["ai_enabled"]
             await self._enqueue(Job("script", text=line, reply=None if rewrite else line), force=True)
+
+
+def _write_wav(path, samples, sr) -> None:
+    import soundfile as sf
+    tmp = path.with_suffix(".tmp.wav")
+    sf.write(str(tmp), samples, sr)
+    tmp.replace(path)

@@ -358,6 +358,34 @@
       </div>
 
       <div class="card">
+        <h2>🧑 Avatar người thật (thử nghiệm)</h2>
+        <p class="hint">Dùng video thật của người dẫn; AI vẽ lại khẩu hình theo giọng đọc và phát ra camera ảo <b>OBS Virtual Camera</b> — trong TikTok LIVE Studio/OBS chọn camera này (giữ nguyên giỏ hàng, hiệu ứng của TikTok). Tiếng vẫn đi qua thiết bị phát ở trên (VB-Cable). Lúc không nói, avatar phát chính video gốc (chớp mắt, thở) nên không bị đứng hình. Cần card NVIDIA ≥ 6GB, OBS Studio và gói Avatar.</p>
+        <div class="form-grid">
+          <label class="switch-row"><input type="checkbox" data-key="avatar_real_enabled"> Dùng avatar người thật khi nói</label>
+          <label>Video mẫu của người dẫn<span class="inline"><input data-key="avatar_real_video" placeholder="1–3 phút, nhìn thẳng, có lúc ngậm miệng"><button class="btn sm pickFile" data-target="avatar_real_video" data-kind="video" type="button">📁</button></span></label>
+          <label>Mô hình đã train riêng (không bắt buộc)<span class="inline"><input data-key="avatar_real_unet" placeholder="trống = mô hình gốc"><button class="btn sm pickFile" data-target="avatar_real_unet" data-kind="model" type="button">📁</button></span></label>
+        </div>
+        <div class="inline" style="margin-top:10px">
+          <button class="btn primary" id="arStart" type="button">▶ Khởi động avatar</button>
+          <button class="btn ghost" id="arStop" type="button">■ Dừng</button>
+          <button class="btn ghost" id="arPre" type="button">🎬 Dựng sẵn kịch bản</button>
+          <button class="btn ghost" id="arInstall" type="button">📦 Cài gói Avatar</button>
+        </div>
+        <p class="hint" id="arStatus">Chưa chạy.</p>
+        <img id="arPreview" alt="Xem trước avatar" style="display:none;max-height:320px;border-radius:10px;margin-top:6px">
+        <details class="guide">
+          <summary>Mẹo để avatar giống thật</summary>
+          <ol>
+            <li>Video mẫu 1080p, mặt rộng ≥ 300px, nhìn thẳng, ánh sáng đều, nói tự nhiên có ngắt nghỉ và ngậm miệng giữa câu.</li>
+            <li>Bấm <b>Dựng sẵn kịch bản</b> trước giờ live: các câu live tự động sẽ phát ngay, card chỉ phải dựng tức thời câu trả lời bình luận.</li>
+            <li>Card yếu (RTX 3050/3060) dựng chậm hơn thời gian thật: câu trả lời bình luận sẽ trễ vài giây (avatar vẫn chớp mắt, thở trong lúc chờ).</li>
+            <li>Muốn giống hệt người thật: train riêng mô hình trên máy thuê GPU (avatar_lab/cloud) rồi chọn file <code>best_unet.pth</code> ở trên.</li>
+            <li>Chỉ dùng video của chính bạn hoặc người đã đồng ý.</li>
+          </ol>
+        </details>
+      </div>
+
+      <div class="card">
         <h2>Hiệu ứng âm thanh</h2>
         <div class="form-grid">
           <label class="switch-row"><input type="checkbox" data-key="sfx_enabled"> Tự phát hiệu ứng khi có sự kiện</label>

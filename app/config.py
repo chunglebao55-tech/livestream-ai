@@ -18,6 +18,13 @@ DEFAULT_SETTINGS: dict = {
     "avatar_idle": "",  # ảnh ngậm miệng (link hoặc local:...); trống = nhân vật mặc định
     "avatar_talk": "",  # ảnh há miệng (không bắt buộc)
     "avatar_bounce": 60,  # độ nhún khi nói, 0-100
+    # Avatar người thật (gói GPU riêng, xem avatar_lab/) — phát ra camera ảo
+    "avatar_real_enabled": False,
+    "avatar_real_video": "",  # video mẫu của người dẫn
+    "avatar_real_unet": "",  # mô hình đã fine-tune (best_unet.pth); trống = mô hình gốc
+    "avatar_real_port": 17891,
+    # câu đệm nói ngay khi câu trả lời bình luận còn đang dựng (card yếu dựng chậm hơn thời gian thật)
+    "avatar_fillers": ["Dạ, shop xem liền nha.", "Câu hỏi hay nè, bạn đợi shop xíu nha.", "Dạ, bạn chờ shop một chút nha."],
     "license_key": "",
     "trial_started": 0,
     # Kết nối

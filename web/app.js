@@ -709,3 +709,42 @@ $$(".pickAv").forEach((b) => b.addEventListener("click", async () => {
 }));
 $("[data-key=avatar_bounce]").addEventListener("input", (e) => ($("#bounceVal").textContent = e.target.value));
 $("[data-key=avatar_bounce]").addEventListener("change", save);
+
+// ---------- avatar người thật ----------
+$$(".pickFile").forEach((b) => b.addEventListener("click", async () => {
+  const r = await api.pick_file(b.dataset.kind);
+  if (r && r.ok) { $(`[data-key=${b.dataset.target}]`).value = r.value; await save(); }
+}));
+function arRender(st) {
+  const el = $("#arStatus"), img = $("#arPreview");
+  if (!st) return;
+  if (st.running) {
+    const state = { idle: "đang nghỉ", speaking: "đang nói", rendering: "đang dựng" }[st.state] || st.state || "";
+    el.textContent = `✅ Đang chạy (${state}) · dựng ${st.gen_fps ?? "?"} khung/giây · đã dựng sẵn ${st.cache_items ?? 0} câu · đã nói ${st.spoken ?? 0} · camera: ${st.vcam || "không mở được (cài OBS Studio)"}`;
+    if (img.style.display === "none") { img.src = st.preview; img.style.display = "block"; }
+  } else {
+    img.style.display = "none";
+    img.src = "";
+    el.textContent = st.want ? "⏳ Đang khởi động... (lần đầu với video mới mất vài phút)"
+      : (st.problems && st.problems.length ? "⚠ " + st.problems.join(" ") : "Chưa chạy.");
+  }
+}
+async function arPoll() {
+  try { arRender(await api.avatar_real_status()); } catch (e) { /* bỏ qua */ }
+}
+$("#arStart").addEventListener("click", async () => {
+  await save();
+  const r = await api.avatar_real_start();
+  if (r && !r.ok) toast(r.error); else toast("Đang khởi động avatar người thật...");
+  arPoll();
+});
+$("#arStop").addEventListener("click", async () => { await api.avatar_real_stop(); arPoll(); });
+$("#arPre").addEventListener("click", async () => {
+  const r = await api.avatar_real_prerender();
+  toast(r && r.ok ? `Đang dựng sẵn ${r.count} câu kịch bản (chạy nền).` : (r && r.error) || "Lỗi");
+});
+setInterval(() => { if (api && $("#arStatus").offsetParent) arPoll(); }, 3000);
+$("#arInstall").addEventListener("click", async () => {
+  const r = await api.avatar_real_install();
+  toast(r && r.ok ? "Đã mở trình cài gói Avatar (~12GB, 20–40 phút). Cài xong bấm Khởi động avatar." : (r && r.error) || "Lỗi");
+});

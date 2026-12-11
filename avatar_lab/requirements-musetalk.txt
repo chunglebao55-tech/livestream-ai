@@ -1,0 +1,27 @@
+# Môi trường avatar người thật (MuseTalk 1.5) — Python 3.10.
+# Thứ tự cài (đã thử trên Windows 11 + RTX 3050, xem setup_windows.bat / cloud/setup_and_train.sh):
+#   1) torch==2.0.1 torchvision==0.15.2 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cu118
+#   2) file này
+#   3) openmim, mmengine==0.10.4, mmcv==2.0.1 (wheel của OpenMMLab), chumpy (--no-build-isolation), mmdet==3.1.0, mmpose==1.1.0
+#   4) gỡ opencv-python (mmcv kéo vào) rồi cài lại opencv-contrib-python — hai gói cùng ghi đè thư mục cv2
+#   5) bitsandbytes==0.43.3 --no-deps (bản mới hơn tự nâng torch lên bản không có CUDA 11.8!)
+#   6) numpy==1.23.5 (ép lại lần cuối)
+# Bỏ tensorflow/gradio của bản gốc vì không dùng tới.
+diffusers==0.30.2
+accelerate==0.28.0
+numpy==1.23.5
+tensorboard==2.12.0
+opencv-contrib-python==4.11.0.86
+soundfile==0.12.1
+transformers==4.39.2
+huggingface_hub[hf_xet]==0.30.2
+librosa==0.11.0
+einops==0.8.1
+omegaconf
+ffmpeg-python
+imageio[ffmpeg]
+decord==0.6.0
+mediapipe
+scipy
+edge-tts
+pyvirtualcam

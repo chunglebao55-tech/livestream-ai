@@ -95,7 +95,40 @@ class Api:
         result = self._settings.update(values)
         self._engine.refresh_pin()
         self._engine.apply_overlay()
+        self._engine.avatar_real.configure(result.get("output_main") or "", result.get("output_monitor") or "",
+                                           int(result.get("volume") or 100))
         return result
+
+    # ---------- avatar người thật ----------
+    def avatar_real_status(self):
+        return self._engine.avatar_real.status()
+
+    def avatar_real_start(self):
+        if self._locked():
+            return {"ok": False, "error": "Cần kích hoạt bản quyền để dùng avatar người thật."}
+        return self._engine.avatar_real.start()
+
+    def avatar_real_stop(self):
+        return self._engine.avatar_real.stop()
+
+    def avatar_real_prerender(self):
+        return self._engine.prerender_script()
+
+    def avatar_real_install(self):
+        """Mở cửa sổ cài gói Avatar (Python + PyTorch + trọng số, ~12GB) — chỉ khi người dùng bấm nút."""
+        from app.avatar_real import lab_dir
+        bat = lab_dir() / "setup_windows.bat"
+        if sys.platform != "win32" or not bat.exists():
+            return {"ok": False, "error": f"Không thấy trình cài {bat}"}
+        os.startfile(str(bat))  # noqa: S606 - người dùng bấm nút
+        return {"ok": True}
+
+    def pick_file(self, kind: str):
+        """Chọn video mẫu (kind=video) hoặc file mô hình đã train (kind=model); trả về đường dẫn đầy đủ."""
+        w = self._window_ref.get("w")
+        types = {"video": ("Video (*.mp4;*.mov;*.mkv;*.avi)",), "model": ("Mô hình (*.pth)",)}.get(kind, ("Tất cả (*.*)",))
+        files = w.create_file_dialog(webview.FileDialog.OPEN, file_types=types) if w else None
+        return {"ok": True, "value": str(files[0])} if files else {"ok": False}
 
     # ---------- báo cáo ----------
     def session_report(self):
@@ -398,6 +431,7 @@ def main() -> None:
             pass
 
     window.events.closing += remember_geometry
+    window.events.closing += lambda: engine.avatar_real.stop()
     # Linux: Qt WebEngine được đóng gói sẵn, máy người dùng không cần cài WebKitGTK.
     gui = "qt" if sys.platform.startswith("linux") else None
     webview.start(gui=gui, debug="--debug" in sys.argv)
