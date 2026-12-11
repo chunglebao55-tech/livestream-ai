@@ -1662,3 +1662,34 @@ document.addEventListener("click", async (e) => {
 });
 $$(".nav-item").forEach((b) => b.addEventListener("click", () => { if (b.dataset.page === "sources") { renderAccounts(); renderBoxTaught(); } }));
 setTimeout(() => { try { renderAccounts(); renderBoxTaught(); } catch (e) { /* trang chưa sẵn sàng */ } }, 800);
+
+// ---------- thiết kế giọng ----------
+const VD_PRESETS = [
+  { name: "👧 Nữ trẻ, tươi", voice: "vi-VN-HoaiMyNeural", pitch: 6, rate: 10 },
+  { name: "👩 Nữ trưởng thành, ấm", voice: "vi-VN-HoaiMyNeural", pitch: -6, rate: -5 },
+  { name: "👵 Nữ lớn tuổi, chậm rãi", voice: "vi-VN-HoaiMyNeural", pitch: -14, rate: -12 },
+  { name: "👦 Nam trẻ, năng động", voice: "vi-VN-NamMinhNeural", pitch: 4, rate: 10 },
+  { name: "👨 Nam trung niên, trầm", voice: "vi-VN-NamMinhNeural", pitch: -10, rate: -5 },
+  { name: "👴 Nam lớn tuổi, chậm", voice: "vi-VN-NamMinhNeural", pitch: -16, rate: -12 },
+];
+$("#vdPresets").innerHTML = VD_PRESETS.map((p, i) => `<button class="btn sm ghost" type="button" data-vd="${i}">${p.name}</button>`).join("");
+function vdLabels() {
+  $("#pitchVal").textContent = $("[data-key=voice_pitch]").value;
+  $("#pitch2Val").textContent = $("[data-key=voice2_pitch]").value;
+}
+$("[data-key=voice_pitch]").addEventListener("input", vdLabels);
+$("[data-key=voice2_pitch]").addEventListener("input", vdLabels);
+$("#vdPresets").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-vd]");
+  if (!b) return;
+  const p = VD_PRESETS[+b.dataset.vd];
+  $("#voiceSelect").value = p.voice;
+  $("[data-key=voice_pitch]").value = p.pitch;
+  $("[data-key=rate]").value = p.rate;
+  $("#rateVal").textContent = p.rate;
+  vdLabels();
+  await save();
+  api.test_voice("Chào cả nhà, hôm nay shop có nhiều ưu đãi lắm nha.");
+  toast(`Đã chọn kiểu giọng ${p.name.replace(/^\S+\s/, "")} — đang đọc thử`);
+});
+setTimeout(vdLabels, 600);

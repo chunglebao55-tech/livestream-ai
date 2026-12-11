@@ -500,6 +500,13 @@
           <label>Âm lượng (<span id="volVal">100</span>%)<input type="range" data-key="volume" min="10" max="200" step="10"></label>
           <label>&nbsp;<button class="btn" id="testVoice" type="button">▶ Nghe thử</button></label>
         </div>
+        <h3 class="sub-h">🎚️ Thiết kế giọng</h3>
+        <p class="hint">Chọn kiểu người đọc theo giới tính và độ tuổi: app chọn giọng gốc, chỉnh cao độ và tốc độ, rồi bạn chỉnh thêm bằng thanh trượt. Áp dụng cho giọng Edge (giọng nhân bản offline giữ nguyên giọng thật).</p>
+        <div class="vd-grid" id="vdPresets"></div>
+        <div class="form-grid" style="margin-top:8px">
+          <label>Cao độ giọng chính (<span id="pitchVal">0</span> Hz)<input type="range" data-key="voice_pitch" min="-40" max="40" step="2"></label>
+          <label>Cao độ giọng người phụ (<span id="pitch2Val">0</span> Hz)<input type="range" data-key="voice2_pitch" min="-40" max="40" step="2"></label>
+        </div>
         <h3 class="sub-h">🔤 Từ thay thế khi đọc</h3>
         <p class="hint">Đổi từ/cụm từ trước khi đọc thành tiếng (cả trả lời bình luận, đọc tay và kịch bản): sửa chữ giọng đọc đọc sai (<code>ship cod</code> → <code>giao hàng thu tiền</code>) hoặc né từ dễ bị sàn hạn chế. Chỉ thay nguyên từ, không phân biệt hoa thường. Chữ hiện trên màn hình/phụ đề giữ nguyên.</p>
         <div class="rep-add">

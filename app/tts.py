@@ -46,13 +46,31 @@ def _active_replacements() -> list[tuple[str, str]]:
     return sorted(reps, key=lambda x: -len(x[0]))  # cụm dài trước ("điếu rút" trước "điếu")
 
 
+def _pitches() -> tuple[int, int]:
+    if _settings is None:
+        return 0, 0
+    return (max(-40, min(40, int(_settings.get("voice_pitch") or 0))),
+            max(-40, min(40, int(_settings.get("voice2_pitch") or 0))))
+
+
+def pitch_for(voice: str) -> int:
+    """Cao độ đã thiết kế cho giọng này (giọng người phụ dùng voice2_pitch)."""
+    if _settings is None:
+        return 0
+    p1, p2 = _pitches()
+    if voice and voice == _settings.get("voice2") and voice != _settings.get("voice"):
+        return p2
+    return p1
+
+
 def replacement_sig() -> str:
-    """Đổi bảng từ thay thế -> đổi khóa câu đã dựng (đọc lại cho đúng)."""
+    """Đổi bảng từ thay thế / cao độ giọng -> đổi khóa câu đã dựng (đọc lại cho đúng)."""
     reps = _active_replacements()
-    if not reps:
+    pit = _pitches()
+    if not reps and not any(pit):
         return ""
     import hashlib
-    return hashlib.sha1(repr(reps).encode("utf-8")).hexdigest()[:8]
+    return hashlib.sha1(repr((reps, pit) if any(pit) else reps).encode("utf-8")).hexdigest()[:8]
 
 
 def apply_replacements(text: str) -> str:
@@ -85,6 +103,7 @@ async def synthesize(text: str, voice: str, rate: int = 0, volume: int = 100, re
         voice = VOICES[0]["id"]
     rate = max(-50, min(50, int(rate)))
     vol = max(-100, min(100, int(volume) - 100))
+    pitch = pitch_for(voice)
     for attempt in range(retries):
         try:
             communicate = edge_tts.Communicate(
@@ -92,6 +111,7 @@ async def synthesize(text: str, voice: str, rate: int = 0, volume: int = 100, re
                 voice or VOICES[0]["id"],
                 rate=f"{rate:+d}%",
                 volume=f"{vol:+d}%",
+                pitch=f"{pitch:+d}Hz",
             )
             audio = bytearray()
             async for chunk in communicate.stream():

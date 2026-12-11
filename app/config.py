@@ -85,6 +85,8 @@ DEFAULT_SETTINGS: dict = {
     "voice": "vi-VN-HoaiMyNeural",
     "voice2": "",  # giọng người phụ live (Live đôi)
     # Từ thay thế trước khi đọc: [{from, to, note, on}] — sửa cách đọc, né từ bị sàn hạn chế
+    "voice_pitch": 0,  # cao độ giọng chính (Hz, -40..+40) — thiết kế giọng theo giới tính/tuổi (giọng Edge)
+    "voice2_pitch": 0,  # cao độ giọng người phụ live
     "tts_replacements": [],
     # Luật nội dung (app/policy.py)
     "live_platform": "tiktok",  # tiktok | shopee | facebook — tên sàn cho biến {san}; mỗi sàn giữ dữ liệu riêng
