@@ -35,7 +35,7 @@ import cv2
 import numpy as np
 
 from .evaluate import avatar_home, find_ffmpeg
-from .render import Compositor, Renderer
+from .render import Compositor, Renderer, pipeline
 
 FPS = 25
 XFADE = 5  # số khung hòa trộn khi chuyển từ trạng thái nghỉ sang câu nói
@@ -172,6 +172,7 @@ class AvatarService:
         tag = f"{Path(unet).stem}_{Path(unet).stat().st_size}_{int(Path(unet).stat().st_mtime)}" if unet else "base"
         self.cache_dir = avatar_home() / "cache" / f"{self.av.dir.name}_{tag}"
         self.cache_dir.mkdir(parents=True, exist_ok=True)
+        self.idle_gen = self._idle_generated()
         self.jobs: queue.PriorityQueue = queue.PriorityQueue()
         self.play_q: queue.Queue = queue.Queue()
         self.k = 0  # bộ đếm khung nghỉ (chỉ số gốc = pingpong(k))
@@ -196,14 +197,44 @@ class AvatarService:
 
     def _load_idle(self) -> list[bytes]:
         """Khung nghỉ giữ sẵn dạng JPEG trong RAM (giải mã ~8ms thay vì đọc PNG 1080p ~30ms) -> giữ đều 25 khung/giây."""
-        d = self.av.dir / "idle_jpg"
-        d.mkdir(exist_ok=True)
-        out = []
-        for j, pth in enumerate(self.av.paths):
-            q = d / f"{j:06d}.jpg"
-            if not q.exists():
-                cv2.imwrite(str(q), cv2.imread(str(pth)), [cv2.IMWRITE_JPEG_QUALITY, 95])
-            out.append(q.read_bytes())
+        return [self.av.jpg_path(j).read_bytes() for j in range(self.av.n)]
+
+    def _idle_generated(self) -> list[bytes] | None:
+        """Video gốc phần lớn đang NÓI (thường gặp: khách quay mình nói để train) -> nếu phát nguyên làm trạng thái nghỉ,
+        người xem thấy miệng mấp máy mà không có tiếng. Khi đó dựng 1 lần cả vòng nghỉ (pingpong 2n khung) bằng chính
+        mô hình với âm thanh IM LẶNG: miệng ngậm tự nhiên, mắt/đầu/tay vẫn là cử động thật. Lưu lại dùng mãi."""
+        closed = float(np.mean(self.av.src_closed))
+        if closed >= 0.6:
+            return None  # video gốc đa số ngậm miệng -> dùng thẳng làm trạng thái nghỉ
+        d = self.cache_dir / "idle_loop"
+        total = 2 * self.n_src
+        if (d / "done").exists():
+            return [(d / f"{i:06d}.jpg").read_bytes() for i in range(total)]
+        self.log(f"Video gốc đang nói ({1 - closed:.0%} khung hở miệng) -> dựng vòng nghỉ ngậm miệng {total} khung "
+                 f"(làm 1 lần, ~{total / 7 / 60:.0f} phút trên RTX 3050)...")
+        d.mkdir(parents=True, exist_ok=True)
+        import soundfile as sf
+        silent = d / "silent.wav"
+        sf.write(str(silent), np.zeros(int(16000 * (total / FPS + 0.5)), np.float32), 16000)
+        out, t0 = [], time.perf_counter()
+
+        def job(i, face):
+            if i >= total:
+                return None
+            b = cv2.imencode(".jpg", self.comp.compose(i, face, 1.0), [cv2.IMWRITE_JPEG_QUALITY, 94])[1].tobytes()
+            (d / f"{i:06d}.jpg").write_bytes(b)
+            return b
+
+        for i, b in enumerate(pipeline(enumerate(self.r.faces(str(silent), self.av, offset=0)), job, workers=3)):
+            if b is None:
+                break
+            out.append(b)
+            if i and i % 200 == 0:
+                self.log(f"  vòng nghỉ {i}/{total} ({i / (time.perf_counter() - t0):.1f} khung/s)")
+        if len(out) < total:
+            self.log("Dựng vòng nghỉ không đủ khung — dùng video gốc.")
+            return None
+        (d / "done").write_text("ok", encoding="utf-8")
         return out
 
     def src_frame(self, j: int) -> np.ndarray:
@@ -233,12 +264,21 @@ class AvatarService:
         try:
             for attempt in range(3):
                 try:
-                    for i, face in enumerate(self.r.faces(clip.audio, self.av, offset=clip.offset)):
-                        if i < len(clip.frames):  # thử lại sau tràn VRAM: bỏ qua khung đã có
-                            continue
+                    have = len(clip.frames)  # thử lại sau tràn VRAM: bỏ qua khung đã có
+
+                    def job(i, face):
+                        if i < have:
+                            return None
                         g = float(gates[i]) if i < len(gates) else 1.0
                         frame = self.comp.compose(clip.offset + i, face, g)
-                        clip.frames.append(cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 93])[1].tobytes())
+                        return frame, cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 93])[1].tobytes()
+
+                    faces = enumerate(self.r.faces(clip.audio, self.av, offset=clip.offset))
+                    for res in pipeline(faces, job, workers=3):
+                        if res is None:
+                            continue
+                        frame, jpg = res
+                        clip.frames.append(jpg)
                         if writer:
                             writer.stdin.write(frame.tobytes())
                         el = time.perf_counter() - t0
@@ -332,7 +372,10 @@ class AvatarService:
 
     # ---------- phát ----------
     def idle_frame(self) -> np.ndarray:
-        f = self.src_frame(pingpong(self.k, self.n_src))
+        if self.idle_gen:  # vòng nghỉ đã dựng: khung k ứng đúng khung gốc pingpong(k)
+            f = cv2.imdecode(np.frombuffer(self.idle_gen[self.k % len(self.idle_gen)], np.uint8), cv2.IMREAD_COLOR)
+        else:
+            f = self.src_frame(pingpong(self.k, self.n_src))
         self.k += 1
         return f
 
@@ -407,7 +450,9 @@ class AvatarService:
             if i != last_i:
                 f = None if clip.failed else clip.frame(i)
                 if f is None:  # dựng chưa kịp / lỗi: phát khung gốc tương ứng (giữ tiếng, không đứng hình)
-                    f = self.src_frame(pingpong(clip.offset + i, self.n_src))
+                    k = clip.offset + i
+                    f = (cv2.imdecode(np.frombuffer(self.idle_gen[k % len(self.idle_gen)], np.uint8), cv2.IMREAD_COLOR)
+                         if self.idle_gen else self.src_frame(pingpong(k, self.n_src)))
                 if i < XFADE and prev is not None and prev.shape == f.shape:
                     a = (i + 1) / (XFADE + 1)
                     f = cv2.addWeighted(prev, 1 - a, f, a, 0)

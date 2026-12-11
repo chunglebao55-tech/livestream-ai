@@ -113,8 +113,18 @@ cả quy trình. Chưa đủ realtime 25 khung/s → dựng sẵn các câu kị
 - Nút **Cài gói Avatar** chạy `setup_windows.bat`: tự tải uv (Python), ffmpeg, mã MuseTalk, PyTorch, trọng số (~12GB)
   — khách không cần cài Python/Git/CUDA.
 
-Đo trên RTX 3050 6GB (video mẫu 576×768): khởi động 43s; câu đã dựng sẵn phát ngay; câu 13,7s dựng tức thời mất 68s
-(~5 khung/s); tiến trình bị tắt → tự chạy lại sau 23s.
+- **Video mẫu đang nói** (thường gặp: khách quay mình nói để train): nếu phát nguyên làm trạng thái nghỉ thì miệng mấp máy
+  mà không có tiếng → dịch vụ tự dựng 1 lần cả vòng nghỉ bằng mô hình với âm thanh im lặng (miệng ngậm, mắt/đầu/tay thật).
+- GPU sinh mặt và CPU ghép ảnh chạy **song song** (3 luồng ghép); mặt nạ ghép mỗi khung gốc tính 1 lần rồi lưu;
+  khung gốc đọc từ bộ đệm JPEG; các phép tần số thấp tính ở 1/4 độ phân giải.
+
+Đo trên RTX 3050 6GB, video người dẫn 1080×1920: dựng 6,7 khung/s (trước tối ưu 1,6); lần đầu khởi động 149s
+(chuẩn bị mặt + vòng nghỉ 1000 khung), các lần sau ~30s; câu đã dựng sẵn phát ngay; câu 13,7s dựng tức thời mất ~50s;
+tiến trình bị tắt → tự chạy lại sau ~30s.
+
+**Bắt buộc với video dùng để TRAIN**: phải thu được giọng nói khớp khẩu hình. `check_video` có mục
+"Giọng nói khớp cử động miệng" (giọng phải to hơn ≥ 6 dB khi mở miệng so với khi ngậm) — video chỉ có hình
+(micro tắt, mấp máy môi) vẫn dùng làm khuôn mặt avatar được nhưng KHÔNG được đem train (mô hình sẽ học sai).
 
 ## Phần cứng & xử lý lỗi
 

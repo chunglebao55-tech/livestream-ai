@@ -49,6 +49,7 @@ def main(argv=None):
     cap = cv2.VideoCapture(args.video)
     tr = FaceTracker()
     faces, yaw, pitch, blur, light, ap_list, found, idx = [], [], [], [], [], [], 0, 0
+    ap_idx = []  # khung tương ứng của từng giá trị độ mở môi (để so với tiếng)
     total = 0
     while True:
         ok, f = cap.read()
@@ -73,6 +74,7 @@ def main(argv=None):
                     light.append(float(roi.mean()))
                 up, lo = lm[[82, 13, 312]], lm[[87, 14, 317]]
                 ap_list.append(float(np.mean(np.linalg.norm(up - lo, axis=1)) / eye))
+                ap_idx.append(idx)
         idx += 1
     cap.release()
     sampled = max(1, math.ceil(total / args.step))
@@ -107,6 +109,20 @@ def main(argv=None):
         noise = np.percentile(env, 10)
         speech_db = np.percentile(env[sp], 50) if sp.any() else -100
         add(sp.mean() >= 0.5, "Thời lượng có tiếng nói", f"{sp.mean():.0%}", "Nói liên tục hơn (≥ 50% thời lượng).")
+        # giọng có thật sự khớp cử động miệng? (bắt lỗi micro tắt / chỉ mấp máy môi / tiếng bị thay)
+        if ap_list:
+            from scipy.signal import butter, sosfiltfilt
+            band = sosfiltfilt(butter(6, [250, 3500], btype="band", fs=16000, output="sos"), audio)
+            hop = int(16000 / (fps or 25))
+            bdb = np.array([20 * np.log10(np.sqrt(np.mean(band[k * hop:(k + 1) * hop] ** 2)) + 1e-9)
+                            if (k + 1) * hop <= len(band) else np.nan for k in ap_idx])
+            apa = np.array(ap_list)
+            op, cl = np.isfinite(bdb) & (apa > 0.05), np.isfinite(bdb) & (apa < 0.015)
+            gap = float(np.median(bdb[op]) - np.median(bdb[cl])) if op.sum() > 10 and cl.sum() > 10 else float("nan")
+            add(np.isfinite(gap) and gap >= 6, "Giọng nói khớp cử động miệng",
+                f"giọng to hơn {gap:.1f} dB khi mở miệng so với khi ngậm" if np.isfinite(gap) else "không đủ dữ liệu",
+                "Video có hình đang nói nhưng KHÔNG thu được giọng (micro tắt? chỉ mấp máy môi?). Quay lại có tiếng — "
+                "video này chỉ dùng làm khuôn mặt avatar, không dùng để train được.")
         add(speech_db - noise >= 20, "Tiếng rõ, ít ồn", f"tiếng nói cao hơn nền {speech_db - noise:.0f} dB",
             "Tắt quạt/điều hòa, dùng micro cài áo.")
     else:

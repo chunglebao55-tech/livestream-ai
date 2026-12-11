@@ -140,7 +140,8 @@ class AvatarReal:
                 self.log("Avatar người thật đã sẵn sàng — chọn camera 'OBS Virtual Camera' trong TikTok Live Studio/OBS.",
                          "success")
             elif line.startswith(("Camera ảo", "Không mở được camera", "Tách khung", "Dò khuôn mặt", "Mã hóa",
-                                  "Tạo mặt nạ", "Avatar sẵn sàng", "Tràn VRAM")):
+                                  "Tạo mặt nạ", "Avatar sẵn sàng", "Tràn VRAM", "Video gốc đang nói",
+                                  "vòng nghỉ", "Dựng vòng nghỉ")):
                 self.log("Avatar: " + line)
             elif "Error" in line or "error" in line[:40]:
                 self.last_error = line[-300:]

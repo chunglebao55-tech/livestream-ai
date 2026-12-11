@@ -80,15 +80,26 @@ def duration(path: Path) -> float:
 
 
 # ---------------- 1. chuẩn bị dữ liệu ----------------
-def prepare(video: str, work: Path, clip_s: float = 10.0, holdout_s: float = 10.0):
+def prepare(video: str | list[str], work: Path, clip_s: float = 10.0, holdout_s: float = 10.0):
     work.mkdir(parents=True, exist_ok=True)
     clips, meta = work / "dataset" / "clips", work / "dataset" / "meta"
     for d in (clips, meta):
         d.mkdir(parents=True, exist_ok=True)
+    videos = [video] if isinstance(video, str) else list(video)
     full = work / "full25.mp4"
-    if not full.exists():  # 25fps, gần như không mất chất lượng, tiếng 16k mono
-        ffmpeg("-i", video, "-r", "25", "-c:v", "libx264", "-crf", "12", "-preset", "slow", "-pix_fmt", "yuv420p",
-               "-c:a", "aac", "-b:a", "192k", "-ar", "16000", "-ac", "1", full)
+    if not full.exists():  # 25fps, gần như không mất chất lượng, tiếng 16k mono; nhiều video -> nối lại
+        parts = []
+        for k, v in enumerate(videos):
+            part = work / f"part{k:02d}.mp4" if len(videos) > 1 else full
+            ffmpeg("-i", v, "-vf", "fps=25", "-c:v", "libx264", "-crf", "12", "-preset", "slow", "-pix_fmt", "yuv420p",
+                   "-c:a", "aac", "-b:a", "192k", "-ar", "16000", "-ac", "1", part)
+            parts.append(part)
+        if len(parts) > 1:
+            lst = work / "parts.txt"
+            lst.write_text("".join(f"file '{q.name}'\n" for q in parts), encoding="utf-8")
+            ffmpeg("-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", full)
+            for q in parts:
+                q.unlink()
     dur = duration(full)
     hold = min(max(holdout_s, dur * 0.15), dur * 0.3)
     train_end = dur - hold
@@ -117,7 +128,7 @@ def prepare(video: str, work: Path, clip_s: float = 10.0, holdout_s: float = 10.
     # FaceDataset của MuseTalk bỏ qua dòng đầu của file danh sách -> luôn ghi dòng tiêu đề
     (work / "dataset" / "train.txt").write_text("file\n" + "".join(f"{n}.json\n" for n in valid), encoding="utf-8")
     (work / "dataset" / "val.txt").write_text("file\n" + f"{valid[-1]}.json\n", encoding="utf-8")
-    info = {"video": str(Path(video).resolve()), "duration": dur, "train_seconds": train_end, "holdout_seconds": hold,
+    info = {"video": [str(Path(v).resolve()) for v in videos], "duration": dur, "train_seconds": train_end, "holdout_seconds": hold,
             "clips": names, "valid_clips": valid}
     (work / "prepare.json").write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"Dữ liệu: {len(valid)}/{len(names)} clip hợp lệ, train {train_end:.0f}s, giữ lại {hold:.0f}s để chấm.")
@@ -322,7 +333,7 @@ def select(work: Path):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=["prepare", "train", "select", "all"])
-    ap.add_argument("--video")
+    ap.add_argument("--video", nargs="+", help="1 hoặc nhiều video của cùng người (nối lại để train)")
     ap.add_argument("--work", required=True)
     ap.add_argument("--stages", default="AB")
     ap.add_argument("--profile", type=int, help="ép dùng cấu hình số N trong PROFILES")
@@ -341,7 +352,7 @@ def main(argv=None):
     if args.cmd in ("prepare", "all"):
         if not args.video:
             raise SystemExit("cần --video")
-        prepare(str(Path(args.video).resolve()), work)
+        prepare([str(Path(v).resolve()) for v in args.video], work)
     if args.cmd in ("train", "all"):
         train(work, args.stages, args.profile)
     if args.cmd in ("select", "all"):

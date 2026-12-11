@@ -98,8 +98,82 @@ def safe_crop(img, box):
     return img[y1:y2, x1:x2].copy()
 
 
+def pipeline(items, fn, workers: int = 3, maxq: int = 24):
+    """GPU sinh mặt (items) và CPU ghép ảnh (fn) chạy song song, trả kết quả ĐÚNG THỨ TỰ, từng cái một.
+
+    items: iterator (i, face); fn(i, face) -> kết quả. OpenCV/numpy nhả GIL nên nhiều luồng ghép chạy thật sự song song.
+    """
+    import queue
+    import threading
+    q_in: queue.Queue = queue.Queue(maxsize=maxq)
+    done: dict[int, object] = {}
+    cond = threading.Condition()
+    err: list[BaseException] = []
+    END = object()
+
+    def produce():
+        try:
+            for it in items:
+                q_in.put(it)
+        except BaseException as e:  # noqa: BLE001 - chuyển lỗi (vd tràn VRAM) về luồng chính
+            err.append(e)
+        finally:
+            for _ in range(workers):
+                q_in.put(END)
+
+    def work():
+        while True:
+            it = q_in.get()
+            if it is END:
+                break
+            try:
+                r = fn(*it)
+            except BaseException as e:  # noqa: BLE001
+                err.append(e)
+                r = None
+            with cond:
+                done[it[0]] = r
+                cond.notify_all()
+        with cond:
+            done[-1] = done.get(-1, 0) + 1  # số luồng ghép đã xong
+            cond.notify_all()
+
+    ths = [threading.Thread(target=produce, daemon=True)] + [threading.Thread(target=work, daemon=True)
+                                                             for _ in range(workers)]
+    for t in ths:
+        t.start()
+    k = 0
+    while True:
+        with cond:
+            while k not in done and done.get(-1, 0) < workers and not err:
+                cond.wait(0.5)
+            if err:
+                raise err[0]
+            if k not in done:
+                break  # hết
+            r = done.pop(k)
+        yield r
+        k += 1
+
+
+def lowpass(img: np.ndarray, sigma: float, scale: int = 4) -> np.ndarray:
+    """Gaussian tần số thấp tính ở 1/scale độ phân giải rồi phóng lại: nhanh ~16 lần, sai khác không đáng kể khi sigma lớn."""
+    if sigma < 6:
+        return cv2.GaussianBlur(img, (0, 0), sigma)
+    h, w = img.shape[:2]
+    small = cv2.resize(img, (max(1, w // scale), max(1, h // scale)), interpolation=cv2.INTER_AREA)
+    small = cv2.GaussianBlur(small, (0, 0), sigma / scale)
+    return cv2.resize(small, (w, h), interpolation=cv2.INTER_LINEAR)
+
+
 def paste(img, patch, box, alpha):
     """Ghép patch vào img tại box (cho phép box tràn ra ngoài ảnh) với mặt nạ alpha 0..1."""
+    nz = cv2.findNonZero((alpha > 1e-3).astype(np.uint8))
+    if nz is None:
+        return img
+    bx, by, bw, bh = cv2.boundingRect(nz)  # chỉ xử lý phần có mặt nạ (nửa dưới mặt) -> nhanh gấp đôi
+    patch, alpha = patch[by:by + bh, bx:bx + bw], alpha[by:by + bh, bx:bx + bw]
+    box = (box[0] + bx, box[1] + by, box[0] + bx + bw, box[1] + by + bh)
     h, w = img.shape[:2]
     x1, y1, x2, y2 = box
     sx1, sy1 = max(0, -x1), max(0, -y1)
@@ -128,6 +202,19 @@ class Avatar:
 
     def frame_paths(self) -> list[Path]:
         return sorted((self.dir / "frames").glob("*.png"))
+
+    def jpg_path(self, j: int) -> Path:
+        """Bản JPEG chất lượng cao của khung gốc j (tạo khi cần lần đầu)."""
+        q = self.dir / "frames_jpg" / f"{j:06d}.jpg"
+        if not q.exists():
+            q.parent.mkdir(exist_ok=True)
+            tmp = q.with_suffix(".tmp.jpg")
+            cv2.imwrite(str(tmp), cv2.imread(str(self.paths[j])), [cv2.IMWRITE_JPEG_QUALITY, 95])
+            tmp.replace(q)
+        return q
+
+    def frame(self, j: int) -> np.ndarray:
+        return cv2.imread(str(self.jpg_path(j)))
 
     def prepare(self, vae, fp, parsing_mode="jaw", log=print):
         import torch
@@ -246,7 +333,23 @@ class Compositor:
         return self._mask_cache[j]
 
     def blend_mask(self, j: int, cb, box, large=None) -> np.ndarray:
-        """Mặt nạ alpha (float 0..1) trong hệ tọa độ vùng lớn cb."""
+        """Mặt nạ alpha (float 0..1) trong hệ tọa độ vùng lớn cb. Chế độ pro: chỉ phụ thuộc khung gốc j -> lưu đĩa."""
+        if self.mode == "pro":
+            q = self.a.dir / "masks_blend" / f"{j:06d}.png"
+            size = cb[2] - cb[0]
+            if q.exists():
+                m = cv2.imread(str(q), cv2.IMREAD_GRAYSCALE)
+                if m is not None and m.shape[0] == size:
+                    return m.astype(np.float32) / 255
+            m = self._blend_mask(j, cb, box, large)
+            q.parent.mkdir(exist_ok=True)
+            tmp = q.with_suffix(".tmp.png")
+            cv2.imwrite(str(tmp), np.round(m * 255).astype(np.uint8))
+            tmp.replace(q)
+            return m
+        return self._blend_mask(j, cb, box, large)
+
+    def _blend_mask(self, j: int, cb, box, large=None) -> np.ndarray:
         size = cb[2] - cb[0]
         if self.mode != "pro" and self.fp is not None and large is not None:
             from PIL import Image
@@ -287,7 +390,7 @@ class Compositor:
         n = self.a.n
         k = i % (2 * n)
         j = k if k < n else 2 * n - 1 - k
-        frame = cv2.imread(str(self.a.paths[j]))
+        frame = self.a.frame(j)
         h, w = frame.shape[:2]
         if gate < 1 and not self.a.src_closed[j]:
             gate = 1.0  # khung gốc đang hở miệng (cười, nói) -> không dùng làm trạng thái nghỉ
@@ -310,14 +413,14 @@ class Compositor:
 
     def mouth_region(self, j: int, origin, shape) -> np.ndarray:
         """Vùng miệng-cằm (0..1) nơi hình dạng được phép khác gốc: không chép ánh sáng/hạt chi tiết vào đây."""
-        lm = self.a.lms[j] - np.array(origin, np.float32)
-        lips = lm[48:68]
-        m = np.zeros(shape, np.float32)
-        hull = cv2.convexHull(np.round(lips).astype(np.int32))
-        cv2.fillConvexPoly(m, hull, 1.0)
+        sc = 4  # tính ở 1/4 độ phân giải (giãn bằng nhân elip lớn rất chậm ở 1080p)
+        lips = (self.a.lms[j] - np.array(origin, np.float32))[48:68]
         w = lips[:, 0].max() - lips[:, 0].min()
-        m = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(w * 0.35) | 1, int(w * 0.6) | 1)))
-        return cv2.GaussianBlur(m, (0, 0), max(1.0, w * 0.12))
+        m = np.zeros((shape[0] // sc + 1, shape[1] // sc + 1), np.float32)
+        cv2.fillConvexPoly(m, cv2.convexHull(np.round(lips / sc).astype(np.int32)), 1.0)
+        m = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(w * 0.35 / sc) | 1, int(w * 0.6 / sc) | 1)))
+        m = cv2.GaussianBlur(m, (0, 0), max(0.5, w * 0.12 / sc))
+        return cv2.resize(m, (shape[1], shape[0]), interpolation=cv2.INTER_LINEAR)
 
     def match_light_grain(self, face: np.ndarray, orig: np.ndarray, j: int, origin) -> np.ndarray:
         f = face.astype(np.float32)
@@ -326,19 +429,21 @@ class Compositor:
         skin = (1 - mouth)[..., None]
         # 1) ánh sáng tần số thấp: lấy từ khung gốc ở vùng da, giữ nguyên ở vùng miệng
         sig = max(2.0, face.shape[1] * 0.06)
-        lf_o, lf_f = cv2.GaussianBlur(o, (0, 0), sig), cv2.GaussianBlur(f, (0, 0), sig)
-        f = f + self.light * skin * (lf_o - lf_f)
+        f = f + self.light * skin * (lowpass(o, sig) - lowpass(f, sig))
         # 2) nhiễu hạt: VAE làm mịn mất hạt -> bơm lại hạt thật của camera (vùng da) / hạt giả cùng độ lớn (vùng miệng)
         if self.grain > 0:
-            hp_o = o - cv2.GaussianBlur(o, (0, 0), 1.0)
-            hp_f = f - cv2.GaussianBlur(f, (0, 0), 1.0)
-            s_o = float(np.std(hp_o[skin[..., 0] > 0.5])) if (skin > 0.5).any() else float(np.std(hp_o))
-            s_f = float(np.std(hp_f[skin[..., 0] > 0.5])) if (skin > 0.5).any() else float(np.std(hp_f))
+            lum = np.array([0.114, 0.587, 0.299], np.float32)  # BGR -> độ sáng; hạt camera chủ yếu ở kênh sáng
+            go, gf = o @ lum, f @ lum
+            hp_o = go - cv2.GaussianBlur(go, (0, 0), 1.0)
+            hp_f = gf - cv2.GaussianBlur(gf, (0, 0), 1.0)
+            sk = skin[..., 0] > 0.5
+            s_o = float(np.std(hp_o[sk])) if sk.any() else float(np.std(hp_o))
+            s_f = float(np.std(hp_f[sk])) if sk.any() else float(np.std(hp_f))
             add = np.sqrt(max(0.0, s_o ** 2 - s_f ** 2))
             if add > 0.05 and s_o > 1e-3:
                 real = np.clip(hp_o, -2.5 * s_o, 2.5 * s_o) * (add / s_o)  # cắt đỉnh để không chép nét cạnh cũ
-                fake = np.random.normal(0, add, face.shape[:2]).astype(np.float32)[..., None]
-                f = f + self.grain * (skin * real + (1 - skin) * fake)
+                fake = np.random.normal(0, add, face.shape[:2]).astype(np.float32)
+                f = f + self.grain * (skin[..., 0] * real + (1 - skin[..., 0]) * fake)[..., None]
         return np.clip(f, 0, 255).astype(np.uint8)
 
 
@@ -464,15 +569,15 @@ class Renderer:
         pro = mode == "pro"
         n_est = int(self.audio_len(audio) * 25)
         gates = self.silence_gate(audio, n_est) if (pro and gate) else None
-        for i, face in enumerate(self.faces(audio, av, temporal=temporal if pro else 0)):
-            t1 = time.perf_counter()
-            t_gen += t1 - t
+        def job(i, face):
             g = float(gates[i]) if gates is not None and i < len(gates) else 1.0
-            frame = comp.compose(i, face, g)
+            return comp.compose(i, face, g)
+
+        faces = enumerate(self.faces(audio, av, temporal=temporal if pro else 0))
+        for frame in pipeline(faces, job, workers=3):
             enc.stdin.write(frame.tobytes())
-            t = time.perf_counter()
-            t_comp += t - t1
             n += 1
+        t_gen = t_comp = (time.perf_counter() - t) / 2  # chạy song song: chỉ còn tổng thời gian có ý nghĩa
         enc.stdin.close()
         enc.wait()
         subprocess.run([find_ffmpeg(), "-v", "error", "-y", "-i", tmp, "-i", audio, "-map", "0:v", "-map", "1:a",

@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Fine-tune avatar trên máy thuê GPU Linux (RunPod / Vast.ai / Lambda / Colab Pro...).
 # Cần: GPU ≥ 24GB (khuyên 48–80GB), CUDA driver ≥ 11.8, Python 3.10, ~40GB đĩa.
-#   bash cloud/setup_and_train.sh /workspace/quay_mau.mp4 [ten_avatar]
+#   bash cloud/setup_and_train.sh ten_avatar /workspace/quay_mau1.mp4 [/workspace/quay_mau2.mp4 ...]
 # Xong: tải về  $AVATAR_HOME/runs/<ten>/best_unet.pth  (+ select.json, thư mục select/ chứa video + báo cáo chấm điểm)
 set -euo pipefail
-VIDEO=$(readlink -f "${1:?Dùng: bash cloud/setup_and_train.sh /duong/dan/quay_mau.mp4 [ten]}")
-NAME=${2:-avatar}
+NAME=${1:?Dùng: bash cloud/setup_and_train.sh ten_avatar video1.mp4 [video2.mp4 ...]}
+shift
+VIDEOS=()
+for v in "$@"; do VIDEOS+=("$(readlink -f "$v")"); done
+[ ${#VIDEOS[@]} -gt 0 ] || { echo "Thiếu video"; exit 1; }
 LAB=$(cd "$(dirname "$0")/.." && pwd)
 export AVATAR_HOME=${AVATAR_HOME:-$HOME/LivestreamAI-Avatar}
 MUSETALK_COMMIT=c7513c27150a86d8c11222a5058940269fd06196   # bản đã kiểm tra
@@ -34,7 +37,9 @@ python -c "import torch; assert torch.cuda.is_available(); print('GPU:', torch.c
 
 cd "$LAB"
 python -m lab.download_weights --musetalk "$AVATAR_HOME/MuseTalk"
-python -m lab.check_video --video "$VIDEO" || echo "!!! Video mẫu chưa đạt chuẩn (xem dòng SỬA ở trên) — vẫn train nhưng kết quả có thể kém."
-python -m lab.finetune all --video "$VIDEO" --work "$AVATAR_HOME/runs/$NAME"
+for v in "${VIDEOS[@]}"; do
+  python -m lab.check_video --video "$v" || echo "!!! $v chưa đạt chuẩn (xem dòng SỬA ở trên) — vẫn train nhưng kết quả có thể kém."
+done
+python -m lab.finetune all --video "${VIDEOS[@]}" --work "$AVATAR_HOME/runs/$NAME"
 echo
 echo "XONG. Tải về máy: $AVATAR_HOME/runs/$NAME/best_unet.pth  và  $AVATAR_HOME/runs/$NAME/select.json"
