@@ -564,7 +564,18 @@ class Renderer:
         size = int(np.ceil(max((boxes[:, 2] - boxes[:, 0]).max(), (boxes[:, 3] - boxes[:, 1]).max()) / 32) * 32)
         size = max(256, min(1024, size))
         if self._sr is None or self._sr.out != size or abs(self._sr.strength - self.sharp) > 1e-6:
-            from .sharpen import Sharpener
+            from .sharpen import WEIGHTS, Sharpener
+            w = musetalk_dir() / WEIGHTS
+            if not w.exists():  # gói Avatar cài từ bản cũ: tự tải mô hình làm nét (~5MB)
+                try:
+                    from .download_weights import URLS, fetch
+                    url = next(u for u, rel in URLS if rel == WEIGHTS)
+                    self.log("Tải mô hình làm nét miệng (~5MB)...")
+                    fetch(url, w)
+                except Exception as e:  # noqa: BLE001 - không có mạng: chạy tiếp không làm nét
+                    self.log(f"Không tải được mô hình làm nét ({e}) — tạm tắt làm nét.")
+                    self.sharp = 0.0
+                    return None
             self._sr = Sharpener(musetalk_dir(), self.device, self.dtype, strength=self.sharp, out=size)
         return self._sr
 

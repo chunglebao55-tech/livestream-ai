@@ -54,13 +54,17 @@ def main(argv=None):
         if dest.exists() and dest.stat().st_size > 0:
             print("có rồi:", rel)
             continue
-        dest.parent.mkdir(parents=True, exist_ok=True)
         print("tải:", url, flush=True)
-        tmp = dest.with_suffix(".part")
-        with urllib.request.urlopen(url, timeout=60) as r, open(tmp, "wb") as f:
-            shutil.copyfileobj(r, f)
-        tmp.replace(dest)
+        fetch(url, dest)
     print("WEIGHTS_OK")
+
+
+def fetch(url: str, dest: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(".part")
+    with urllib.request.urlopen(url, timeout=60) as r, open(tmp, "wb") as f:
+        shutil.copyfileobj(r, f)
+    tmp.replace(dest)
 
 
 if __name__ == "__main__":
