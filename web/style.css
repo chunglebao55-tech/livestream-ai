@@ -419,3 +419,12 @@ details.seg-row > summary::-webkit-details-marker { display: none; }
 .ban-row .del { background: transparent; border: 1px solid var(--border); color: var(--muted); border-radius: 8px; width: 32px; height: 32px; cursor: pointer; }
 .ban-row .del:hover { color: var(--err); border-color: var(--err); }
 #qaGeneral, .pg-tools textarea { width: 100%; box-sizing: border-box; }
+
+/* ---------- tài khoản trình duyệt / giỏ live ---------- */
+.acc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.acc-card { background: var(--panel2); border: 1px solid transparent; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.acc-card.on { border-color: var(--accent, #25f4ee); }
+.acc-top { display: flex; gap: 6px; }
+.acc-top .acc-name { flex: 1; min-width: 0; font-weight: 600; }
+.cart-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-height: 360px; overflow-y: auto; }
+.cart-row { display: flex; gap: 8px; align-items: flex-start; background: var(--panel2); border-radius: 8px; padding: 6px 8px; }

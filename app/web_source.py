@@ -152,6 +152,68 @@ PAGE_JS = r"""
     const r = btn.getBoundingClientRect();
     return { ok: true, x: r.left + r.width / 2, y: r.top + r.height / 2, matched: txt(best).slice(0, 80), score: bestScore };
   };
+  // ----- dạy ô nhập bình luận (để app gõ câu trả lời) -----
+  function pathOf(el) {
+    const parts = [];
+    for (let n = el; n && n !== document.documentElement; n = n.parentElement) {
+      if (n.id && !/[0-9]{3,}/.test(n.id)) { parts.unshift('#' + CSS.escape(n.id)); break; }
+      let s = sig(n);
+      const sib = n.parentElement ? [...n.parentElement.children].filter((c) => sig(c) === s) : [];
+      if (sib.length > 1) s += ':nth-of-type(' + ([...n.parentElement.children].filter((c) => c.tagName === n.tagName).indexOf(n) + 1) + ')';
+      parts.unshift(s);
+    }
+    return parts.join(' > ');
+  }
+  const editable = (el) => el && el.closest('textarea,input[type="text"],input:not([type]),[contenteditable="true"],[contenteditable=""],[role="textbox"]');
+  L.teachBox = () => new Promise((resolve) => {
+    const bar = document.createElement('div');
+    bar.style.cssText = 'position:fixed;z-index:2147483647;top:0;left:0;right:0;padding:12px;font:600 16px sans-serif;' +
+      'background:#0a9d6e;color:#fff;text-align:center;box-shadow:0 2px 12px #0006';
+    bar.textContent = 'Livestream AI: bấm vào Ô NHẬP BÌNH LUẬN (chỗ bạn gõ chữ để chat) — Esc để hủy';
+    document.documentElement.appendChild(bar);
+    let hovered = null;
+    const over = (e) => { if (hovered) hovered.style.outline = ''; hovered = e.target; if (hovered !== bar) hovered.style.outline = '2px solid #4cff9f'; };
+    const done = (v) => {
+      document.removeEventListener('click', click, true); document.removeEventListener('mouseover', over, true);
+      document.removeEventListener('keydown', key, true); if (hovered) hovered.style.outline = ''; bar.remove(); resolve(v);
+    };
+    const key = (e) => { if (e.key === 'Escape') done(null); };
+    const click = (e) => {
+      if (e.target === bar) return;
+      const box = editable(e.target);
+      if (!box) { e.preventDefault(); e.stopPropagation(); bar.textContent = 'Chỗ này không gõ chữ được — hãy bấm đúng vào ô nhập bình luận'; return; }
+      e.preventDefault(); e.stopPropagation();
+      done({ box: pathOf(box), host: location.host, tag: box.tagName.toLowerCase() });
+    };
+    document.addEventListener('click', click, true);
+    document.addEventListener('mouseover', over, true);
+    document.addEventListener('keydown', key, true);
+  });
+  L.findBox = (cfg) => {
+    let box = null;
+    try { box = document.querySelector(cfg.box); } catch (e) { box = null; }
+    box = editable(box) || box;
+    if (!box) {  // trang đổi bố cục: thử ô nhập nhìn thấy được gần cuối trang
+      const all = [...document.querySelectorAll('textarea,[contenteditable="true"],[role="textbox"],input[type="text"]')]
+        .filter((x) => { const r = x.getBoundingClientRect(); return r.width > 80 && r.height > 12; });
+      box = all[all.length - 1] || null;
+    }
+    if (!box) return { ok: false, error: 'Không thấy ô nhập bình luận trên trang' };
+    box.scrollIntoView({ block: 'center' });
+    box.focus();
+    if ('value' in box && box.tagName !== 'DIV') { box.value = ''; box.dispatchEvent(new Event('input', { bubbles: true })); }
+    else { const sel = getSelection(); const rg = document.createRange(); rg.selectNodeContents(box); sel.removeAllRanges(); sel.addRange(rg); document.execCommand('delete'); }
+    const r = box.getBoundingClientRect();
+    return { ok: true, x: r.left + Math.min(r.width / 2, 60), y: r.top + r.height / 2 };
+  };
+  // ----- captcha / xác minh đang che trang -----
+  L.captcha = () => {
+    const vis = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
+      return r.width > 120 && r.height > 80 && cs.visibility !== 'hidden' && cs.display !== 'none' && cs.opacity !== '0'; };
+    for (const el of document.querySelectorAll('[id*="captcha" i],[class*="captcha" i],[class*="secsdk" i],[id*="verify" i]')) if (vis(el)) return true;
+    for (const f of document.querySelectorAll('iframe')) if (/captcha|recaptcha|hcaptcha|verify/i.test(f.src || '') && vis(f)) return true;
+    return /captcha|xác minh bạn là người|verify you are human|drag the slider|kéo thanh trượt/i.test((document.title || '') + ' ' + ((document.body && document.body.innerText) || '').slice(0, 3000));
+  };
   function keyOf(c) { return c.name + '\u0001' + c.text; }
   function scan() {
     const cfg = L.cfg; if (!cfg) return;
@@ -298,6 +360,7 @@ class WebSource:
         self.proc: subprocess.Popen | None = None
         self._task: asyncio.Task | None = None
         self._cdp: CDP | None = None
+        self.profile: str | None = None
 
     @property
     def running(self) -> bool:
@@ -307,7 +370,18 @@ class WebSource:
     def browser_open(self) -> bool:
         return self.proc is not None and self.proc.poll() is None
 
-    async def open_browser(self, url: str = "") -> None:
+    @staticmethod
+    def profile_dir(account: str = "") -> Path:
+        """Mỗi tài khoản 1 hồ sơ trình duyệt riêng (cookie đăng nhập không lẫn nhau). '' = hồ sơ chung cũ."""
+        if not account:
+            return config_dir() / "browser-profile"
+        safe = "".join(ch for ch in account if ch.isalnum() or ch in "-_")[:40] or "acc"
+        return config_dir() / "browser-profiles" / safe
+
+    async def open_browser(self, url: str = "", account: str | None = None) -> None:
+        want = (self.profile or "") if account is None else account
+        if self.browser_open and getattr(self, "profile", "") != want:
+            await self.close_browser()  # đổi tài khoản: đóng hồ sơ cũ, mở hồ sơ của tài khoản mới
         if self.browser_open:
             if url:
                 await self._http("PUT", f"/json/new?{url}")
@@ -316,7 +390,9 @@ class WebSource:
         if not exe:
             raise RuntimeError("Không tìm thấy Microsoft Edge hoặc Google Chrome trên máy.")
         self.port = _free_port()
-        profile = config_dir() / "browser-profile"
+        self.profile = want
+        profile = self.profile_dir(want)
+        profile.mkdir(parents=True, exist_ok=True)
         args = [exe, f"--remote-debugging-port={self.port}", f"--user-data-dir={profile}",
                 "--no-first-run", "--no-default-browser-check", url or "about:blank"]
         self.proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -328,6 +404,17 @@ class WebSource:
             except Exception:  # noqa: BLE001
                 continue
         raise RuntimeError("Mở trình duyệt nhưng không kết nối được.")
+
+    async def close_browser(self) -> None:
+        await self.stop()
+        if self.proc and self.proc.poll() is None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(5)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+        self.proc = None
+        self.port = None
 
     async def _http(self, method: str, path: str):
         if not self.port:
@@ -428,6 +515,95 @@ class WebSource:
             sel[cfg["host"]] = {"row": cfg["row"], "button": cfg["button"]}
             self.settings.update({"pin_selectors": sel})
         return cfg
+
+    async def teach_box(self, tab_id: str) -> dict | None:
+        cdp = await self._attach(tab_id)
+        try:
+            await cdp.send("Page.bringToFront")
+            await cdp.evaluate(PAGE_JS)
+            cfg = await cdp.evaluate("window.__lsai.teachBox()", timeout=300)
+        finally:
+            await cdp.close()
+        if cfg:
+            sel = dict(self.settings.get("reply_selectors") or {})
+            sel[cfg["host"]] = {"box": cfg["box"]}
+            self.settings.update({"reply_selectors": sel})
+        return cfg
+
+    async def post_text(self, text: str) -> dict:
+        """Gõ chữ vào ô bình luận đã dạy rồi bấm Enter (trên tab đang mở trang live)."""
+        if not self.browser_open:
+            return {"ok": False, "error": "Trình duyệt của app chưa mở."}
+        sel = self.settings.get("reply_selectors") or {}
+        tab = next(((t, sel[urlparse(t["url"]).netloc]) for t in await self.tabs()
+                    if urlparse(t["url"]).netloc in sel), None)
+        if not tab:
+            return {"ok": False, "error": "Chưa mở trang live đã dạy ô bình luận."}
+        (t, cfg) = tab
+        cdp = await self._attach(t["id"])
+        try:
+            await cdp.evaluate(PAGE_JS)
+            if await cdp.evaluate("window.__lsai.captcha()"):
+                return {"ok": False, "error": "Trang đang hiện captcha/xác minh — hãy tự giải trên trình duyệt.", "captcha": True}
+            res = await cdp.evaluate(f"window.__lsai.findBox({json.dumps(cfg)})")
+            if not res or not res.get("ok"):
+                return res or {"ok": False, "error": "Không thấy ô bình luận."}
+            await cdp.send("Input.insertText", {"text": text})
+            await asyncio.sleep(0.15)
+            for typ in ("keyDown", "keyUp"):
+                await cdp.send("Input.dispatchKeyEvent", {"type": typ, "key": "Enter", "code": "Enter",
+                                                          "windowsVirtualKeyCode": 13, "nativeVirtualKeyCode": 13,
+                                                          **({"text": "\r"} if typ == "keyDown" else {})})
+            return {"ok": True, "host": urlparse(t["url"]).netloc}
+        finally:
+            await cdp.close()
+
+    async def tab_text(self, tab_id: str) -> str:
+        """Chữ trên tab đang mở (vd giỏ hàng / danh sách sản phẩm của phiên live) — cuộn để tải thêm."""
+        cdp = await self._attach(tab_id)
+        try:
+            await cdp.evaluate(PAGE_JS)
+            chunks = []
+            for _ in range(6):
+                chunks.append(await cdp.evaluate("(document.body ? document.body.innerText : '').slice(0, 40000)") or "")
+                moved = await cdp.evaluate(
+                    "(() => { const els = [document.scrollingElement, ...document.querySelectorAll('*')]"
+                    ".filter((e) => e && e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(e).overflowY || '') || e === document.scrollingElement);"
+                    " let m = false; for (const e of els) { const b = e.scrollTop; e.scrollTop += e.clientHeight * 0.9; if (e.scrollTop !== b) m = true; } return m; })()")
+                if not moved:
+                    break
+                await asyncio.sleep(0.8)
+            seen, out = set(), []
+            for c in chunks:
+                for ln in c.splitlines():
+                    ln = ln.strip()
+                    if ln and ln not in seen:
+                        seen.add(ln)
+                        out.append(ln)
+            title = await cdp.evaluate("document.title") or ""
+            return f"TITLE: {title}\n" + "\n".join(out)[:30000]
+        finally:
+            await cdp.close()
+
+    async def captcha_tabs(self) -> list[str]:
+        """Các trang đang mở có captcha/xác minh (người bán tự giải)."""
+        if not self.browser_open:
+            return []
+        hits = []
+        for t in await self.tabs():
+            if not t["url"].startswith("http"):
+                continue
+            try:
+                cdp = await self._attach(t["id"])
+                try:
+                    await cdp.evaluate(PAGE_JS, timeout=5)
+                    if await cdp.evaluate("window.__lsai.captcha()", timeout=5):
+                        hits.append(urlparse(t["url"]).netloc)
+                finally:
+                    await cdp.close()
+            except Exception:  # noqa: BLE001
+                continue
+        return hits
 
     async def _pin_tab(self) -> tuple[str, dict] | None:
         """The open tab whose site we were taught a pin button for."""

@@ -674,6 +674,55 @@ class Api:
         except Exception as exc:  # noqa: BLE001
             return {"ok": False, "error": str(exc)}
 
+    # ---------- tài khoản trình duyệt / gõ trả lời / lấy sản phẩm từ trang ----------
+    def web_open_account(self, account: str, url: str = ""):
+        url = (url or "").strip()
+        if url and not url.startswith(("http://", "https://")):
+            url = "https://" + url
+        try:
+            self._engine.web_open_account(url, account or "")
+            return {"ok": True}
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}
+
+    def web_close(self):
+        try:
+            self._engine.web_close()
+        except Exception:  # noqa: BLE001
+            pass
+        return {"ok": True}
+
+    def web_status(self):
+        w = self._engine.web
+        return {"open": bool(w and w.browser_open), "account": (w.profile if w else None) or "",
+                "reading": bool(w and w.running)}
+
+    def web_teach_box(self, tab_id: str):
+        try:
+            cfg = self._engine.web_teach_box(tab_id)
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}
+        if not cfg:
+            return {"ok": False, "error": "Đã hủy."}
+        return {"ok": True, "cfg": cfg, "settings": self._settings.all()}
+
+    def web_test_post(self, text: str = ""):
+        try:
+            return self._engine.web_post((text or "").strip() or "Cảm ơn cả nhà đã ghé live ạ")
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}
+
+    def web_import_products(self, tab_id: str):
+        if not tab_id:
+            return {"ok": False, "error": "Chọn tab đang mở trang giỏ hàng / danh sách sản phẩm."}
+        try:
+            items = self._engine.web_import_products(tab_id)
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}
+        if not items:
+            return {"ok": False, "error": "Không thấy sản phẩm nào trên trang này."}
+        return {"ok": True, "products": items}
+
     def web_tabs(self):
         try:
             return {"ok": True, "tabs": self._engine.web_tabs()}

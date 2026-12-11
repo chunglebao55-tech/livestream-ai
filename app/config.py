@@ -38,6 +38,14 @@ DEFAULT_SETTINGS: dict = {
     "web_url": "",
     "web_selectors": {},  # {host: {item, name, text}} học được khi "dạy" app
     "pin_selectors": {},  # {host: {row, button}} nút Ghim sản phẩm trên trang quản lý live
+    "browser_accounts": [],  # [{id, name, platform, url, note}] mỗi tài khoản 1 hồ sơ trình duyệt riêng (giữ đăng nhập)
+    "browser_account": "",  # id tài khoản đang mở ("" = hồ sơ chung)
+    "reply_selectors": {},  # {host: {box}} ô nhập bình luận đã dạy (để app gõ câu trả lời thành chữ)
+    "post_reply_text": False,  # gõ câu trả lời AI vào ô bình luận trên trang live
+    "post_reply_gap_sec": 10,  # tối thiểu giữa 2 lần gõ (tránh bị sàn coi là spam)
+    "post_reply_max": 150,  # cắt câu gõ ở N ký tự
+    "post_reply_mention": True,  # thêm @tên khách ở đầu
+    "captcha_alert": True,  # trang đang mở hiện captcha/xác minh -> báo + kêu để người bán tự giải
     "auto_pin_platform": False,  # tự bấm Ghim trên sàn khi app chuyển sản phẩm
     # AI
     "ai_enabled": True,

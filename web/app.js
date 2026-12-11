@@ -221,6 +221,7 @@ window.onBackend = ({ type, data }) => {
     case "auto": setAuto(data.on); rdSoon(); break;
     case "pipe": renderPipe(data); break;
     case "pinned": setPinned(data); break;
+    case "alert": onAlert(data); break;
     case "update_progress": onUpdateProgress(data); break;
     case "update_error":
       $("#btnUpdate").disabled = false;
@@ -1536,3 +1537,118 @@ $("#atMeasure").addEventListener("click", async () => {
 function applyTheme(t) { document.documentElement.dataset.theme = t === "light" ? "light" : "dark"; }
 document.addEventListener("change", (e) => { if (e.target.matches("[data-key=ui_theme]")) { applyTheme(e.target.value); save(); } });
 setTimeout(() => applyTheme((settings && settings.ui_theme) || "dark"), 300);
+
+// ---------- cảnh báo (captcha...) ----------
+function beep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.35, 0.7].forEach((d) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.25, ctx.currentTime + d); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + d + 0.25);
+      o.start(ctx.currentTime + d); o.stop(ctx.currentTime + d + 0.3);
+    });
+  } catch (e) { /* không có âm thanh */ }
+}
+function onAlert(d) {
+  beep();
+  toast("⚠ " + (d.message || "Cần xử lý"));
+  log(d.message || "Cảnh báo", "warn");
+}
+
+// ---------- tài khoản trình duyệt ----------
+const ACC_PLAT = { tiktok: "TikTok", shopee: "Shopee", facebook: "Facebook", other: "Khác" };
+const ACC_URL = { tiktok: "https://www.tiktok.com/login", shopee: "https://shopee.vn/buyer/login", facebook: "https://www.facebook.com/", other: "" };
+function accList() { return settings.browser_accounts || []; }
+async function accSave(list) { settings = await api.save_settings({ browser_accounts: list }); renderAccounts(); }
+async function renderAccounts() {
+  let st = { open: false, account: "" };
+  try { st = await api.web_status(); } catch (e) { /* bỏ qua */ }
+  $("#webState").textContent = st.open ? `● Trình duyệt đang mở${st.account ? " (" + ((accList().find((a) => a.id === st.account) || {}).name || st.account) + ")" : ""}` : "";
+  const list = accList();
+  $("#accGrid").innerHTML = list.length ? list.map((a) => `
+    <div class="acc-card${st.open && st.account === a.id ? " on" : ""}" data-acc="${esc(a.id)}">
+      <div class="acc-top"><input class="acc-name" value="${esc(a.name || "")}" placeholder="Tên gợi nhớ">
+        <select class="acc-plat">${Object.entries(ACC_PLAT).map(([k, v]) => `<option value="${k}"${a.platform === k ? " selected" : ""}>${v}</option>`).join("")}</select></div>
+      <input class="acc-url" value="${esc(a.url || "")}" placeholder="Trang mở sẵn (để trống = trang đăng nhập)">
+      <input class="acc-note" value="${esc(a.note || "")}" placeholder="Ghi chú (vd: shop chính, tài khoản phụ)">
+      <div class="inline" style="gap:6px"><button class="btn sm primary" data-acc-open type="button">🌐 Mở trình duyệt</button>
+        <button class="btn sm ghost" data-acc-del type="button">🗑</button></div>
+    </div>`).join("") : '<div class="empty">Chưa có tài khoản — bấm “+ Thêm tài khoản”.</div>';
+}
+$("#accAdd").addEventListener("click", () => {
+  const id = "a" + Date.now().toString(36);
+  accSave([...accList(), { id, name: `Tài khoản ${accList().length + 1}`, platform: settings.live_platform || "tiktok", url: "", note: "" }]);
+});
+$("#accGrid").addEventListener("change", (e) => {
+  const card = e.target.closest(".acc-card");
+  if (!card) return;
+  const list = accList().map((a) => a.id !== card.dataset.acc ? a : {
+    ...a, name: card.querySelector(".acc-name").value.trim(), platform: card.querySelector(".acc-plat").value,
+    url: card.querySelector(".acc-url").value.trim(), note: card.querySelector(".acc-note").value.trim() });
+  accSave(list);
+});
+$("#accGrid").addEventListener("click", async (e) => {
+  const card = e.target.closest(".acc-card");
+  if (!card) return;
+  const a = accList().find((x) => x.id === card.dataset.acc);
+  if (!a) return;
+  if (e.target.closest("[data-acc-open]")) {
+    const r = await api.web_open_account(a.id, a.url || ACC_URL[a.platform] || "");
+    if (!r.ok) return toast(r.error);
+    toast(`Đã mở trình duyệt cho ${a.name}`);
+    renderAccounts();
+    setTimeout(() => $("#webRefresh").click(), 2500);
+  } else if (e.target.closest("[data-acc-del]")) {
+    if (!confirm(`Xóa tài khoản "${a.name}" khỏi danh sách? (hồ sơ đăng nhập trên máy vẫn giữ)`)) return;
+    accSave(accList().filter((x) => x.id !== a.id));
+  }
+});
+$("#webClose").addEventListener("click", async () => { await api.web_close(); renderAccounts(); toast("Đã đóng trình duyệt của app"); });
+
+// ---------- dạy ô bình luận / gõ thử ----------
+function renderBoxTaught() {
+  const hosts = Object.keys(settings.reply_selectors || {});
+  $("#boxTaught").textContent = hosts.length ? "Đã dạy ô bình luận: " + hosts.join(", ") : "Chưa dạy ô bình luận cho trang nào.";
+}
+$("#boxTeach").addEventListener("click", async () => {
+  const tab = $("#webTab").value;
+  if (!tab) return toast("Chọn tab trang live ở bước 2 trước.");
+  toast("Sang trình duyệt và bấm vào ô nhập bình luận…");
+  const r = await api.web_teach_box(tab);
+  if (!r.ok) return toast(r.error);
+  settings = r.settings; renderBoxTaught(); toast(`Đã nhớ ô bình luận của ${r.cfg.host}`);
+});
+$("#boxTest").addEventListener("click", async () => {
+  const r = await api.web_test_post($("#boxTestText").value);
+  toast(r.ok ? `Đã gõ thử lên ${r.host}` : r.error);
+});
+
+// ---------- lấy sản phẩm từ giỏ live ----------
+let cartItems = [];
+$("#cartImport").addEventListener("click", async () => {
+  const tab = $("#webTab").value;
+  if (!tab) return toast("Chọn tab đang mở giỏ hàng / danh sách sản phẩm ở bước 2.");
+  const b = $("#cartImport"); b.disabled = true; b.textContent = "⏳ Đang đọc trang…";
+  try {
+    const r = await api.web_import_products(tab);
+    if (!r.ok) { toast(r.error); $("#cartList").innerHTML = ""; return; }
+    cartItems = r.products;
+    const have = new Set((settings.products || []).map((p) => (p.platform_name || p.name || "").toLowerCase()));
+    $("#cartList").innerHTML = cartItems.map((p, i) => `<label class="cart-row"><input type="checkbox" data-ci="${i}" ${have.has((p.platform_name || p.name).toLowerCase()) ? "" : "checked"}>
+      <span><b>${esc(p.name)}</b> <span class="hint">${esc(p.price || "")}${have.has((p.platform_name || p.name).toLowerCase()) ? " · đã có" : ""}</span><br><span class="hint">${esc(p.desc || "")}</span></span></label>`).join("")
+      + `<div class="inline" style="margin-top:8px"><button class="btn primary sm" id="cartAdd" type="button">+ Thêm sản phẩm đã tích</button></div>`;
+  } finally { b.disabled = false; b.textContent = "🛒 Lấy sản phẩm từ tab đang chọn"; }
+});
+document.addEventListener("click", async (e) => {
+  if (!e.target.closest("#cartAdd")) return;
+  const pick = $$("#cartList [data-ci]").filter((x) => x.checked).map((x) => cartItems[+x.dataset.ci]);
+  if (!pick.length) return toast("Chưa tích sản phẩm nào.");
+  const products = [...(settings.products || []), ...pick.map((p) => ({ name: p.name, price: p.price, desc: p.desc, platform_name: p.platform_name || p.name, script: [] }))];
+  settings = await api.save_settings({ products });
+  fillForm();
+  $("#cartList").innerHTML = "";
+  toast(`Đã thêm ${pick.length} sản phẩm — vào trang Sản phẩm để bổ sung kịch bản/ưu đãi`);
+});
+$$(".nav-item").forEach((b) => b.addEventListener("click", () => { if (b.dataset.page === "sources") { renderAccounts(); renderBoxTaught(); } }));
+setTimeout(() => { try { renderAccounts(); renderBoxTaught(); } catch (e) { /* trang chưa sẵn sàng */ } }, 800);

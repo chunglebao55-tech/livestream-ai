@@ -178,6 +178,10 @@
 
       <div class="card">
         <h2><span class="dot-status" data-src-dot="web"></span>Shopee Live / Facebook cá nhân / trang web bất kỳ</h2>
+        <h3 class="sub-h">👤 Tài khoản</h3>
+        <p class="hint">Mỗi tài khoản dùng một hồ sơ trình duyệt riêng: đăng nhập một lần, lần sau bấm <b>Mở trình duyệt</b> là vào thẳng, không lẫn đăng nhập giữa các tài khoản. Nếu sàn hiện captcha/xác minh, bạn tự giải trên cửa sổ đó, app sẽ kêu và báo khi thấy captcha.</p>
+        <div class="acc-grid" id="accGrid"></div>
+        <div class="inline" style="gap:8px;margin:8px 0 14px"><button class="btn sm" id="accAdd" type="button">+ Thêm tài khoản</button><button class="btn sm ghost" id="webClose" type="button">Đóng trình duyệt của app</button><span class="hint" id="webState"></span></div>
         <ol class="steps">
           <li>Mở trình duyệt của app, <b>đăng nhập</b> tài khoản của bạn và mở <b>trang đang live</b> (trang có khung bình luận).
             <div class="inline"><input id="webUrl" placeholder="Link trang live (vd: shopee.vn/...), có thể để trống"><button class="btn" id="webOpen" type="button">Mở trình duyệt</button></div></li>
@@ -188,6 +192,23 @@
             <div class="hint" id="webTaught"></div></li>
           <li><div class="inline"><button class="btn primary" id="webStart" type="button">Bắt đầu đọc bình luận</button><button class="btn danger" id="webStop" type="button">Dừng</button></div></li>
         </ol>
+        <h2 style="margin-top:18px">💬 Gõ câu trả lời thành chữ lên trang live</h2>
+        <p class="hint">Ngoài đọc to, app gõ luôn câu trả lời vào ô bình luận của trang live (đang đăng nhập tài khoản shop) để khách đọc được. Chọn tab trang live ở bước 2, bấm <b>Dạy ô bình luận</b> rồi bấm vào ô gõ chat trên trang. App giãn cách giữa 2 lần gõ để sàn không coi là spam.</p>
+        <div class="inline"><button class="btn" id="boxTeach" type="button">🎯 Dạy ô bình luận</button><input id="boxTestText" placeholder="Câu thử" style="flex:1"><button class="btn ghost" id="boxTest" type="button">Gõ thử</button></div>
+        <div class="hint" id="boxTaught"></div>
+        <div class="grid2" style="margin-top:8px">
+          <label class="switch-row" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-key="post_reply_text"> Gõ câu trả lời AI lên trang live</label>
+          <label class="switch-row" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-key="post_reply_mention"> Thêm @tên khách ở đầu</label>
+          <label>Giãn cách tối thiểu (giây)<input type="number" min="3" max="120" data-key="post_reply_gap_sec"></label>
+          <label>Cắt câu ở (ký tự)<input type="number" min="40" max="500" data-key="post_reply_max"></label>
+          <label class="switch-row" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-key="captcha_alert"> Kêu + báo khi trang hiện captcha</label>
+        </div>
+
+        <h2 style="margin-top:18px">🛒 Lấy sản phẩm từ giỏ live / trang sản phẩm</h2>
+        <p class="hint">Mở trang <b>giỏ hàng của phiên live</b> (hoặc trang quản lý sản phẩm / gian hàng) trong trình duyệt của app, chọn tab đó ở bước 2 rồi bấm nút dưới. AI đọc chữ trên trang và liệt kê sản phẩm; bạn tích những sản phẩm muốn thêm.</p>
+        <div class="inline"><button class="btn" id="cartImport" type="button">🛒 Lấy sản phẩm từ tab đang chọn</button></div>
+        <div id="cartList" class="cart-list"></div>
+
         <h2 style="margin-top:18px">📌 Tự ghim sản phẩm trên sàn</h2>
         <p class="hint">Mở trang <b>quản lý live</b> của sàn (TikTok Shop LIVE Manager, Shopee Live...) trong trình duyệt của app, chọn tab đó ở bước 2, rồi bấm <b>Dạy nút Ghim</b> và bấm vào nút ghim của một sản phẩm bất kỳ. Từ đó mỗi khi app chuyển sản phẩm (Live tự động, nút ◀ ▶, nút 📌), app tự bấm Ghim đúng sản phẩm trên sàn (tìm theo tên).</p>
         <div class="inline"><button class="btn" id="pinTeach" type="button">📌 Dạy nút Ghim</button><button class="btn ghost" id="pinTest" type="button">Thử ghim sản phẩm đang chọn</button></div>

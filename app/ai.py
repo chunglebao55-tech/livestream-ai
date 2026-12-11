@@ -361,6 +361,33 @@ class AIResponder:
         )
         return await self._ask_json(s, prompt, schema, system="Bạn trích xuất thông tin sản phẩm cho người bán hàng livestream Việt Nam.")
 
+    async def extract_products(self, s: dict, page_text: str) -> list[dict]:
+        """Danh sách sản phẩm trên trang đang mở (giỏ hàng phiên live, trang quản lý sản phẩm, cửa hàng...)."""
+        schema = {
+            "type": "object",
+            "properties": {"products": {"type": "array", "items": {
+                "type": "object",
+                "properties": {"name": {"type": "string"}, "price": {"type": "string"}, "desc": {"type": "string"},
+                               "platform_name": {"type": "string"}},
+                "required": ["name", "price", "desc", "platform_name"],
+                "additionalProperties": False,
+            }}},
+            "required": ["products"],
+            "additionalProperties": False,
+        }
+        prompt = (
+            "Dưới đây là chữ trên một trang của sàn (giỏ hàng phiên live, danh sách sản phẩm, gian hàng...). "
+            "Liệt kê TỪNG sản phẩm đang bán theo đúng thứ tự trên trang:\n"
+            "- platform_name: tên đầy đủ đúng như trên trang (để app tìm và bấm Ghim)\n"
+            "- name: tên ngắn gọn, dễ đọc to (bỏ mã, hashtag, ký hiệu, từ khóa nhồi)\n"
+            "- price: giá bán hiện tại dạng nói được ('159k' hoặc '159.000đ'), trống nếu không thấy\n"
+            "- desc: 1 câu điểm nổi bật nếu trang có, không bịa\n"
+            "Bỏ qua menu, quảng cáo, sản phẩm gợi ý của shop khác. Không có sản phẩm nào thì trả mảng rỗng.\n\n"
+            f"Nội dung:\n{page_text[:28000]}"
+        )
+        data = await self._ask_json(s, prompt, schema, system="Bạn trích danh sách sản phẩm cho người bán hàng livestream Việt Nam.")
+        return [p for p in (data or {}).get("products") or [] if (p.get("name") or "").strip()]
+
     async def summarize_faq(self, s: dict, questions: list[str]) -> list[dict]:
         schema = {
             "type": "object",

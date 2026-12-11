@@ -187,6 +187,7 @@ class Engine:
         self.loop.create_task(self._worker())
         self.loop.create_task(self._auto_loop())
         self.loop.create_task(self._warmup())
+        self.loop.create_task(self._captcha_watch())
         self._started.set()
         self.loop.run_forever()
 
@@ -244,6 +245,76 @@ class Engine:
         self.call(self.facebook.stop())
 
     # Web (trình duyệt riêng)
+    def web_open_account(self, url: str, account: str):
+        self.settings.update({"browser_account": account or ""})
+        return self.call(self.web.open_browser(url, account or "")).result(timeout=30)
+
+    def web_close(self):
+        return self.call(self.web.close_browser()).result(timeout=15)
+
+    def web_teach_box(self, tab_id: str) -> dict | None:
+        return self.call(self.web.teach_box(tab_id)).result(timeout=320)
+
+    def web_post(self, text: str) -> dict:
+        return self.call(self.web.post_text(text)).result(timeout=30)
+
+    def web_import_products(self, tab_id: str) -> list[dict]:
+        async def run():
+            text = await self.web.tab_text(tab_id)
+            if len(text) < 40:
+                raise RuntimeError("Trang trống — mở trang giỏ hàng/danh sách sản phẩm rồi thử lại.")
+            return await self.ai.extract_products(self.settings.all(), text)
+        return self.call(run()).result(timeout=240)
+
+    def _post_reply_text(self, s: dict, name: str, reply: str) -> None:
+        """Gõ câu trả lời thành chữ vào ô bình luận của trang live (nếu bật), giãn cách để không bị coi là spam."""
+        if not s.get("post_reply_text") or not self.web.browser_open:
+            return
+        now = time.monotonic()
+        if now - getattr(self, "_last_post", 0) < float(s.get("post_reply_gap_sec") or 10):
+            return
+        self._last_post = now
+        text = " ".join((reply or "").split())
+        if s.get("post_reply_mention", True) and name and not text.startswith("@"):
+            text = f"@{name} {text}"
+        mx = int(s.get("post_reply_max") or 150)
+        if len(text) > mx:
+            cut = text[:mx].rsplit(" ", 1)[0]
+            text = cut.rstrip(",.;:") + "…"
+
+        async def run():
+            try:
+                res = await self.web.post_text(text)
+            except Exception as exc:  # noqa: BLE001
+                res = {"ok": False, "error": str(exc)}
+            if res.get("ok"):
+                self.stats["posted"] = self.stats.get("posted", 0) + 1
+            else:
+                self.log(f"Gõ trả lời lên trang live: {res.get('error')}", "warn")
+                if res.get("captcha"):
+                    self._captcha_alert(res.get("host") or "trang live")
+        asyncio.ensure_future(run(), loop=self.loop)
+
+    def _captcha_alert(self, host: str) -> None:
+        last = getattr(self, "_captcha_at", {})
+        if time.monotonic() - last.get(host, -1e9) < 120:
+            return
+        last[host] = time.monotonic()
+        self._captcha_at = last
+        self.log(f"⚠ {host} đang hiện captcha/xác minh — mở trình duyệt của app và tự giải để tiếp tục.", "warn")
+        self.emit("alert", {"kind": "captcha", "host": host,
+                            "message": f"{host} đang yêu cầu xác minh (captcha). Hãy tự giải trên trình duyệt của app."})
+
+    async def _captcha_watch(self) -> None:
+        while True:
+            await asyncio.sleep(20)
+            try:
+                if self.settings.get("captcha_alert", True) and self.web and self.web.browser_open:
+                    for host in await self.web.captcha_tabs():
+                        self._captcha_alert(host)
+            except Exception:  # noqa: BLE001
+                pass
+
     def web_open(self, url: str):
         self.settings.update({"web_url": url})
         return self.call(self.web.open_browser(url)).result(timeout=20)
@@ -659,6 +730,8 @@ class Engine:
                 return
         if self._cur_pipe:
             self._cur_pipe["reply"] = reply
+        if job.kind == "comment" and reply and job.text:
+            self._post_reply_text(s, job.name, reply)
         if job.kind == "comment" and job.reply is None and reply and job.text:
             tpl = reply.replace(job.name, "{ten}") if job.name else reply  # đổi tên khách -> {ten} để dùng lại
             self.reply_cache.add(job.text, tpl, (self._qa_product(job.text) or {}).get("name", ""))
