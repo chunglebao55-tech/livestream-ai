@@ -921,7 +921,7 @@ async function atPoll() {
   let st;
   try { st = await api.avatar_tool_status(); } catch (e) { return; }
   if (!st || !st.kind) return;
-  const name = { check: "Kiểm tra video", selftest: "Tự chấm khẩu hình", pack: "Tạo gói train" }[st.kind] || "";
+  const name = { check: "Kiểm tra video", selftest: "Tự chấm khẩu hình", pack: "Tạo gói train", train: "Train trên máy này" }[st.kind] || "";
   const out = st.kind === "pack" ? $("#tpList") : $("#atStatus");
   if (st.running) {
     out.textContent = `⏳ ${name}: ${st.step || "đang chạy..."}`;
@@ -936,6 +936,16 @@ async function atPoll() {
   if (st.kind === "check") { $("#atStatus").textContent = `🔍 Video: ${Math.round(r.duration || 0)} giây · ${(r.size || []).join("x")} · ${Math.round(r.fps || 0)} fps`; $("#atResult").innerHTML = atCheckHtml(r); }
   if (st.kind === "selftest") { $("#atStatus").textContent = "🎯 Chấm xong câu thử."; $("#atResult").innerHTML = atSelftestHtml(r); }
   if (st.kind === "pack") { $("#tpList").innerHTML = atPackHtml(r); }
+  if (st.kind === "train") {
+    if (r.unet) {
+      const inp = $("[data-key=avatar_real_unet]");
+      if (inp) inp.value = r.unet;
+      $("#atStatus").textContent = `🎓 Train xong: mặt dựng ra sát mặt thật hơn mô hình gốc ${r.gain}% (đo trên đoạn video không dùng để train). Đã chuyển sang mô hình mới — bấm ▶ Khởi động avatar rồi 🎯 Tự chấm khẩu hình để so.`;
+    } else {
+      $("#atStatus").textContent = "🎓 Train xong nhưng không tốt hơn mô hình gốc → giữ mô hình gốc. Thử video dài hơn, có tiếng rõ.";
+    }
+    $("#atResult").innerHTML = `<button class="btn ghost sm" data-open="${esc(r.folder)}">📂 Mở thư mục kết quả</button>`;
+  }
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-open]");
@@ -950,6 +960,13 @@ $("#atCheck").addEventListener("click", async () => {
 });
 $("#atSelftest").addEventListener("click", async () => {
   const r = await api.avatar_selftest();
+  if (r && !r.ok) { toast(r.error); return; }
+  $("#atResult").innerHTML = "";
+  atPoll();
+});
+$("#atTrain").addEventListener("click", async () => {
+  await save();
+  const r = await api.avatar_train_local("");
   if (r && !r.ok) { toast(r.error); return; }
   $("#atResult").innerHTML = "";
   atPoll();

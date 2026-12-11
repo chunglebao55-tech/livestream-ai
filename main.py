@@ -154,6 +154,9 @@ class Api:
     def avatar_train_pack(self, videos: list, name: str = ""):
         return self._engine.avatar_tools.train_pack(list(videos or []), name)
 
+    def avatar_train_local(self, path: str = ""):
+        return self._engine.avatar_tools.train_local(path or self._settings.get("avatar_real_video") or "")
+
     def avatar_tool_status(self):
         return self._engine.avatar_tools.status()
 

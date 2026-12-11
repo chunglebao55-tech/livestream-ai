@@ -156,7 +156,47 @@ class AvatarTools:
                 "folder": str(d), "lips": lips,
                 "failed": [c["label"] for c in measured if not c["pass"]]}
 
-    # ---------- 3. đóng gói train riêng ----------
+    # ---------- 3. train nhẹ ngay trên máy này (LoRA, card 6GB chạy được) ----------
+    def train_local(self, video: str) -> dict:
+        if not video or not Path(video).exists():
+            return {"ok": False, "error": "Chưa chọn video người thật ở trên."}
+        if self.avatar_real.running:
+            return {"ok": False, "error": "Bấm ⏹ Dừng avatar trước (train cần card trống), train xong bật lại."}
+        return self._start("train", self._train, video)
+
+    def _train(self, video: str) -> dict:
+        out = avatar_home() / "runs" / f"{_safe_name(Path(video).stem)}_lora_{time.strftime('%Y%m%d_%H%M')}"
+        self.job["step"] = "Đang nạp mô hình và tiếng của video..."
+        p = subprocess.Popen([str(env_python()), "-m", "lab.lora_train", "--video", video, "--out", str(out),
+                              "--steps", "600", "--eval-every", "50"],
+                             cwd=str(lab_dir()), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                             encoding="utf-8", errors="replace", creationflags=_flags(),
+                             env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        tail: list[str] = []
+        for line in p.stdout:
+            line = line.strip()
+            if not line or "warning" in line.lower():
+                continue
+            tail = (tail + [line])[-5:]
+            m = re.match(r"bước (\d+)/(\d+).*giữ lại ([\d.]+) \(gốc ([\d.]+)\)", line)
+            if m:
+                s, tot, hl, base = int(m[1]), int(m[2]), float(m[3]), float(m[4])
+                self.job["step"] = (f"Đang train {s}/{tot} bước ({100 * s // tot}%) · sai khác so với mặt thật "
+                                    f"giảm {100 * (1 - hl / base):.0f}% so với mô hình gốc")
+            elif line.startswith("Đang chơi game"):
+                self.job["step"] = "Đang chơi game → tạm dừng train, nhường card. Tắt game sẽ train tiếp."
+        p.wait()
+        if p.returncode != 0:
+            raise RuntimeError(" | ".join(tail[-3:]) or f"mã lỗi {p.returncode}")
+        res = json.loads((out / "result.json").read_text(encoding="utf-8"))
+        unet = out / "best_unet.pth"
+        gain = round(100 * (1 - res["best_holdout"] / res["base_holdout"]), 1)
+        if unet.exists():
+            self.settings.update({"avatar_real_unet": str(unet)})  # dùng luôn mô hình mới
+        return {"unet": str(unet) if unet.exists() else "", "gain": gain, "folder": str(out),
+                "frames": res["frames_train"], "best_step": res["best_step"]}
+
+    # ---------- 4. đóng gói train trên máy thuê ----------
     def train_pack(self, videos: list[str], name: str) -> dict:
         videos = [v for v in videos or [] if v and Path(v).exists()]
         if not videos:
