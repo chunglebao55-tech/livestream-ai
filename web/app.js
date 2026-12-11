@@ -713,26 +713,26 @@ $("[data-key=avatar_bounce]").addEventListener("change", save);
 
 // ---------- cấu hình máy (quét khi mở app) ----------
 async function hwShow() {
+  // không xếp hạng máy: mọi máy cùng chế độ kịch bản dựng sẵn; chỉ báo khi thiếu card hoặc ổ sắp đầy
   let h;
   try { h = await api.hw_scan(); } catch (e) { return; }
   if (!h) return;
-  const ico = { realtime: "🟢", hybrid: "🔵", render: "🟠", none: "⚪" }[h.tier] || "🖥️";
+  const lowDisk = h.disk_free_gb != null && h.disk_free_gb < 15;
+  if (h.tier !== "none" && !lowDisk) return;
   const b = $("#hwBanner");
-  b.className = "hw-banner t-" + h.tier;
-  $("#hwIco").textContent = ico;
-  $("#hwTitle").textContent = h.title;
-  $("#hwMsg").textContent = h.message;
-  const spec = [h.gpu ? `${h.gpu} ${h.vram_gb}GB` : "Không có card NVIDIA", h.ram_gb ? `RAM ${h.ram_gb}GB` : "",
-    h.disk_free_gb != null ? `ổ trống ${h.disk_free_gb}GB` : "",
-    h.gen_fps ? `dựng avatar đo được ${h.gen_fps} khung/giây (live cần 25)` : "chưa đo tốc độ dựng (bật avatar 1 lần để đo chính xác)"];
-  if (h.disk_free_gb != null && h.disk_free_gb < 15) spec.push("⚠ ổ cứng sắp đầy");
-  $("#hwSpec").textContent = spec.filter(Boolean).join(" · ");
+  b.className = "hw-banner t-" + (h.tier === "none" ? "none" : "render");
+  $("#hwIco").textContent = h.tier === "none" ? "⚪" : "💾";
+  $("#hwTitle").textContent = h.tier === "none" ? h.title : "Ổ cứng sắp đầy";
+  $("#hwMsg").textContent = h.tier === "none" ? h.message : "Avatar cần chỗ trống để lưu các đoạn kịch bản đã dựng — dọn bớt ổ đĩa.";
+  $("#hwSpec").textContent = [h.gpu ? `${h.gpu} ${h.vram_gb}GB` : "Không có card NVIDIA",
+    h.disk_free_gb != null ? `ổ trống ${h.disk_free_gb}GB` : ""].filter(Boolean).join(" · ");
+  const tag = h.tier + "|" + (lowDisk ? "disk" : "");
   let hidden = false;
-  try { hidden = localStorage.getItem("hwHidden") === h.tier + "|" + (h.gen_fps || ""); } catch (e) { /* bỏ qua */ }
+  try { hidden = localStorage.getItem("hwHidden2") === tag; } catch (e) { /* bỏ qua */ }
   if (!hidden) b.classList.remove("hidden");
   $("#hwClose").onclick = () => {
     b.classList.add("hidden");
-    try { localStorage.setItem("hwHidden", h.tier + "|" + (h.gen_fps || "")); } catch (e) { /* bỏ qua */ }
+    try { localStorage.setItem("hwHidden2", tag); } catch (e) { /* bỏ qua */ }
   };
 }
 
@@ -747,7 +747,6 @@ function pgRender(st) {
   if (st.busy) line += " · đang chuẩn bị đoạn mới...";
   if (st.render_min_per_segment) {
     line += ` · avatar dựng 1 đoạn mất ~${st.render_min_per_segment} phút`;
-    if (st.keeps_up === false) line += " (máy chậm hơn thời gian thật → sẽ phát lại đoạn cũ xen kẽ; nên chuẩn bị trước nhiều đoạn)";
   }
   if (st.error) line += ` · lỗi gần nhất: ${st.error}`;
   $("#pgStatus").textContent = line;

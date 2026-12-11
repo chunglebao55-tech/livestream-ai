@@ -134,7 +134,9 @@ class Program:
         fresh_ready = [g for g in self.segments if g.get("status") == "ready" and not g.get("plays")
                        and self._usable(g, s) and g is not self.cur]
         # không chuẩn bị nhiều hơn số đoạn được giữ (nếu không sẽ viết rồi xóa mãi)
-        want = min(self.want_ready, max(2, int(s.get("program_keep") or 6)))
+        # avatar đang bật = sắp live -> luôn có sẵn ít nhất 2 đoạn dựng trước (mọi máy như nhau)
+        base = 2 if self.e.avatar_real.running else 0
+        want = min(max(self.want_ready, base), max(2, int(s.get("program_keep") or 6)))
         need = (self.e.auto_on and self.fresh_seconds(s) <= x) or len(fresh_ready) < want
         if need and time.monotonic() >= self._retry_at:
             self.task = asyncio.ensure_future(self._make(s))

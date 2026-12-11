@@ -64,7 +64,8 @@ DEFAULT_SETTINGS: dict = {
     "read_comment_before_reply": False,
     "voice_port": 17892,  # dịch vụ giọng offline (VieNeu)
     # Kịch bản tự làm mới: AI viết đoạn mới, dựng sẵn, phát lần lượt; máy yếu phát lại đoạn cũ khi chưa kịp
-    "program_enabled": False,
+    "settings_rev": 1,
+    "program_enabled": True,  # mặc định mọi máy: đi kịch bản dựng sẵn trước
     "program_refresh_min": 2,  # bắt đầu viết đoạn tiếp khi nội dung mới còn ≤ X phút (tối thiểu 2)
     "program_segment_sec": 120,  # độ dài mỗi đoạn kịch bản (giây)
     "program_keep": 6,  # số đoạn giữ lại mỗi sản phẩm (dọn đoạn cũ để không đầy ổ cứng)
@@ -139,6 +140,9 @@ class Settings:
             for k, v in saved.items():
                 if k in DEFAULT_SETTINGS:
                     self._data[k] = v
+            if int(saved.get("settings_rev") or 0) < 1:  # bản cũ tắt kịch bản mặc định -> bật cho mọi máy
+                self._data["program_enabled"] = True
+                self._data["settings_rev"] = 1
 
     def save(self) -> None:
         with self._lock:
