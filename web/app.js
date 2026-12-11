@@ -181,7 +181,7 @@ $("#useCable").addEventListener("click", async () => {
 });
 
 // ---------- backend events ----------
-const STAT_IDS = { viewers: "stViewers", comments: "stComments", replies: "stReplies", likes: "stLikes", gifts: "stGifts", follows: "stFollows", orders: "stOrders" };
+const STAT_IDS = { viewers: "stViewers", comments: "stComments", replies: "stReplies", likes: "stLikes", gifts: "stGifts", follows: "stFollows", orders: "stOrders", pins: "stPins" };
 const EVENT_ICON = { gift: "🎁", follow: "➕", order: "🛒" };
 function renderStats(s) { for (const [k, id] of Object.entries(STAT_IDS)) $("#" + id).textContent = fmt(s[k]); }
 
@@ -1023,14 +1023,25 @@ function renderReady(r) {
     $("#readyBox").open = !r.ready;
     rdWasReady = r.ready;
   }
-  $("#readyList").innerHTML = r.items.map((i) => `
+  $("#readyList").innerHTML = r.items.map((i, n) => `
     <li class="rd-${i.state}">
-      <span class="rd-ico">${RD_ICO[i.state] || "?"}</span>
+      <span class="rd-ico">${i.state === "ok" ? "✓" : i.state === "run" ? RD_ICO.run : `<span class="rd-num">${n + 1}</span>`}</span>
       <div><div class="rd-label">${esc(i.label)}${i.required ? "" : '<span class="rd-opt">không bắt buộc</span>'}</div>
         <div class="rd-detail">${esc(i.detail)}</div></div>
       <div class="rd-acts">${i.action ? `<button class="btn sm ${i.id === "live" ? "primary" : ""}" data-rd-act="${i.action}" type="button">${esc(i.action_label)}</button>` : ""}${i.goto && i.state !== "ok" ? `<button class="btn ghost sm" data-goto="${i.goto}" type="button">Mở</button>` : ""}</div>
     </li>`).join("");
   if (r.last_pipe && !pipeShown) renderPipe(r.last_pipe);
+  $("#stScript").textContent = r.script_sec == null ? "—" : r.script_sec >= 60 ? `${Math.floor(r.script_sec / 60)}′` : `${r.script_sec}″`;
+  renderServices(r.services || []);
+}
+let svcWasBad = null;
+function renderServices(list) {
+  const bad = list.filter((x) => x.state === "bad").length, ok = list.filter((x) => x.state === "ok").length;
+  $("#svcSum").textContent = `${ok}/${list.length} đang chạy` + (bad ? ` · ${bad} lỗi` : "");
+  $("#svcSum").className = "ready-sum" + (bad ? "" : " ok");
+  if (svcWasBad !== (bad > 0)) { $("#svcBox").open = bad > 0; svcWasBad = bad > 0; }
+  $("#svcGrid").innerHTML = list.map((x) => `
+    <div class="svc-row svc-${x.state}"><span class="svc-dot"></span><span>${esc(x.name)}</span><span class="svc-text">${esc(x.text)}</span></div>`).join("");
 }
 async function rdPoll() {
   clearTimeout(rdTimer);

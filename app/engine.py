@@ -59,7 +59,9 @@ class Engine:
         self.web: WebSource | None = None
         self.paused = False
         self.recent: deque[str] = deque(maxlen=20)
-        self.stats = {"comments": 0, "replies": 0, "likes": 0, "gifts": 0, "follows": 0, "viewers": 0, "orders": 0}
+        self.stats = {"comments": 0, "replies": 0, "likes": 0, "gifts": 0, "follows": 0, "viewers": 0, "orders": 0,
+                      "pins": 0}
+        self._last_pin_name: str | None = None
         self.audio = AudioOut(settings)
         self.avatar_real = AvatarReal(settings, self.log)
         self.avatar_tools = AvatarTools(settings, self.avatar_real, self.log)
@@ -809,6 +811,10 @@ class Engine:
         if not p:
             self.emit("pinned", {"name": None})
             return
+        if self.auto_on and p["name"] != self._last_pin_name:  # mỗi lần đổi sản phẩm đang ghim khi live = 1 lượt
+            self._last_pin_name = p["name"]
+            self.stats["pins"] += 1
+            self.emit("stats", self.stats)
         remaining = self._pin_seconds(p) - (time.monotonic() - self._pin_started)
         self.emit("pinned", {
             "index": self.pin_index, "total": len(self._products()), "name": p["name"],

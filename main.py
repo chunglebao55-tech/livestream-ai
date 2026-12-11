@@ -203,14 +203,74 @@ class Api:
             add("program", "Kịch bản dựng sẵn", "off", "Đang tắt kịch bản tự làm mới — app đọc kịch bản thường.",
                 goto="script#cardProgram", required=False)
 
+        services = self._services(s, items)
         need = [i for i in items if i["required"]]
         ready = all(i["state"] == "ok" for i in need)
         add("live", "Live tự động", "ok" if e.auto_on else ("warn" if ready else "off"),
             "Đang chạy." if e.auto_on else "Mọi thứ đã sẵn sàng — bật live tự động." if ready
             else "Hoàn tất các mục bắt buộc ở trên trước.", None if e.auto_on else "auto_on", "▶ Bật live tự động",
             required=False)
+        pst = e.program.status() if s.get("program_enabled") else {}
         return {"items": items, "ready": ready, "done": sum(i["state"] == "ok" for i in items), "total": len(items),
-                "last_pipe": e.last_pipe}
+                "last_pipe": e.last_pipe, "services": services, "script_sec": pst.get("fresh_sec"),
+                "queue": e.queue.qsize() if e.queue else 0}
+
+    _gpu_cache: list | None = None
+
+    def _services(self, s: dict, items: list) -> list:
+        """Trạng thái từng dịch vụ lõi (chấm màu + mô tả ngắn)."""
+        e = self._engine
+        by = {i["id"]: i for i in items}
+        color = {"ok": "ok", "warn": "warn", "bad": "bad", "run": "run", "off": "off"}
+        out = []
+
+        def row(name, state, text):
+            out.append({"name": name, "state": color.get(state, state), "text": text})
+
+        prov = {"builtin": "AI có sẵn", "gemini": "Gemini", "openai": "OpenAI", "claude": "Claude"}.get(
+            s.get("ai_provider") or "builtin", s.get("ai_provider"))
+        ai = by.get("ai", {})
+        row(f"AI ({prov})", ai.get("state", "off"), {"ok": "Trả lời được", "warn": "Chưa thử", "bad": (ai.get("detail") or "Lỗi")[:60],
+                                                   "off": "Đang tắt"}.get(ai.get("state"), ""))
+        voice = s.get("voice") or ""
+        vs = by.get("voice", {}).get("state", "off")
+        if voice.startswith("vieneu:"):
+            vl = e.voice_local.status()
+            row("Giọng offline (VieNeu)", vs if vl.get("installed") else "bad",
+                "Đang chạy" if vl.get("running") else "Tự bật khi cần đọc" if vl.get("installed") else "Chưa cài gói giọng")
+        else:
+            row("Giọng online (Edge)", vs, {"ok": "Đọc được", "warn": "Chưa đọc thử", "bad": "Lỗi",
+                                            "off": "Đang tắt"}.get(vs, ""))
+        if s.get("avatar_real_enabled"):
+            st = e.avatar_real.status()
+            up = st.get("running") and not st.get("error")
+            fps = st.get("gen_fps")
+            row("Avatar người thật", "ok" if up else "run" if st.get("want") else "bad",
+                (f"Đã kết nối · dựng {fps} khung/giây" if fps else "Đã kết nối") if up
+                else "Đang khởi động" if st.get("want") else "Chưa chạy")
+            row("Camera ảo", "ok" if up and st.get("vcam") else "off" if not up else "warn",
+                st.get("vcam") if up and st.get("vcam") else "Chưa mở" if not up else "Không mở được (cài OBS Studio)")
+        else:
+            row("Avatar người thật", "off", "Không dùng (avatar 2D trên overlay)")
+        ov = e.overlay_info()
+        row("Overlay (OBS / LIVE Studio)", "ok" if ov.get("running") else "off",
+            f"Cổng {ov['port']}" if ov.get("running") else "Đang tắt")
+        names = {"tiktok": "TikTok", "facebook": "Facebook", "web": "Shopee/Web"}
+        for k, lb in names.items():
+            st = e.source_state.get(k, "")
+            row(f"Bình luận {lb}", {"connected": "ok", "connecting": "run"}.get(st, "off"),
+                {"connected": "Đã kết nối", "connecting": "Đang kết nối"}.get(st, "Chưa kết nối"))
+        if Api._gpu_cache is None:
+            try:
+                from app import hwcheck
+                Api._gpu_cache = hwcheck._gpus()
+            except Exception:  # noqa: BLE001
+                Api._gpu_cache = []
+        g = max(Api._gpu_cache, key=lambda x: x["vram_gb"], default=None)
+        row("Card đồ họa", "ok" if g else "off",
+            f"{g['name']} · {g['vram_gb']}GB · driver {g['driver']}" if g else "Không có card NVIDIA")
+        row("Live tự động", "ok" if e.auto_on else "off", "Đang chạy" if e.auto_on else "Chưa bật")
+        return out
 
     # ---------- cấu hình máy / kịch bản tự làm mới ----------
     def hw_scan(self):

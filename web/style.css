@@ -77,7 +77,7 @@ code { background: var(--panel2); padding: 1px 6px; border-radius: 4px; }
 .switch input:checked + span { background: var(--warn); border-color: var(--warn); }
 .switch input:checked + span::after { left: 16px; background: #fff; }
 
-.stats { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; }
 .soundboard { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 .sb-label { color: var(--muted); font-size: 12px; }
 .sb-buttons { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
@@ -330,3 +330,21 @@ main > .page { flex: 1; min-height: 0; height: auto; }
 @keyframes flash { 0%, 60% { box-shadow: 0 0 0 2px var(--accent2); } 100% { box-shadow: none; } }
 @media (max-width: 1100px) { .ready-row { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) { .pipe-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- hệ thống & dịch vụ ---------- */
+.svc-box { flex-shrink: 0; }
+.svc-box > summary { cursor: pointer; list-style: none; user-select: none; }
+.svc-box > summary::-webkit-details-marker { display: none; }
+.svc-box:not([open]) > summary { border-bottom: 0; }
+.svc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; padding: 4px 14px 8px; }
+.svc-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) minmax(0, 1.2fr); gap: 8px; align-items: center;
+  padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.svc-row .svc-text { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.svc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.svc-ok .svc-dot { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+.svc-warn .svc-dot { background: var(--warn); }
+.svc-bad .svc-dot { background: var(--err); }
+.svc-run .svc-dot { background: var(--accent2); animation: pulse 1s infinite; }
+.svc-off { opacity: .7; }
+.rd-num { font-size: 11px; }
+@media (max-width: 900px) { .svc-grid { grid-template-columns: minmax(0, 1fr); } }
