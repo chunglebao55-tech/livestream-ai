@@ -59,13 +59,17 @@ DEFAULT_SETTINGS: dict = {
     # Giọng đọc
     "tts_enabled": True,
     "voice": "vi-VN-HoaiMyNeural",
+    "voice2": "",  # giọng người phụ live (Live đôi)
+    # Từ thay thế trước khi đọc: [{from, to, note, on}] — sửa cách đọc, né từ bị sàn hạn chế
+    "tts_replacements": [],
     "rate": 0,  # phần trăm, -50..+50
     "volume": 100,
     "read_comment_before_reply": False,
     "voice_port": 17892,  # dịch vụ giọng offline (VieNeu)
     # Kịch bản tự làm mới: AI viết đoạn mới, dựng sẵn, phát lần lượt; máy yếu phát lại đoạn cũ khi chưa kịp
     "settings_rev": 1,
-    "program_enabled": True,  # mặc định mọi máy: đi kịch bản dựng sẵn trước
+    "program_enabled": True,
+    "program_duo": False,  # Live đôi: AI viết hội thoại host (giọng chính) + phụ live (voice2)  # mặc định mọi máy: đi kịch bản dựng sẵn trước
     "program_refresh_min": 2,  # bắt đầu viết đoạn tiếp khi nội dung mới còn ≤ X phút (tối thiểu 2)
     "program_segment_sec": 120,  # độ dài mỗi đoạn kịch bản (giây)
     "program_keep": 6,  # số đoạn giữ lại mỗi sản phẩm (dọn đoạn cũ để không đầy ổ cứng)
@@ -105,7 +109,9 @@ DEFAULT_SETTINGS: dict = {
     "host_name": "",
     "persona": "Bạn là trợ lý bán hàng livestream thân thiện, nói chuyện tự nhiên, xưng 'shop' và gọi khách là 'bạn' hoặc tên của họ.",
     "shop_info": "",
-    "products": [],  # [{name, price, desc, script, pin_minutes}]
+    "products": [],  # [{name, price, desc, script, pin_minutes}] — sản phẩm của bộ đang dùng
+    "product_sets": [],  # [{name, products}] nhiều bộ sản phẩm (mỗi nick/sàn một bộ)
+    "product_set_idx": 0,
     "rules": [],  # [{keywords, answer}]
 }
 

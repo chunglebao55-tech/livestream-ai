@@ -67,8 +67,14 @@ class Program:
     def enabled(self) -> bool:
         return bool(self._s().get("program_enabled"))
 
+    @staticmethod
+    def _duo(s: dict) -> bool:
+        return bool(s.get("program_duo") and s.get("voice2"))
+
     def _voice_sig(self, s: dict) -> str:
-        return f"{s['voice']}|{s['rate']}|{s['volume']}"
+        from .tts import replacement_sig
+        duo = f"|duo:{s['voice2']}" if self._duo(s) else ""
+        return f"{s['voice']}|{s['rate']}|{s['volume']}{duo}|{replacement_sig()}"
 
     def _product_name(self) -> str:
         p = self.e._pinned()
@@ -78,14 +84,14 @@ class Program:
         return g.get("voice_sig") == self._voice_sig(s) and g.get("product") == self._product_name()
 
     # ---------- chọn câu để phát ----------
-    def next_line(self) -> str | None:
-        """Câu tiếp theo để đọc (None = chưa có đoạn nào dùng được)."""
+    def next_line(self) -> dict | None:
+        """Câu tiếp theo để đọc {"text", "who"} (None = chưa có đoạn nào dùng được)."""
         s = self._s()
         if self.cur is not None and self.cur in self.segments and self._usable(self.cur, s) \
                 and self.idx < len(self.cur["lines"]):
             line = self.cur["lines"][self.idx]
             self.idx += 1
-            return line["text"]
+            return {"text": line["text"], "who": line.get("who", "A")}
         if self.cur is not None:  # vừa phát xong 1 đoạn
             self.cur["plays"] = self.cur.get("plays", 0) + 1
             self.cur["last_played"] = time.time()
@@ -104,7 +110,7 @@ class Program:
         self.cur, self.idx = nxt, 1
         self.e.log(f"Kịch bản: bắt đầu đoạn mới ({len(nxt['lines'])} câu, ~{nxt['dur']:.0f} giây"
                    + (", phát lại" if nxt.get("plays") else "") + ").")
-        return nxt["lines"][0]["text"]
+        return {"text": nxt["lines"][0]["text"], "who": nxt["lines"][0].get("who", "A")}
 
     def in_segment(self) -> bool:
         return self.cur is not None and self.idx < len(self.cur["lines"])
@@ -153,15 +159,16 @@ class Program:
                       if x is not g and x.get("product") == g["product"] and x["lines"]][-3:]
             angle = SEGMENT_ANGLES[self._angle % len(SEGMENT_ANGLES)]
             self._angle += 1
-            texts = await self.e.ai.generate_segment(s, p, recent, sec, angle)
+            texts = await self.e.ai.generate_segment(s, p, recent, sec, angle, duo=self._duo(s))
             if not texts:
                 raise RuntimeError("AI không viết được kịch bản (kiểm tra khóa AI).")
             g["status"] = "voice"
-            for t in texts:
-                key = speech_key(t, s["voice"], s["rate"], s["volume"])
+            for who, t in texts:
+                voice = s["voice2"] if who == "B" and self._duo(s) else s["voice"]
+                key = speech_key(t, voice, s["rate"], s["volume"])
                 wav = audio_dir() / f"{key}.wav"
                 if not wav.exists():
-                    data = await synthesize(t, s["voice"], s["rate"], s["volume"])
+                    data = await synthesize(t, voice, s["rate"], s["volume"])
                     samples, sr = decode(data)
                     from .engine import _write_wav  # noqa: PLC0415 - tránh vòng import engine <-> program
                     await asyncio.to_thread(_write_wav, wav, samples, sr)
@@ -169,7 +176,7 @@ class Program:
                 else:
                     samples, sr = decode(wav)
                     dur = len(samples) / sr
-                g["lines"].append({"text": t, "key": key, "wav": str(wav), "dur": round(dur, 2)})
+                g["lines"].append({"text": t, "key": key, "wav": str(wav), "dur": round(dur, 2), "who": who})
             g["dur"] = round(sum(ln["dur"] for ln in g["lines"]), 1)
             g["status"] = "render" if self.e.avatar_real.running else "ready"
             self.e.log(f"Đã viết đoạn kịch bản mới ({len(texts)} câu, ~{g['dur']:.0f} giây)"
@@ -202,14 +209,15 @@ class Program:
                     self._sent.add(g["id"])
                     continue
                 g["status"] = "render"
-                await asyncio.to_thread(av.prerender, [{"audio": ln["wav"], "key": ln["key"]} for ln in g["lines"]])
+                await asyncio.to_thread(av.prerender, [{"audio": ln["wav"], "key": ln["key"]} for ln in g["lines"]
+                                                       if ln.get("who", "A") != "B"])  # phụ live: chỉ phát tiếng
                 self._sent.add(g["id"])
         rendering = [g for g in self.segments if g.get("status") == "render"]
         if rendering:
-            keys = [ln["key"] for g in rendering for ln in g["lines"]]
+            keys = [ln["key"] for g in rendering for ln in g["lines"] if ln.get("who", "A") != "B"]
             done = await asyncio.to_thread(av.cached_many, keys)
             for g in rendering:
-                if all(done.get(ln["key"]) for ln in g["lines"]):
+                if all(done.get(ln["key"]) for ln in g["lines"] if ln.get("who", "A") != "B"):
                     g["status"], g["rendered"] = "ready", True
                     self.e.log(f"Avatar đã dựng xong đoạn kịch bản (~{g['dur']:.0f} giây).", "success")
                     self._save()

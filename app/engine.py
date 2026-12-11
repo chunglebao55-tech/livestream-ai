@@ -20,7 +20,7 @@ from .facebook_source import FacebookSource
 from .overlay import OverlayServer, image_url
 from .tiktok_source import TikTokSource
 from .web_source import WebSource
-from .tts import is_vietnamese, set_local, synthesize
+from .tts import bind_settings, is_vietnamese, set_local, synthesize
 from .voice_local import VoiceLocal
 from .program import Program
 
@@ -44,6 +44,7 @@ class Job:
     text: str = ""
     reply: str | None = None  # prebuilt text (skip AI)
     created: float = 0.0
+    who: str = ""  # Live đôi: "B" = người phụ live (giọng 2, avatar không nhép)
 
 
 class Engine:
@@ -67,6 +68,7 @@ class Engine:
         self.avatar_tools = AvatarTools(settings, self.avatar_real, self.log)
         self.voice_local = VoiceLocal(settings, self.log)
         set_local(self.voice_local)
+        bind_settings(settings)
         self.program = Program(self)
         self.overlay = OverlayServer()
         # Phiên live (cho báo cáo) + khách quen
@@ -637,7 +639,7 @@ class Engine:
             if s.get("read_comment_before_reply") and job.kind == "comment" and job.text:
                 spoken = f"{job.name} hỏi: {job.text}. {reply}"
             try:
-                await self._say(spoken, filler=job.kind == "comment")
+                await self._say(spoken, filler=job.kind == "comment", who=job.who)
             except Exception as exc:  # noqa: BLE001
                 self.tts_health = {"ok": False, "at": time.time(), "error": str(exc)[:200]}
                 self._pipe("voice", "error", str(exc)[:120])
@@ -645,10 +647,13 @@ class Engine:
         else:
             self._pipe("voice", "skip", "đang tắt giọng đọc")
 
-    async def _say(self, text: str, filler: bool = False) -> None:
+    async def _say(self, text: str, filler: bool = False, who: str = "") -> None:
         s = self.settings.all()
         voice = s["voice"]
-        if s.get("reply_language") == "auto" and not is_vietnamese(text):
+        cohost = who == "B" and bool(s.get("voice2"))
+        if cohost:
+            voice = s["voice2"]
+        elif s.get("reply_language") == "auto" and not is_vietnamese(text):
             voice = s.get("foreign_voice") or "en-US-AvaMultilingualNeural"
         self._pipe("voice", "run", "giọng offline" if voice.startswith("vieneu:") else "giọng online")
         mp3 = await synthesize(text, voice, s["rate"], s["volume"])
@@ -659,6 +664,9 @@ class Engine:
         self.tts_health = {"ok": True, "at": time.time()}
         self._pipe("voice", "done")
         samples, sr = decode(mp3)
+        if cohost:  # người phụ live: chỉ phát tiếng, avatar người dẫn vẫn nghỉ (không nhép theo giọng người khác)
+            await asyncio.to_thread(self.audio.play, samples, sr, "speech")
+            return
         self.emit("speaking", {"on": True, "env": envelope(samples, sr), "frame_ms": 50})
         try:
             if s.get("avatar_real_enabled") and self.avatar_real.running:
@@ -878,8 +886,9 @@ class Engine:
                 continue
             if program:
                 line = self.program.next_line()
-                if line:
-                    await self._enqueue(Job("script", text=line, reply=line), force=True)  # đã dựng sẵn: đọc nguyên văn
+                if line:  # đã dựng sẵn: đọc nguyên văn
+                    await self._enqueue(Job("script", text=line["text"], reply=line["text"], who=line.get("who", "")),
+                                        force=True)
                     continue
                 if self.program.task is not None and not self.program.task.done():
                     continue  # đang chuẩn bị đoạn đầu -> avatar ở trạng thái nghỉ, chờ

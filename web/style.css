@@ -348,3 +348,19 @@ main > .page { flex: 1; min-height: 0; height: auto; }
 .svc-off { opacity: .7; }
 .rd-num { font-size: 11px; }
 @media (max-width: 900px) { .svc-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- từ thay thế + bộ sản phẩm ---------- */
+.rep-add { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 8px; margin: 6px 0; }
+.rep-list { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.rep-list:empty { display: none; }
+.rep-row { display: grid; grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr) minmax(0, 1fr) auto auto; gap: 10px;
+  align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.rep-row:last-child { border-bottom: 0; }
+.rep-row .rep-from { font-family: Consolas, monospace; }
+.rep-row .rep-to { font-weight: 600; }
+.rep-row .rep-note { color: var(--muted); font-size: 12px; }
+.rep-row.off { opacity: .5; }
+.ps-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 8px; }
+.ps-bar select { min-width: 180px; }
+.ps-bar #psName { width: 220px; }
+@media (max-width: 800px) { .rep-add { grid-template-columns: 1fr; } .rep-row { grid-template-columns: 1fr auto auto; } .rep-row .rep-arrow, .rep-row .rep-note { display: none; } }

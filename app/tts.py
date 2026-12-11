@@ -27,6 +27,40 @@ def is_vietnamese(text: str) -> bool:
 
 
 _local = None  # VoiceLocal (engine gán lúc khởi động)
+_settings = None  # Settings (engine gán lúc khởi động) — đọc bảng từ thay thế
+
+
+def bind_settings(s) -> None:
+    global _settings
+    _settings = s
+
+
+def _active_replacements() -> list[tuple[str, str]]:
+    if _settings is None:
+        return []
+    reps = []
+    for r in _settings.get("tts_replacements") or []:
+        a, b = str(r.get("from") or "").strip(), str(r.get("to") or "").strip()
+        if a and r.get("on", True):
+            reps.append((a, b))
+    return sorted(reps, key=lambda x: -len(x[0]))  # cụm dài trước ("điếu rút" trước "điếu")
+
+
+def replacement_sig() -> str:
+    """Đổi bảng từ thay thế -> đổi khóa câu đã dựng (đọc lại cho đúng)."""
+    reps = _active_replacements()
+    if not reps:
+        return ""
+    import hashlib
+    return hashlib.sha1(repr(reps).encode("utf-8")).hexdigest()[:8]
+
+
+def apply_replacements(text: str) -> str:
+    """Thay nguyên từ/cụm từ (không phân biệt hoa thường, không thay giữa chữ khác: 'hút' không đụng 'chút')."""
+    import re
+    for a, b in _active_replacements():
+        text = re.sub(rf"(?<!\w){re.escape(a)}(?!\w)", lambda _m, b=b: b, text, flags=re.IGNORECASE)
+    return text
 
 
 def set_local(v) -> None:
@@ -39,7 +73,9 @@ async def synthesize(text: str, voice: str, rate: int = 0, volume: int = 100, re
 
     Giọng "vieneu:..." đọc offline qua dịch vụ giọng; lỗi thì đọc tạm bằng giọng Edge để live không bị câm.
     Edge đôi khi đóng kết nối tạm thời (gọi dồn nhiều câu) -> thử lại có giãn cách.
+    Trước khi đọc: thay từ theo bảng "Từ thay thế".
     """
+    text = apply_replacements(text)
     if voice and voice.startswith("vieneu:"):
         if _local is not None:
             try:

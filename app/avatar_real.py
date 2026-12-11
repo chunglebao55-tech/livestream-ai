@@ -38,7 +38,9 @@ def lab_dir() -> Path:
 
 
 def speech_key(text: str, voice: str, rate, volume) -> str:
-    return hashlib.sha1(f"{text}|{voice}|{rate}|{volume}".encode("utf-8")).hexdigest()[:20]
+    from .tts import replacement_sig
+    sig = replacement_sig()  # trống khi chưa dùng từ thay thế -> khóa cũ giữ nguyên
+    return hashlib.sha1(f"{text}|{voice}|{rate}|{volume}{'|' + sig if sig else ''}".encode("utf-8")).hexdigest()[:20]
 
 
 def audio_dir() -> Path:

@@ -395,8 +395,13 @@ function fillForm() {
   $("#bounceVal").textContent = settings.avatar_bounce;
   $("#username").value = settings.tiktok_username || "";
   $("#generalLines").value = (settings.general_lines || []).join("\n");
+  psSets = JSON.parse(JSON.stringify(settings.product_sets || []));
+  psIdx = settings.product_set_idx || 0;
+  psRender();
   renderProducts();
   renderRules();
+  repList = JSON.parse(JSON.stringify(settings.tts_replacements || []));
+  repRender();
 }
 function readForm() {
   const out = {};
@@ -407,6 +412,11 @@ function readForm() {
     else out[k] = el.value;
   });
   out.products = [...$$("#productList .row")].map(readProductRow).filter((p) => p.name);
+  psEnsure();
+  psSets[psIdx].products = out.products;
+  out.product_sets = psSets;
+  out.product_set_idx = psIdx;
+  out.tts_replacements = repList;
   out.general_lines = $("#generalLines").value.split("\n").map((s) => s.trim()).filter(Boolean);
   out.rules = [...$$("#ruleList .row")].map((r) => ({
     keywords: r.querySelector(".r-keys").value.trim(),
@@ -800,6 +810,10 @@ function renderVoices(list) {
   const cur = sel.value || (settings && settings.voice);
   sel.innerHTML = html;
   if (cur) sel.value = cur;
+  const sel2 = $("#voice2Select");
+  const cur2 = sel2.value || (settings && settings.voice2) || "";
+  sel2.innerHTML = '<option value="">— chọn giọng người phụ live —</option>' + html;
+  sel2.value = cur2;
 }
 function vcRender(st) {
   if (!st) return;
@@ -1080,3 +1094,107 @@ function renderPipe(p) {
   $("#pipeWait").textContent = p.first_sound_ms != null ? `khách chờ ${fmtMs(p.first_sound_ms)} tới khi nghe trả lời` : "";
 }
 rdPoll();
+
+// ---------- bộ sản phẩm ----------
+let psSets = [], psIdx = 0;
+function psEnsure() {
+  if (!psSets.length) psSets = [{ name: "Bộ 1", products: [] }];
+  if (psIdx < 0 || psIdx >= psSets.length) psIdx = 0;
+}
+function psRender() {
+  psEnsure();
+  const curCount = $$("#productList .row").length;
+  $("#psSelect").innerHTML = psSets.map((s, i) =>
+    `<option value="${i}">${esc(s.name)} (${i === psIdx ? (curCount || (s.products || []).length) : (s.products || []).length} SP)${i === psIdx ? " · đang dùng" : ""}</option>`).join("");
+  $("#psSelect").value = String(psIdx);
+  $("#psDel").disabled = psSets.length < 2;
+}
+async function psSwitch(i) {
+  psEnsure();
+  psSets[psIdx].products = [...$$("#productList .row")].map(readProductRow).filter((p) => p.name);
+  psIdx = i;
+  settings.products = psSets[psIdx].products || [];
+  renderProducts();
+  await save();
+  psRender();
+  toast(`Đang dùng bộ: ${psSets[psIdx].name}`);
+}
+$("#psSelect").addEventListener("change", (e) => psSwitch(Number(e.target.value)));
+$("#psNew").addEventListener("click", async () => {
+  psEnsure();
+  const name = $("#psName").value.trim() || `Bộ ${psSets.length + 1}`;
+  psSets.push({ name, products: [] });
+  $("#psName").value = "";
+  await psSwitch(psSets.length - 1);
+});
+$("#psRename").addEventListener("click", async () => {
+  const name = $("#psName").value.trim();
+  if (!name) { toast("Gõ tên mới vào ô bên cạnh"); return; }
+  psEnsure();
+  psSets[psIdx].name = name;
+  $("#psName").value = "";
+  await save();
+  psRender();
+});
+$("#psDel").addEventListener("click", async () => {
+  psEnsure();
+  if (psSets.length < 2) return;
+  if (!confirm(`Xóa bộ "${psSets[psIdx].name}" và toàn bộ sản phẩm trong bộ?`)) return;
+  psSets.splice(psIdx, 1);
+  psIdx = 0;
+  settings.products = psSets[0].products || [];
+  renderProducts();
+  await save();
+  psRender();
+});
+$("#addProduct").addEventListener("click", () => setTimeout(psRender, 0));
+
+// ---------- từ thay thế khi đọc ----------
+let repList = [];
+function repApply(text) {
+  const reps = repList.filter((r) => r.on !== false && (r.from || "").trim()).sort((a, b) => b.from.length - a.from.length);
+  for (const r of reps) {
+    const re = new RegExp(`(?<![\\p{L}\\p{N}_])${r.from.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}_])`, "giu");
+    text = text.replace(re, r.to || "");
+  }
+  return text;
+}
+function repRender() {
+  $("#repList").innerHTML = repList.map((r, i) => `
+    <div class="rep-row ${r.on === false ? "off" : ""}">
+      <span class="rep-from">${esc(r.from)}</span><span class="rep-arrow">→</span>
+      <span class="rep-to">${esc(r.to) || "<i>(bỏ từ)</i>"}</span><span class="rep-note">${esc(r.note || "")}</span>
+      <button class="btn sm ${r.on === false ? "ghost" : ""}" data-rep-tog="${i}" type="button">${r.on === false ? "Đang tắt" : "Đang bật"}</button>
+      <button class="btn sm ghost" data-rep-del="${i}" type="button">Xóa</button>
+    </div>`).join("");
+  repPreview();
+}
+function repPreview() {
+  const t = $("#repTest").value.trim();
+  $("#repPreview").textContent = t ? `Sẽ đọc: ${repApply(t)}` : "";
+}
+$("#repAdd").addEventListener("click", async () => {
+  const from = $("#repFrom").value.trim(), to = $("#repTo").value.trim(), note = $("#repNote").value.trim();
+  if (!from) { toast("Nhập từ gốc"); return; }
+  const old = repList.findIndex((r) => r.from.toLowerCase() === from.toLowerCase());
+  if (old >= 0) repList.splice(old, 1);
+  repList.push({ from, to, note, on: true });
+  $("#repFrom").value = $("#repTo").value = $("#repNote").value = "";
+  repRender();
+  await save();
+});
+document.addEventListener("click", async (e) => {
+  const tg = e.target.closest("[data-rep-tog]"), dl = e.target.closest("[data-rep-del]");
+  if (!tg && !dl) return;
+  if (tg) { const r = repList[Number(tg.dataset.repTog)]; r.on = r.on === false; }
+  if (dl) repList.splice(Number(dl.dataset.repDel), 1);
+  repRender();
+  await save();
+});
+$("#repTest").addEventListener("input", repPreview);
+$("#repTestBtn").addEventListener("click", async () => {
+  const t = $("#repTest").value.trim();
+  if (!t) { toast("Gõ một câu để nghe thử"); return; }
+  await save();
+  api.test_voice(t);
+});

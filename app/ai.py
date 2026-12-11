@@ -331,8 +331,9 @@ class AIResponder:
         )
 
     async def generate_segment(self, s: dict, product: dict | None, recent: list[str], seconds: int,
-                               angle: str) -> list[str]:
-        """Đoạn kịch bản liền mạch ~seconds giây (mỗi phần tử 1 câu), KHÁC các đoạn vừa phát (recent)."""
+                               angle: str, duo: bool = False) -> list[tuple[str, str]]:
+        """Đoạn kịch bản liền mạch ~seconds giây -> [(người nói, câu)], KHÁC các đoạn vừa phát (recent).
+        duo=False: mọi câu của người dẫn ("A"). duo=True: hội thoại người dẫn "A" + người phụ live "B"."""
         words = max(40, int(seconds * 3.6))  # giọng đọc tiếng Việt ~3.6 chữ/giây
         if product:
             about = (f"Sản phẩm đang giới thiệu: {product.get('name', '')}"
@@ -341,18 +342,32 @@ class AIResponder:
         else:
             about = "Chưa ghim sản phẩm nào: nói chung về shop và các sản phẩm đang bán."
         prev = "\n\n".join(f"[Đoạn {i + 1}]\n{t}" for i, t in enumerate(recent[-3:])) or "(chưa có)"
+        who_rule = ""
+        if duo:
+            who_rule = ("\nĐây là LIVE ĐÔI: viết thành hội thoại tự nhiên giữa người dẫn chính (A, nói khoảng 2/3) và người "
+                        "phụ live (B: hỏi lại điều khách hay thắc mắc, xác nhận giá/ưu đãi, chêm vui, nhắc bình luận chốt "
+                        "đơn). Mỗi phần tử BẮT ĐẦU bằng 'A: ' hoặc 'B: '. Không gọi nhau là A/B; không 2 người nói cùng "
+                        "một ý.\n")
         prompt = (
             f"{about}\n\nViết đoạn kịch bản tiếp theo để người dẫn tự nói liền mạch, dài khoảng {words} chữ "
             f"(~{seconds} giây), {max(4, words // 18)}–{max(6, words // 12)} câu.\n"
-            f"Góc tiếp cận lần này: {angle}.\n\n"
+            f"Góc tiếp cận lần này: {angle}.\n{who_rule}\n"
             "Các đoạn vừa phát gần đây (KHÔNG lặp lại câu mở đầu, ý chính, cách diễn đạt hay câu kêu gọi mua hàng của chúng; "
             f"phải mở đầu khác và kêu gọi mua hàng theo cách khác):\n{prev}"
         )
         schema = {"type": "object", "properties": {"lines": {"type": "array", "items": {"type": "string"}}},
                   "required": ["lines"], "additionalProperties": False}
         data = await self._ask_json({**s, "max_reply_chars": words * 8}, prompt, schema, system=build_host_prompt(s))
-        lines = [str(x).strip().lstrip("-•*0123456789.) ").strip() for x in (data or {}).get("lines") or []]
-        return [ln for ln in lines if len(ln) > 2]
+        out = []
+        for x in (data or {}).get("lines") or []:
+            ln = str(x).strip().lstrip("-•*0123456789.) ").strip()
+            who = "A"
+            m = re.match(r"^\s*([ABab])\s*[:：\-–]\s*(.*)$", ln)
+            if m:
+                who, ln = m.group(1).upper(), m.group(2).strip()
+            if len(ln) > 2:
+                out.append((who if duo else "A", ln))
+        return out
 
     async def generate_script(self, s: dict, product: dict) -> list[str]:
         info = f"Tên: {product.get('name', '')}\nGiá: {product.get('price', '')}\nMô tả: {product.get('desc', '')}"
