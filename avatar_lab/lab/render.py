@@ -594,27 +594,39 @@ class Renderer:
             self.free_detectors()
         return a.load()
 
-    def faces(self, audio_path: str, avatar: Avatar, temporal: float = 0.15, offset: int = 0):
+    def faces(self, audio_path: str, avatar: Avatar, temporal: float = 0.15, offset: int = 0, calm=None,
+              loop: int = 0):
         """Sinh lần lượt các mặt 256x256 (BGR) theo audio.
 
         temporal: làm mượt latent với khung kề bên (w = [a, 1-2a, a]) — MuseTalk sinh từng khung độc lập nên
         hình miệng hơi "rung"; a nhỏ (0.1–0.2) giảm rung mà vẫn giữ cú khép môi nhanh của b/p/m.
+        calm: mảng 0..1 theo khung (1 = đang ngừng nói) -> ở đó dùng mặt thật đang ngậm miệng để miệng nghỉ yên.
         """
         torch = self.torch
         feats, length = self.audio.get_audio_feature(audio_path)
         chunks = self.audio.get_whisper_chunk(feats, self.device, self.dtype, self.whisper, length, fps=25,
                                               audio_padding_length_left=2, audio_padding_length_right=2)
         lat = avatar.latents
-        ref = avatar.ref_closed() if self.ref_closed else None
-        t0 = torch.tensor([0], device=self.device)
         n = len(chunks)
+        # ảnh tham chiếu (kênh 4..8) = khung NGẬM MIỆNG cùng tư thế đầu -> AI không chép miệng đang nói của video gốc.
+        # Bật cho mọi khung (--ref-closed) hoặc chỉ ở khoảng ngừng nói (calm ≥ 0.5): lúc im lặng miệng nghỉ khép.
+        quiet = np.zeros(n, bool)
+        if calm is not None:
+            m = min(n, len(calm))
+            quiet[:m] = np.asarray(calm[:m]) >= 0.5
+        if self.ref_closed:
+            quiet[:] = True
+        ref = avatar.ref_closed() if quiet.any() else None
+        t0 = torch.tensor([0], device=self.device)
         preds = []
         with torch.no_grad():
             for s in range(0, n, self.batch):  # UNet nhanh (~30fps): sinh hết latent trước
-                idx = [avatar.src(i + offset) for i in range(s, min(n, s + self.batch))]  # khung i dùng ảnh gốc src(i+offset)
+                rng = range(s, min(n, s + self.batch))
+                idx = [avatar.src(i + offset) for i in rng]  # khung i dùng ảnh gốc src(i+offset)
                 lb = lat[idx]
-                if ref is not None:  # ảnh tham chiếu (kênh 4..8) = khung NGẬM MIỆNG cùng tư thế đầu -> miệng theo tiếng,
-                    lb = torch.cat([lb[:, :4], lat[[int(ref[j]) for j in idx]][:, 4:]], 1)  # không chép miệng gốc
+                if ref is not None and quiet[s:s + len(idx)].any():
+                    rix = [int(ref[j]) if quiet[i] else j for i, j in zip(rng, idx)]
+                    lb = torch.cat([lb[:, :4], lat[rix][:, 4:]], 1)
                 lb = lb.to(self.device, self.dtype)
                 ab = self.pe(chunks[s:s + len(idx)].to(self.device, self.dtype))
                 preds.append(self.unet(lb, t0, encoder_hidden_states=ab).sample)
@@ -624,6 +636,9 @@ class Renderer:
                 Q = P.clone()
                 Q[1:-1] = a * P[:-2] + (1 - 2 * a) * P[1:-1] + a * P[2:]
                 P = Q
+            if calm is not None and n > 2 and float(np.max(calm[:n], initial=0)) > 0:
+                if ref is not None:
+                    P = self._rest(P, calm, n, avatar, ref, lat, offset, loop=loop)
             sr = self._sharpener(avatar) if self.sharp > 0 else None
             for s in range(0, n, self.batch):  # VAE chậm hơn: giải mã theo lô
                 img = self._decode(P[s:s + self.batch])  # RGB 0..1 trong card
@@ -632,6 +647,56 @@ class Renderer:
                 arr = (img.float().permute(0, 2, 3, 1).cpu().numpy() * 255).round().astype(np.uint8)[..., ::-1]
                 for f in arr:
                     yield np.ascontiguousarray(f)
+
+    @staticmethod
+    def _rest(P, calm, n: int, avatar: "Avatar", ref, lat, offset: int, hold: int = 50, xf: int = 6, loop: int = 0):
+        """MuseTalk nghe tiếng im lặng vẫn vẽ miệng hé, mấp máy -> lúc ngừng nói chuyển sang mặt THẬT đang ngậm miệng.
+        Mỗi khoảng lặng dùng MỘT khung ngậm miệng (cùng tư thế đầu với khung giữa đoạn): miệng nghỉ yên và nét.
+        Khoảng lặng dài (vòng nghỉ) chia khúc ~hold khung, mỗi khúc một khung ngậm miệng hợp tư thế, chuyển mềm xf khung
+        (hai miệng đều khép nên trộn không lộ chồng hình) -> không bị đơ cứng. loop > 0: vòng nghỉ phát lặp, cuối vòng
+        chuyển về đúng miệng đầu vòng để chỗ nối không giật.
+        (Đã thử làm mượt Gauss theo thời gian / đổi khung tham chiếu từng khung: môi nhòe, chồng hình.)"""
+        import torch
+        from .evaluate import runs
+        w = np.zeros(n, np.float32)
+        m = min(n, len(calm))
+        w[:m] = np.clip(calm[:m], 0, 1)
+        w = np.clip((w - 0.25) / 0.5, 0, 1)  # chuyển ~2 khung như miệng khép thật (chậm hơn -> lộ 2 lớp môi lúc trộn)
+        out = P.clone()
+        for i0, i1 in runs(w > 0):
+            k = max(1, round((i1 - i0) / hold))
+            cuts = np.linspace(i0, i1, k + 1).round().astype(int)
+            refs = [lat[int(ref[avatar.src((a + b) // 2 + offset)])][4:].to(P.device, P.dtype)
+                    for a, b in zip(cuts[:-1], cuts[1:])]
+            R = torch.stack([refs[min(k - 1, int(np.searchsorted(cuts, i, side="right")) - 1)] for i in range(i0, i1)])
+            for c in range(1, k):  # chuyển mềm giữa hai khúc
+                b = int(cuts[c])
+                for t in range(-(xf // 2), xf - xf // 2):
+                    i = b + t
+                    if i0 <= i < i1:
+                        a = (t + xf // 2 + 0.5) / xf
+                        R[i - i0] = (1 - a) * refs[c - 1] + a * refs[c]
+            if loop and i0 == 0 and i1 >= loop and k > 1:
+                for i in range(max(0, loop - xf), i1):
+                    a = min(1.0, (i - (loop - xf) + 0.5) / xf)
+                    R[i] = (1 - a) * R[i] + a * refs[0]
+            wt = torch.tensor(w[i0:i1], device=P.device, dtype=P.dtype).view(-1, 1, 1, 1)
+            out[i0:i1] = P[i0:i1] + wt * (R - P[i0:i1])
+        return out
+
+    def silence_plan(self, audio_path: str, n: int, avatar: "Avatar", offset: int = 0, closed_frac: float = 0.85):
+        """Kế hoạch cho các khoảng ngừng nói: (gates, calm).
+        Mỗi khoảng lặng chọn MỘT cách hiện cho cả đoạn: khung thật nếu khung gốc gần như toàn ngậm miệng, ngược lại
+        dùng mặt AI đã làm mượt (calm). Trước đây đổi qua lại thật/AI theo từng khung -> miệng giật lúc im lặng."""
+        from .evaluate import runs
+        g = self.silence_gate(audio_path, n)
+        calm = (1.0 - g).astype(np.float32)
+        if len(g):
+            closed = np.array([bool(avatar.src_closed[avatar.src(offset + i)]) for i in range(len(g))])
+            for i0, i1 in runs(g < 0.999):
+                if closed[i0:i1].mean() < closed_frac:
+                    g[i0:i1] = 1.0
+        return g, calm
 
     def _decode(self, latents):
         """Latent -> ảnh RGB 0..1, vẫn trong card. (Đã thử chỉ giải mã nửa dưới: nhanh hơn 13% nhưng nửa trên AI vẽ
@@ -689,12 +754,12 @@ class Renderer:
         t = time.perf_counter()
         pro = mode == "pro"
         n_est = int(self.audio_len(audio) * 25)
-        gates = self.silence_gate(audio, n_est) if (pro and gate) else None
+        gates, calm = self.silence_plan(audio, n_est, av) if (pro and gate) else (None, None)
         def job(i, face):
             g = float(gates[i]) if gates is not None and i < len(gates) else 1.0
             return comp.compose(i, face, g)
 
-        faces = enumerate(self.faces(audio, av, temporal=temporal if pro else 0))
+        faces = enumerate(self.faces(audio, av, temporal=temporal if pro else 0, calm=calm))
         for frame in pipeline(faces, job, workers=3):
             enc.stdin.write(frame.tobytes())
             n += 1

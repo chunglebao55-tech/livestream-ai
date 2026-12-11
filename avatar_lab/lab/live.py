@@ -170,6 +170,7 @@ class AvatarService:
         self.idle_jpg = self._load_idle()
         tag = f"{Path(unet).stem}_{Path(unet).stat().st_size}_{int(Path(unet).stat().st_mtime)}" if unet else "base"
         tag += f"_{self.av.loop_tag}"  # đổi cách nối vòng -> clip/vòng nghỉ cũ không còn khớp khung gốc
+        tag += "_rest1"  # lúc ngừng nói/vòng nghỉ dùng miệng thật đang ngậm -> dựng lại clip cũ (miệng hé, mấp máy)
         if self.r.sharp > 0:  # clip làm nét để riêng: không phát lẫn clip cũ mờ hơn
             tag += f"_sharp{self.r.sharp:g}"
         self.cache_dir = avatar_home() / "cache" / f"{self.av.dir.name}_{tag}"
@@ -228,7 +229,9 @@ class AvatarService:
             (d / f"{i:06d}.jpg").write_bytes(b)
             return b
 
-        for i, b in enumerate(pipeline(enumerate(self.r.faces(str(silent), self.av, offset=0)), job, workers=3)):
+        calm = np.ones(total + 50, np.float32)  # cả vòng là im lặng -> miệng thật đang ngậm (xem Renderer._rest)
+        faces = self.r.faces(str(silent), self.av, offset=0, calm=calm, loop=total)
+        for i, b in enumerate(pipeline(enumerate(faces), job, workers=3)):
             if b is None:
                 break
             out.append(b)
@@ -254,7 +257,7 @@ class AvatarService:
     def render_clip(self, clip: Clip, save: bool):
         """Dựng câu nói, đẩy dần khung (JPEG) vào clip.frames để vừa dựng vừa phát."""
         n = clip.n
-        gates = self.r.silence_gate(clip.audio, n)
+        gates, calm = self.r.silence_plan(clip.audio, n, self.av, offset=clip.offset)
         writer = None
         tmp = self.cache_path(clip.key).with_suffix(".part.mp4")
         if save:
@@ -276,7 +279,7 @@ class AvatarService:
                         frame = self.comp.compose(clip.offset + i, face, g)
                         return frame, cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 93])[1].tobytes()
 
-                    faces = enumerate(self.r.faces(clip.audio, self.av, offset=clip.offset))
+                    faces = enumerate(self.r.faces(clip.audio, self.av, offset=clip.offset, calm=calm))
                     for res in pipeline(faces, job, workers=3):
                         if res is None:
                             continue
