@@ -46,6 +46,13 @@ DEFAULT_SETTINGS: dict = {
     "model": "claude-opus-5-5",
     "effort": "low",
     "reply_mode": "all",  # all | questions
+    # AI dự phòng nhiều tầng: bật thì thử lần lượt các tầng đang tích; tầng lỗi tạm bỏ qua N phút
+    "ai_fallback": False,
+    "ai_tiers": [{"p": "builtin", "on": True}, {"p": "gemini", "on": True}, {"p": "openai", "on": True},
+                 {"p": "claude", "on": True}],
+    "ai_tier_cooldown_min": 10,
+    "ai_model_reply": "",  # model riêng cho trả lời bình luận (áp cho tầng cùng hãng; trống = theo tầng)
+    "ai_model_script": "",  # model riêng cho viết kịch bản
     "max_reply_chars": 220,
     "reply_language": "vi",  # vi = luôn tiếng Việt | auto = theo ngôn ngữ của khách
     "foreign_voice": "en-US-AvaMultilingualNeural",  # giọng đọc câu không phải tiếng Việt

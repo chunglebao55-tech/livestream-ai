@@ -185,9 +185,81 @@ class AIResponder:
         data = await asyncio.to_thread(go)
         return (data.get("text") or "").strip() or None
 
+    # ---------- nhiều tầng dự phòng ----------
+    def tiers(self, s: dict) -> list[str]:
+        """Thứ tự nhà cung cấp sẽ thử. Tắt dự phòng = chỉ 1 nhà cung cấp như cũ."""
+        if not s.get("ai_fallback"):
+            return [effective_provider(s)]
+        out = []
+        for t in s.get("ai_tiers") or []:
+            p = (t or {}).get("p")
+            if not (t or {}).get("on") or p not in PROVIDERS or p in out:
+                continue
+            if p == "builtin":
+                if builtin_url():
+                    out.append(p)
+            elif (s.get(PROVIDERS[p]["key"]) or "").strip():
+                out.append(p)
+        return out or [effective_provider(s)]
+
+    @staticmethod
+    def _task_model(s: dict, provider: str, task: str) -> dict:
+        """Model riêng theo việc, chỉ áp khi đúng hãng của tầng (gemini-…, gpt-…, claude-…)."""
+        m = (s.get("ai_model_reply" if task == "reply" else "ai_model_script") or "").strip()
+        fam = {"gemini": ("gemini",), "openai": ("gpt", "o1", "o3", "o4", "chatgpt"), "claude": ("claude",)}
+        if m and provider in fam and m.lower().startswith(fam[provider]):
+            return {PROVIDERS[provider]["model"]: m}
+        return {}
+
     async def _complete(self, s: dict, system: str, prompt: str, schema: dict | None = None,
-                        effort: str = "low") -> str | None:
-        provider = effective_provider(s)
+                        effort: str = "low", task: str = "script") -> str | None:
+        import time as _t
+        if not hasattr(self, "_down"):
+            self._down: dict[str, float] = {}
+            self.tier_errors: dict[str, str] = {}
+            self.last_tier = ""
+        tiers = self.tiers(s)
+        now = _t.monotonic()
+        live = [p for p in tiers if self._down.get(p, 0) <= now] or tiers
+        last = None
+        for p in live:
+            try:
+                out = await self._complete_one({**s, **self._task_model(s, p, task)}, p, system, prompt, schema, effort)
+                self.last_tier = p
+                self.tier_errors.pop(p, None)
+                return out
+            except Exception as exc:  # noqa: BLE001
+                last = exc
+                self.tier_errors[p] = describe_error(exc)
+                if len(live) > 1:  # còn tầng khác: tạm bỏ qua tầng này
+                    self._down[p] = now + max(1.0, float(s.get("ai_tier_cooldown_min") or 10)) * 60
+        raise last
+
+    async def test_tier(self, s: dict, provider: str, question: str) -> dict:
+        import time as _t
+        t0 = _t.monotonic()
+        try:
+            text = await self._complete_one({**s, **self._task_model(s, provider, "reply")}, provider,
+                                            build_system_prompt(s), f"Bình luận cần trả lời, từ Khách test: {question}",
+                                            None, "low")
+            if hasattr(self, "_down"):
+                self._down.pop(provider, None)
+            return {"ok": True, "ms": int((_t.monotonic() - t0) * 1000), "text": text or "(AI chọn bỏ qua)"}
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "ms": int((_t.monotonic() - t0) * 1000), "error": describe_error(exc)}
+
+    def tier_status(self, s: dict) -> list[dict]:
+        import time as _t
+        now = _t.monotonic()
+        out = []
+        for p in self.tiers(s):
+            down = getattr(self, "_down", {}).get(p, 0)
+            out.append({"p": p, "label": PROVIDERS[p]["label"], "skipped_sec": max(0, int(down - now)),
+                        "error": getattr(self, "tier_errors", {}).get(p, "")})
+        return out
+
+    async def _complete_one(self, s: dict, provider: str, system: str, prompt: str, schema: dict | None = None,
+                            effort: str = "low") -> str | None:
         if provider == "builtin":
             return await self._builtin(s, system, prompt, schema)
         key = (s.get(PROVIDERS[provider]["key"]) or "").strip()
@@ -242,7 +314,7 @@ class AIResponder:
         return (r.text or "").strip()
 
     async def _ask(self, s: dict, user_text: str) -> str | None:
-        text = await self._complete(s, build_system_prompt(s), user_text, effort=s.get("effort") or "low")
+        text = await self._complete(s, build_system_prompt(s), user_text, effort=s.get("effort") or "low", task="reply")
         if not text or text.upper().startswith("SKIP"):
             return None
         from .policy import clean_text

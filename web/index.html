@@ -401,6 +401,19 @@
           <label class="prov prov-openai">Model ChatGPT<span class="inline"><input data-key="openai_model" list="modelList" placeholder="Để trống = tự chọn"><button class="btn ghost loadModels" type="button" title="Tải danh sách model">↻</button></span></label>
           <label class="prov prov-claude">Model Claude<span class="inline"><input data-key="model" list="modelList"><button class="btn ghost loadModels" type="button" title="Tải danh sách model">↻</button></span></label>
           <datalist id="modelList"></datalist>
+          <div class="full tier-box">
+            <h3 class="sub-h">🧱 AI dự phòng nhiều tầng</h3>
+            <label class="switch-row"><input type="checkbox" data-key="ai_fallback"> Bật dự phòng: thử lần lượt các tầng đang tích (cho cả trả lời bình luận và viết kịch bản); tầng lỗi tạm bỏ qua rồi tự thử lại</label>
+            <p class="hint">Tầng chỉ chạy khi đã có khóa của hãng đó (AI có sẵn thì không cần khóa). Kéo thứ tự bằng ▲▼.</p>
+            <div id="tierList" class="tier-list"></div>
+            <div class="form-grid" style="margin-top:8px">
+              <label>Tầng lỗi tạm bỏ qua (phút)<input type="number" data-key="ai_tier_cooldown_min" min="1" max="120"></label>
+              <label>Model cho trả lời bình luận<input data-key="ai_model_reply" list="modelList" placeholder="trống = theo từng tầng"></label>
+              <label>Model cho viết kịch bản<input data-key="ai_model_script" list="modelList" placeholder="trống = theo từng tầng"></label>
+              <label>Câu hỏi để thử từng tầng<input id="tierQ" value="Shop ơi áo này giá bao nhiêu vậy?"></label>
+            </div>
+            <p class="hint">Model riêng chỉ áp cho tầng cùng hãng (vd <code>gemini-…</code> cho tầng Gemini, <code>gpt-…</code> cho ChatGPT, <code>claude-…</code> cho Claude).</p>
+          </div>
           <label>Mức suy nghĩ (effort)
             <select data-key="effort">
               <option value="low">Thấp (nhanh, rẻ)</option>

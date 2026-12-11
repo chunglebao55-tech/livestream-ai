@@ -403,6 +403,7 @@ function fillForm() {
   repList = JSON.parse(JSON.stringify(settings.tts_replacements || []));
   repRender();
   banRender(settings.banned_terms || []);
+  tierRender(settings.ai_tiers || []);
   $("#qaGeneral").value = qaText(settings.qa_general || []);
   $("#qaGenCount").textContent = `${(settings.qa_general || []).length} câu`;
 }
@@ -421,6 +422,7 @@ function readForm() {
   out.product_set_idx = psIdx;
   out.tts_replacements = repList;
   out.banned_terms = banRead();
+  out.ai_tiers = tierRead();
   out.qa_general = qaParse($("#qaGeneral").value);
   out.general_lines = $("#generalLines").value.split("\n").map((s) => s.trim()).filter(Boolean);
   out.rules = [...$$("#ruleList .row")].map((r) => ({
@@ -1427,4 +1429,34 @@ document.addEventListener("click", async (e) => {
   const r = re ? await api.program_requeue(re.dataset.pgRe) : await api.program_delete(del.dataset.pgDel);
   if (r && !r.ok) toast(r.error);
   pgPoll();
+});
+
+// ---------- AI nhiều tầng ----------
+const TIER_LABEL = { builtin: "AI có sẵn của Livestream AI", gemini: "Gemini (Google)", openai: "ChatGPT (OpenAI)", claude: "Claude (Anthropic)" };
+function tierRender(list) {
+  const seen = new Set(list.map((t) => t.p));
+  Object.keys(TIER_LABEL).forEach((p) => { if (!seen.has(p)) list.push({ p, on: false }); });
+  $("#tierList").innerHTML = list.map((t, i) => `
+    <div class="tier-row" data-p="${esc(t.p)}">
+      <span class="tier-n">Tầng ${i + 1}</span>
+      <label class="inline" style="gap:6px"><input type="checkbox" class="tier-on" ${t.on ? "checked" : ""}> ${esc(TIER_LABEL[t.p] || t.p)}</label>
+      <span class="tier-res hint"></span>
+      <span class="tier-acts"><button class="btn sm ghost" data-tier-up type="button">▲</button><button class="btn sm ghost" data-tier-down type="button">▼</button><button class="btn sm" data-tier-test type="button">🚀 Thử tầng này</button></span>
+    </div>`).join("");
+}
+function tierRead() {
+  return [...$$("#tierList .tier-row")].map((r) => ({ p: r.dataset.p, on: r.querySelector(".tier-on").checked }));
+}
+$("#tierList").addEventListener("click", async (e) => {
+  const row = e.target.closest(".tier-row");
+  if (!row) return;
+  if (e.target.closest("[data-tier-up]") && row.previousElementSibling) { row.parentNode.insertBefore(row, row.previousElementSibling); tierRender(tierRead()); }
+  if (e.target.closest("[data-tier-down]") && row.nextElementSibling) { row.parentNode.insertBefore(row.nextElementSibling, row); tierRender(tierRead()); }
+  if (e.target.closest("[data-tier-test]")) {
+    await save();
+    const res = row.querySelector(".tier-res");
+    res.textContent = "Đang thử...";
+    const r = await api.ai_test_tier(row.dataset.p, $("#tierQ").value);
+    res.textContent = r.ok ? `✅ ${r.ms} ms — ${r.text}` : `❌ ${r.error}`;
+  }
 });

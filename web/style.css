@@ -388,3 +388,12 @@ details.seg-row > summary::-webkit-details-marker { display: none; }
 .seg-acts { margin-left: auto; display: flex; gap: 6px; }
 .seg-full { white-space: pre-wrap; font: inherit; font-size: 12px; color: var(--muted); margin: 6px 0 0; padding: 8px; background: var(--panel2); border-radius: 8px; }
 @media (max-width: 900px) { .pg-tools { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- AI nhiều tầng ---------- */
+.tier-list { display: flex; flex-direction: column; gap: 6px; }
+.tier-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 10px; align-items: center;
+  padding: 6px 10px; background: var(--panel2); border-radius: 10px; }
+.tier-n { color: var(--muted); font-size: 12px; }
+.tier-res { overflow-wrap: anywhere; }
+.tier-acts { display: flex; gap: 6px; }
+@media (max-width: 900px) { .tier-row { grid-template-columns: minmax(0, 1fr) auto; } .tier-n, .tier-res { grid-column: 1 / -1; } }

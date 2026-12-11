@@ -149,7 +149,7 @@ class Api:
         if not s.get("ai_enabled"):
             add("ai", "AI trả lời bình luận", "off", "Đang tắt — chỉ trả lời nhanh theo từ khóa.", goto="settings#cardAI",
                 required=False)
-        elif key_name and not s.get(key_name):
+        elif key_name and not s.get(key_name) and not s.get("ai_fallback"):
             add("ai", "AI trả lời bình luận", "bad", "Chưa nhập khóa AI.", goto="settings#cardAI")
         elif h is None:
             add("ai", "AI trả lời bình luận", "warn", "Chưa thử kết nối AI trong lần mở app này.", "test_ai", "Thử AI")
@@ -561,6 +561,14 @@ class Api:
         return {"ok": True}
 
     # ---------- AI: model, sản phẩm từ link, câu hỏi hay gặp ----------
+    def ai_test_tier(self, provider: str, question: str = ""):
+        s = self._settings.all()
+        q = (question or "").strip() or "Shop ơi áo này giá bao nhiêu vậy?"
+        return self._engine.call(self._engine.ai.test_tier(s, provider, q)).result(timeout=90)
+
+    def ai_tier_status(self):
+        return self._engine.ai.tier_status(self._settings.all())
+
     def list_models(self, provider: str):
         s = {**self._settings.all(), "ai_provider": provider}
         try:
