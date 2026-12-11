@@ -279,11 +279,14 @@
             </select></label>
           <label class="full">Nhà cung cấp AI
             <select data-key="ai_provider" id="aiProvider">
-              <option value="gemini">Gemini (Google) — có gói miễn phí, dễ lấy key nhất</option>
+              <option value="builtin">AI có sẵn của Livestream AI — không cần khóa (khuyên dùng)</option>
+              <option value="gemini">Gemini (Google) — dùng khóa riêng của bạn</option>
               <option value="openai">ChatGPT (OpenAI)</option>
               <option value="claude">Claude (Anthropic)</option>
             </select></label>
 
+          <label class="full prov prov-builtin"><span class="hint">AI đã được Livestream AI chuẩn bị sẵn — bạn không cần đăng ký hay dán khóa gì. Bấm <b>Kiểm tra</b> để thử kết nối.</span>
+            <div class="inline"><button class="btn testAi" type="button">Kiểm tra</button></div></label>
           <label class="full prov prov-gemini">Gemini API key
             <div class="inline"><input type="password" data-key="gemini_api_key" placeholder="AIza..."><button class="btn testAi" type="button">Kiểm tra</button></div>
             <span class="hint">Lấy miễn phí tại <code>aistudio.google.com/apikey</code> → Create API key (đăng nhập Gmail).</span></label>

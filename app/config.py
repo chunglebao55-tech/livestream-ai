@@ -37,7 +37,7 @@ DEFAULT_SETTINGS: dict = {
     "auto_pin_platform": False,  # tự bấm Ghim trên sàn khi app chuyển sản phẩm
     # AI
     "ai_enabled": True,
-    "ai_provider": "gemini",  # gemini | openai | claude
+    "ai_provider": "builtin",  # builtin (AI có sẵn, không cần khóa) | gemini | openai | claude
     "gemini_api_key": "",
     "gemini_model": "",  # trống = tự chọn bản Flash mới nhất
     "openai_api_key": "",

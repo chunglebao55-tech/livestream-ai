@@ -1,0 +1,25 @@
+name = "livestream-ai-proxy"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+[vars]
+# Khóa CÔNG KHAI kiểm key bản quyền (giống app/license_public.txt). Khóa bí mật KHÔNG bao giờ lên đây.
+LICENSE_PUBLIC_KEY = "5GTBL4U94tAiQR6sqcdVueVPJBV9wC7q2OyZYAsKZdA"
+# GEMINI_MODEL = "models/gemini-2.5-flash"   # bỏ trống = tự chọn bản Flash mới nhất
+# GEMINI_API_KEY: đặt bằng lệnh `npx wrangler secret put GEMINI_API_KEY` (KHÔNG ghi vào file này)
+
+# Giới hạn lượt gọi (miễn phí trên Cloudflare). period chỉ được 10 hoặc 60 giây.
+[[ratelimits]]
+name = "LICENSED"
+namespace_id = "1001"
+simple = { limit = 40, period = 60 }   # mỗi key bản quyền: 40 lượt/phút
+
+[[ratelimits]]
+name = "TRIAL"
+namespace_id = "1002"
+simple = { limit = 10, period = 60 }   # mỗi máy dùng thử: 10 lượt/phút
+
+[[ratelimits]]
+name = "TRIAL_ALL"
+namespace_id = "1003"
+simple = { limit = 300, period = 60 }  # tổng mọi máy dùng thử: 300 lượt/phút

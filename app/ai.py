@@ -1,6 +1,7 @@
 """Generate livestream replies with Claude."""
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
@@ -12,6 +13,29 @@ FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 class MissingKey(Exception):
     pass
+
+
+class BuiltinError(Exception):
+    """Lỗi từ máy chủ AI có sẵn (thông báo đã là tiếng Việt)."""
+
+
+def builtin_url() -> str:
+    """Máy chủ AI có sẵn của người bán (cloud_ai/, giữ khóa Gemini). Trống = chưa triển khai."""
+    if os.environ.get("LIVESTREAMAI_AI_URL"):
+        return os.environ["LIVESTREAMAI_AI_URL"].rstrip("/")
+    from .updater import release_config
+    return (release_config().get("ai_proxy_url") or "").strip().rstrip("/")
+
+
+def effective_provider(s: dict) -> str:
+    """AI thật sự dùng: 'builtin' (khách không phải dán gì) khi chọn AI có sẵn HOẶC chưa dán khóa riêng."""
+    p = s.get("ai_provider") or "builtin"
+    url = builtin_url()
+    if p == "builtin":
+        return "builtin" if url else "gemini"
+    if url and not (s.get(PROVIDERS[p]["key"]) or "").strip():
+        return "builtin"
+    return p
 
 
 def build_system_prompt(s: dict) -> str:
@@ -47,6 +71,7 @@ def build_system_prompt(s: dict) -> str:
 
 
 PROVIDERS = {
+    "builtin": {"label": "AI có sẵn của Livestream AI", "key": "", "model": ""},
     "claude": {"label": "Claude (Anthropic)", "key": "anthropic_api_key", "model": "model"},
     "openai": {"label": "ChatGPT (OpenAI)", "key": "openai_api_key", "model": "openai_model"},
     "gemini": {"label": "Gemini (Google)", "key": "gemini_api_key", "model": "gemini_model"},
@@ -95,6 +120,9 @@ class AIResponder:
 
     async def list_models(self, provider: str, s: dict) -> list[str]:
         """Chat models the key can use, best default first (fast 'mini'/'flash' tier, newest first)."""
+        if effective_provider({**s, "ai_provider": provider}) == "builtin":
+            await self._builtin(s, "", "Trả lời đúng một chữ: OK", None)  # kiểm tra kết nối máy chủ AI
+            return ["tự động (máy chủ Livestream AI chọn)"]
         key = (s.get(PROVIDERS[provider]["key"]) or "").strip()
         client = self._client(provider, key)
         if provider == "claude":
@@ -122,9 +150,37 @@ class AIResponder:
         return sorted(set(names), key=rank, reverse=True)
 
     # ---------- one call, any provider ----------
+    async def _builtin(self, s: dict, system: str, prompt: str, schema: dict | None) -> str | None:
+        """Gọi máy chủ AI có sẵn bằng key bản quyền + mã máy (khách không cần khóa AI riêng)."""
+        import urllib.error
+        import urllib.request
+        from .license import machine_code
+        body = json.dumps({"license": (s.get("license_key") or "").strip() or None, "machine": machine_code(),
+                           "system": system, "prompt": prompt, "schema": schema}).encode()
+        req = urllib.request.Request(builtin_url() + "/v1/generate", data=body, method="POST",
+                                     headers={"Content-Type": "application/json", "User-Agent": "LivestreamAI"})
+
+        def go():
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    return json.loads(r.read())
+            except urllib.error.HTTPError as e:
+                try:
+                    msg = json.loads(e.read()).get("error")
+                except Exception:  # noqa: BLE001
+                    msg = None
+                raise BuiltinError(msg or f"Máy chủ AI lỗi ({e.code}).") from None
+            except (urllib.error.URLError, TimeoutError, OSError):
+                raise BuiltinError("Không kết nối được máy chủ AI. Kiểm tra mạng.") from None
+
+        data = await asyncio.to_thread(go)
+        return (data.get("text") or "").strip() or None
+
     async def _complete(self, s: dict, system: str, prompt: str, schema: dict | None = None,
                         effort: str = "low") -> str | None:
-        provider = s.get("ai_provider") or "claude"
+        provider = effective_provider(s)
+        if provider == "builtin":
+            return await self._builtin(s, system, prompt, schema)
         key = (s.get(PROVIDERS[provider]["key"]) or "").strip()
         client = self._client(provider, key)
         model = await self._model(provider, s, client)
@@ -337,6 +393,8 @@ def build_host_prompt(s: dict) -> str:
 
 def describe_error(exc: Exception) -> str:
     """Friendly Vietnamese message for errors from Claude, OpenAI or Gemini."""
+    if isinstance(exc, BuiltinError):
+        return str(exc)
     if isinstance(exc, MissingKey):
         return "Chưa nhập API key cho nhà cung cấp AI đang chọn. Vào Cài đặt > AI."
     name = type(exc).__name__

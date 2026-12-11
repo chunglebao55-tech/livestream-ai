@@ -429,7 +429,7 @@ $("[data-key=rate]").addEventListener("input", (e) => ($("#rateVal").textContent
 $("[data-key=volume]").addEventListener("input", (e) => ($("#volVal").textContent = e.target.value));
 $("[data-key=sfx_volume]").addEventListener("input", (e) => ($("#sfxVolVal").textContent = e.target.value));
 $("#testVoice").addEventListener("click", async () => { await save(); api.test_voice(); });
-const PROVIDER_NAME = { gemini: "Gemini", openai: "ChatGPT", claude: "Claude" };
+const PROVIDER_NAME = { builtin: "AI có sẵn", gemini: "Gemini", openai: "ChatGPT", claude: "Claude" };
 function showProvider() {
   const p = $("#aiProvider").value;
   $$(".prov").forEach((el) => el.classList.toggle("show", el.classList.contains("prov-" + p)));
