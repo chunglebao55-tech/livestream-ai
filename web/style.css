@@ -134,7 +134,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent) !importa
 .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
 .form-grid label { display: flex; flex-direction: column; gap: 5px; color: var(--muted); font-size: 13px; }
-.form-grid label.full { grid-column: 1 / -1; }
+.form-grid label.full, .form-grid > div.full { grid-column: 1 / -1; }
 .form-grid .switch-row { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
 .form-grid textarea { resize: vertical; }
 .form-grid input[type=range] { padding: 0; accent-color: var(--accent); }
