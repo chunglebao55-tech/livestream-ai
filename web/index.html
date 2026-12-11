@@ -109,12 +109,12 @@
       </details>
 
       <div class="stats">
-        <div class="stat"><div class="stat-label">Người xem</div><div class="stat-val" id="stViewers">0</div></div>
+        <div class="stat" data-plat="tiktok"><div class="stat-label">Người xem</div><div class="stat-val" id="stViewers">0</div></div>
         <div class="stat"><div class="stat-label">Bình luận</div><div class="stat-val" id="stComments">0</div></div>
         <div class="stat"><div class="stat-label">AI đã trả lời</div><div class="stat-val" id="stReplies">0</div></div>
-        <div class="stat"><div class="stat-label">Lượt thích</div><div class="stat-val" id="stLikes">0</div></div>
-        <div class="stat"><div class="stat-label">Quà</div><div class="stat-val" id="stGifts">0</div></div>
-        <div class="stat"><div class="stat-label">Follow</div><div class="stat-val" id="stFollows">0</div></div>
+        <div class="stat" data-plat="tiktok"><div class="stat-label">Lượt thích</div><div class="stat-val" id="stLikes">0</div></div>
+        <div class="stat" data-plat="tiktok"><div class="stat-label">Quà</div><div class="stat-val" id="stGifts">0</div></div>
+        <div class="stat" data-plat="tiktok"><div class="stat-label">Follow</div><div class="stat-val" id="stFollows">0</div></div>
         <div class="stat"><div class="stat-label">Chốt đơn</div><div class="stat-val" id="stOrders">0</div></div>
         <div class="stat"><div class="stat-label">Lượt ghim SP</div><div class="stat-val" id="stPins">0</div></div>
         <div class="stat" title="Nội dung kịch bản mới đã dựng sẵn, chưa phát"><div class="stat-label">Kịch bản sẵn</div><div class="stat-val" id="stScript">—</div></div>
@@ -265,7 +265,7 @@
         <div class="form-grid">
           <label>Im lặng bao lâu thì đọc câu tiếp (giây)<input type="number" data-key="auto_gap_sec" min="1" max="120"></label>
           <label>🕐 Đọc giờ hiện tại mỗi … phút (0 = tắt)<input type="number" data-key="time_announce_min" min="0" max="240" step="5"></label>
-          <label>🙏 Cảm ơn người mới vào mỗi … phút, gọi tên 2 người (0 = chào từng người)<input type="number" data-key="join_thanks_min" min="0" max="60" step="0.5"></label>
+          <label data-plat="tiktok">🙏 Cảm ơn người mới vào mỗi … phút, gọi tên 2 người (0 = chào từng người)<input type="number" data-key="join_thanks_min" min="0" max="60" step="0.5"></label>
           <label>Bỏ qua bình luận của nick (cách nhau dấu phẩy, vd nick của shop)<input data-key="ignore_users" placeholder="shop_cua_toi"></label>
           <label class="switch-row"><input type="checkbox" data-key="product_video_enabled"> 🎬 Chiếu video sản phẩm che avatar (chọn video trong từng sản phẩm; thêm nguồn overlay "Video sản phẩm" lên trên avatar)</label>
           <label>Chen 1 câu chung sau mỗi … câu sản phẩm<input type="number" data-key="general_every" min="0" max="20"></label>
@@ -288,7 +288,7 @@
           <label>Người phụ gọi người dẫn là<select data-key="duo_call_host"><option value="chị">chị</option><option value="anh">anh</option><option value="">(không xưng hô)</option></select></label>
           <label>Người phụ đọc bình luận cho người dẫn trả lời<select data-key="duo_read_comments"><option value="alternate">Xen kẽ</option><option value="always">Luôn luôn</option><option value="off">Tắt</option></select></label>
           <label>Người phụ "xin deal" mỗi<select data-key="duo_deal_min"><option value="0">Tắt</option><option value="5">5 phút</option><option value="8">8 phút</option><option value="10">10 phút</option><option value="15">15 phút</option><option value="20">20 phút</option></select></label>
-          <label class="switch-row"><input type="checkbox" data-key="duo_greets"> Người phụ chào người vào / cảm ơn follow, quà, chốt đơn</label>
+          <label data-plat="tiktok" class="switch-row"><input type="checkbox" data-key="duo_greets"> Người phụ chào người vào / cảm ơn follow, quà, chốt đơn</label>
           <label class="switch-row"><input type="checkbox" data-key="duo_real_coupon"> Giỏ hàng có mã giảm giá thật (người dẫn nhắc lấy mã; vẫn không tự bịa ưu đãi)</label>
           <label>Viết đoạn mới khi nội dung mới còn ≤ (phút)<input type="number" data-key="program_refresh_min" min="2" max="30" step="0.5"></label>
           <label>Độ dài mỗi đoạn (giây)<input type="number" data-key="program_segment_sec" min="45" max="300" step="15"></label>
@@ -564,7 +564,7 @@
           <ol>
             <li>Cài <b>VB-Cable</b> (miễn phí) tại <code>vb-audio.com/Cable</code>: giải nén, chuột phải <code>VBCABLE_Setup_x64.exe</code> → Run as administrator → Install. Khởi động lại máy.</li>
             <li>Trong app: bấm <b>Dùng VB-Cable để phát vào live</b>. Ô "Phát thêm ra" chọn loa/tai nghe của bạn để bạn cũng nghe được.</li>
-            <li><b>TikTok LIVE Studio</b>: Thêm nguồn → Âm thanh/Micro → chọn <b>CABLE Output (VB-Audio Virtual Cable)</b>. Giữ micro thật nếu bạn cũng nói.</li>
+            <li data-plat="tiktok"><b>TikTok LIVE Studio</b>: Thêm nguồn → Âm thanh/Micro → chọn <b>CABLE Output (VB-Audio Virtual Cable)</b>. Giữ micro thật nếu bạn cũng nói.</li>
             <li><b>OBS</b>: Sources → + → Audio Input Capture → chọn <b>CABLE Output</b>.</li>
             <li>Bấm <b>▶ Nghe thử</b> ở mục Giọng đọc, xem thanh âm lượng trong phần mềm live có nhảy không.</li>
           </ol>
@@ -601,7 +601,7 @@
           <ol>
             <li><b>OBS</b>: Sources → + → <b>Browser</b> → dán link → Width 1080, Height 1920 (live dọc) hoặc 1920×1080. Tick "Refresh browser when scene becomes active".</li>
             <li>Muốn đặt từng phần ở chỗ riêng: thêm nhiều Browser source, mỗi cái dùng một link (Sản phẩm / Phụ đề / Thông báo) rồi kéo thả vị trí.</li>
-            <li><b>TikTok LIVE Studio</b>: thêm nguồn dạng <b>Link / Trang web</b> nếu bản của bạn có; nếu không, live qua OBS (OBS → Start Virtual Camera, rồi chọn camera "OBS Virtual Camera" trong TikTok LIVE Studio).</li>
+            <li data-plat="tiktok"><b>TikTok LIVE Studio</b>: thêm nguồn dạng <b>Link / Trang web</b> nếu bản của bạn có; nếu không, live qua OBS (OBS → Start Virtual Camera, rồi chọn camera "OBS Virtual Camera" trong TikTok LIVE Studio).</li>
             <li>Chỉnh cỡ chữ: thêm <code>&amp;scale=1.5</code> vào cuối link. Ẩn câu kịch bản tự đọc khỏi phụ đề: thêm <code>&amp;script=0</code>.</li>
           </ol>
         </details>
@@ -680,10 +680,10 @@
         <div class="form-grid">
           <label class="switch-row"><input type="checkbox" data-key="sfx_enabled"> Tự phát hiệu ứng khi có sự kiện</label>
           <label>Âm lượng hiệu ứng (<span id="sfxVolVal">70</span>%)<input type="range" data-key="sfx_volume" min="0" max="200" step="10"></label>
-          <label>Khi được tặng quà<select data-key="sfx_gift" class="sfx-select"></select></label>
-          <label>Khi được tặng quà lớn<select data-key="sfx_gift_big" class="sfx-select"></select></label>
-          <label>Quà lớn từ (kim cương)<input type="number" data-key="big_gift_diamonds" min="1"></label>
-          <label>Khi có người follow<select data-key="sfx_follow" class="sfx-select"></select></label>
+          <label data-plat="tiktok">Khi được tặng quà<select data-key="sfx_gift" class="sfx-select"></select></label>
+          <label data-plat="tiktok">Khi được tặng quà lớn<select data-key="sfx_gift_big" class="sfx-select"></select></label>
+          <label data-plat="tiktok">Quà lớn từ (kim cương)<input type="number" data-key="big_gift_diamonds" min="1"></label>
+          <label data-plat="tiktok">Khi có người follow<select data-key="sfx_follow" class="sfx-select"></select></label>
           <label>Khi khách chốt đơn<select data-key="sfx_order" class="sfx-select"></select></label>
           <label class="switch-row"><input type="checkbox" data-key="thank_orders"> Đọc lời cảm ơn khi khách chốt đơn</label>
           <label class="full">Từ khóa chốt đơn trong bình luận (cách nhau dấu phẩy)<input data-key="order_keywords"></label>
@@ -698,12 +698,12 @@
         <div class="form-grid">
           <label>Nghỉ giữa các câu (giây)<input type="number" data-key="cooldown_sec" min="0" max="60"></label>
           <label>Hàng đợi tối đa<input type="number" data-key="max_queue" min="1" max="100"></label>
-          <label class="switch-row"><input type="checkbox" data-key="thank_gifts"> Cảm ơn khi được tặng quà</label>
-          <label class="full">Mẫu cảm ơn quà<input data-key="gift_template"></label>
-          <label class="switch-row"><input type="checkbox" data-key="thank_follows"> Cảm ơn khi có người follow</label>
-          <label class="full">Mẫu cảm ơn follow<input data-key="follow_template"></label>
-          <label class="switch-row"><input type="checkbox" data-key="welcome_joins"> Chào người mới vào live</label>
-          <label class="full">Mẫu chào<input data-key="join_template"></label>
+          <label data-plat="tiktok" class="switch-row"><input type="checkbox" data-key="thank_gifts"> Cảm ơn khi được tặng quà</label>
+          <label data-plat="tiktok" class="full">Mẫu cảm ơn quà<input data-key="gift_template"></label>
+          <label data-plat="tiktok" class="switch-row"><input type="checkbox" data-key="thank_follows"> Cảm ơn khi có người follow</label>
+          <label data-plat="tiktok" class="full">Mẫu cảm ơn follow<input data-key="follow_template"></label>
+          <label data-plat="tiktok" class="switch-row"><input type="checkbox" data-key="welcome_joins"> Chào người mới vào live</label>
+          <label data-plat="tiktok" class="full">Mẫu chào<input data-key="join_template"></label>
         </div>
       </div>
     </section>

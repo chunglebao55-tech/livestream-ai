@@ -716,7 +716,7 @@ window.addEventListener("pywebviewready", async () => {
   renderDevices(init.devices, init.cable);
   renderStats(init.stats);
   api.move_pin(0, 0, false); // hiện sản phẩm đầu tiên trên thanh ghim (không bấm ghim trên sàn)
-  log("Sẵn sàng. Nhập tên TikTok đang live rồi bấm Kết nối, hoặc gửi bình luận thử.", "success");
+  log("Sẵn sàng. Chọn sàn đang live, kết nối rồi bật Live tự động, hoặc gửi bình luận thử.", "success");
 });
 
 
@@ -1784,5 +1784,6 @@ function applyPlatform() {
     shopee: "Shopee Live (qua trình duyệt của app)", facebook: "Facebook cá nhân / công cụ trên trình duyệt" }[p];
   $("#platConnectHint").textContent = p === "shopee" ? "Shopee Live: kết nối qua trình duyệt của app" : "Facebook: Fanpage dùng token, trang cá nhân dùng trình duyệt";
   try { renderAccounts(); } catch (e) { /* chưa sẵn sàng */ }
+  try { rdSoon(); } catch (e) { /* chưa sẵn sàng */ }
 }
 setTimeout(applyPlatform, 700);

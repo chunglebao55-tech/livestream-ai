@@ -135,9 +135,9 @@ class Api:
             f"{len(prods)} sản phẩm, đang ghim: {(e._pinned() or {}).get('name', '—')}" if prods
             else "Chưa có sản phẩm — thêm ít nhất 1 sản phẩm (tên, giá, mô tả).", goto="script#cardProducts")
 
-        names = {"tiktok": "TikTok", "facebook": "Facebook", "web": "Shopee/Web"}
-        on = [names.get(k, k) for k, v in e.source_state.items() if v == "connected"]
-        wait = [names.get(k, k) for k, v in e.source_state.items() if v == "connecting"]
+        names = _plat_sources(s)
+        on = [names[k] for k, v in e.source_state.items() if v == "connected" and k in names]
+        wait = [names[k] for k, v in e.source_state.items() if v == "connecting" and k in names]
         add("source", "Nguồn bình luận", "ok" if on else "run" if wait else "warn",
             f"Đang nhận bình luận từ {', '.join(on)}" if on else f"Đang kết nối {', '.join(wait)}..." if wait
             else "Chưa kết nối — live tự động vẫn chạy kịch bản nhưng chưa trả lời bình luận.", goto="sources",
@@ -265,8 +265,7 @@ class Api:
         ov = e.overlay_info()
         row("Overlay (OBS / LIVE Studio)", "ok" if ov.get("running") else "off",
             f"Cổng {ov['port']}" if ov.get("running") else "Đang tắt")
-        names = {"tiktok": "TikTok", "facebook": "Facebook", "web": "Shopee/Web"}
-        for k, lb in names.items():
+        for k, lb in _plat_sources(s).items():
             st = e.source_state.get(k, "")
             row(f"Bình luận {lb}", {"connected": "ok", "connecting": "run"}.get(st, "off"),
                 {"connected": "Đã kết nối", "connecting": "Đang kết nối"}.get(st, "Chưa kết nối"))
@@ -853,6 +852,16 @@ class Api:
 
     def test_ai(self):
         self._engine.test_ai()
+
+
+def _plat_sources(s: dict) -> dict:
+    """Nguồn bình luận dùng cho sàn đang live (chỉ live 1 sàn)."""
+    p = s.get("live_platform") or "tiktok"
+    if p == "facebook":
+        return {"facebook": "Facebook Fanpage", "web": "Facebook cá nhân"}
+    if p == "shopee":
+        return {"web": "Shopee"}
+    return {"tiktok": "TikTok"}
 
 
 def _on_screen(x: int, y: int) -> bool:
