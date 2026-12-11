@@ -293,26 +293,58 @@ class Engine:
             else:
                 self.log(f"Gõ trả lời lên trang live: {res.get('error')}", "warn")
                 if res.get("captcha"):
-                    self._captcha_alert(res.get("host") or "trang live")
+                    self._captcha_alert(res.get("host") or "trang live", res.get("tab", ""))
         asyncio.ensure_future(run(), loop=self.loop)
 
-    def _captcha_alert(self, host: str) -> None:
+    def _captcha_alert(self, host: str, tab_id: str = "") -> None:
         last = getattr(self, "_captcha_at", {})
-        if time.monotonic() - last.get(host, -1e9) < 120:
+        if time.monotonic() - last.get(host, -1e9) < 60:
             return
         last[host] = time.monotonic()
         self._captcha_at = last
-        self.log(f"⚠ {host} đang hiện captcha/xác minh — mở trình duyệt của app và tự giải để tiếp tục.", "warn")
-        self.emit("alert", {"kind": "captcha", "host": host,
-                            "message": f"{host} đang yêu cầu xác minh (captcha). Hãy tự giải trên trình duyệt của app."})
+        self.captcha_hosts = getattr(self, "captcha_hosts", set()) | {host}
+        msg = f"{host} đang yêu cầu xác minh (captcha). Hãy giải trên cửa sổ trình duyệt của app — live vẫn chạy tiếp."
+        self.log(f"⚠ {msg}", "warn")
+        self.emit("alert", {"kind": "captcha", "host": host, "message": msg})
+        s = self.settings.all()
+        if tab_id and s.get("captcha_front", True):
+            asyncio.ensure_future(self.web.bring_front(tab_id), loop=self.loop)
+        self._notify_phone(s, f"⚠ Livestream AI: {msg}")
+
+    def _notify_phone(self, s: dict, text: str) -> None:
+        tok, chat = (s.get("telegram_bot_token") or "").strip(), (s.get("telegram_chat_id") or "").strip()
+        if not (tok and chat):
+            return
+
+        async def run():
+            try:
+                import httpx
+                async with httpx.AsyncClient(timeout=10) as c:
+                    r = await c.post(f"https://api.telegram.org/bot{tok}/sendMessage", json={"chat_id": chat, "text": text})
+                    if r.status_code != 200:
+                        self.log(f"Gửi Telegram lỗi ({r.status_code}) — kiểm tra token và chat id.", "warn")
+            except Exception as exc:  # noqa: BLE001
+                self.log(f"Gửi Telegram lỗi: {exc}", "warn")
+        asyncio.ensure_future(run(), loop=self.loop)
+
+    def test_phone(self) -> None:
+        self._notify_phone(self.settings.all(), "✅ Livestream AI: báo về điện thoại đã hoạt động.")
 
     async def _captcha_watch(self) -> None:
         while True:
-            await asyncio.sleep(20)
+            await asyncio.sleep(8)
             try:
-                if self.settings.get("captcha_alert", True) and self.web and self.web.browser_open:
-                    for host in await self.web.captcha_tabs():
-                        self._captcha_alert(host)
+                if not (self.settings.get("captcha_alert", True) and self.web and self.web.browser_open):
+                    continue
+                hits = await self.web.captcha_tabs()
+                for h in hits:
+                    self._captcha_alert(h["host"], h["id"])
+                now_hosts = {h["host"] for h in hits}
+                for host in list(getattr(self, "captcha_hosts", set()) - now_hosts):  # đã giải xong
+                    self.captcha_hosts.discard(host)
+                    getattr(self, "_captcha_at", {}).pop(host, None)
+                    self.log(f"✓ {host}: đã qua xác minh, chạy tiếp bình thường.", "success")
+                    self.emit("alert", {"kind": "captcha_ok", "host": host, "message": f"{host} đã qua xác minh."})
             except Exception:  # noqa: BLE001
                 pass
 

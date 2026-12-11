@@ -84,6 +84,7 @@
         </div>
       </div>
 
+      <div class="captcha-banner hidden" id="captchaBanner"><b>⚠ Cần xác minh:</b> <span id="captchaText"></span> <button class="btn sm" id="captchaHide" type="button">Ẩn</button></div>
       <div class="ready-row">
         <details class="panel ready-box" id="readyBox" open>
           <summary class="panel-head"><span>🧭 Trước khi live</span><span class="ready-sum" id="readySum">đang kiểm tra...</span></summary>
@@ -202,6 +203,9 @@
           <label>Giãn cách tối thiểu (giây)<input type="number" min="3" max="120" data-key="post_reply_gap_sec"></label>
           <label>Cắt câu ở (ký tự)<input type="number" min="40" max="500" data-key="post_reply_max"></label>
           <label class="switch-row" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-key="captcha_alert"> Kêu + báo khi trang hiện captcha</label>
+          <label class="switch-row" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-key="captcha_front"> Đưa trang có captcha lên trước + nháy cửa sổ</label>
+          <label>Báo về điện thoại — token bot Telegram<input type="password" data-key="telegram_bot_token" placeholder="123456:ABC... (tạo bằng @BotFather)"></label>
+          <label>Chat ID Telegram<div class="inline"><input data-key="telegram_chat_id" placeholder="vd: 123456789"><button class="btn sm ghost" id="phoneTest" type="button">Gửi thử</button></div></label>
         </div>
 
         <h2 style="margin-top:18px">🛒 Lấy sản phẩm từ giỏ live / trang sản phẩm</h2>

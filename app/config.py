@@ -45,7 +45,10 @@ DEFAULT_SETTINGS: dict = {
     "post_reply_gap_sec": 10,  # tối thiểu giữa 2 lần gõ (tránh bị sàn coi là spam)
     "post_reply_max": 150,  # cắt câu gõ ở N ký tự
     "post_reply_mention": True,  # thêm @tên khách ở đầu
-    "captcha_alert": True,  # trang đang mở hiện captcha/xác minh -> báo + kêu để người bán tự giải
+    "captcha_alert": True,
+    "captcha_front": True,  # có captcha -> đưa tab đó lên trước + nháy cửa sổ trình duyệt (không cướp bàn phím)
+    "telegram_bot_token": "",  # báo về điện thoại qua bot Telegram của chính bạn (tùy chọn)
+    "telegram_chat_id": "",  # trang đang mở hiện captcha/xác minh -> báo + kêu để người bán tự giải
     "auto_pin_platform": False,  # tự bấm Ghim trên sàn khi app chuyển sản phẩm
     # AI
     "ai_enabled": True,

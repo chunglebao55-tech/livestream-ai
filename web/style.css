@@ -436,3 +436,7 @@ details.seg-row > summary::-webkit-details-marker { display: none; }
 .av-list { display: flex; flex-direction: column; gap: 6px; }
 .av-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--panel2); border-radius: 8px; padding: 6px 8px; flex-wrap: wrap; }
 .av-name { overflow-wrap: anywhere; }
+
+.captcha-banner { background: #b3261e; color: #fff; border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; animation: capblink 1.2s ease-in-out infinite alternate; }
+.captcha-banner.hidden { display: none; }
+@keyframes capblink { from { box-shadow: 0 0 0 0 #ff5a4f00; } to { box-shadow: 0 0 0 4px #ff5a4f88; } }

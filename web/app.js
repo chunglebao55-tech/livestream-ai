@@ -1560,11 +1560,19 @@ function beep() {
     });
   } catch (e) { /* không có âm thanh */ }
 }
+const captchaHosts = new Set();
+function renderCaptcha() {
+  $("#captchaText").textContent = captchaHosts.size ? [...captchaHosts].join(", ") + " đang hiện captcha — giải trên cửa sổ trình duyệt của app (đã đưa lên trước). Live vẫn chạy." : "";
+  $("#captchaBanner").classList.toggle("hidden", !captchaHosts.size);
+}
 function onAlert(d) {
+  if (d.kind === "captcha_ok") { captchaHosts.delete(d.host); renderCaptcha(); toast("✓ " + d.message); return; }
+  if (d.kind === "captcha") { captchaHosts.add(d.host); renderCaptcha(); }
   beep();
   toast("⚠ " + (d.message || "Cần xử lý"));
-  log(d.message || "Cảnh báo", "warn");
 }
+$("#captchaHide").addEventListener("click", () => $("#captchaBanner").classList.add("hidden"));
+$("#phoneTest").addEventListener("click", async () => { await save(); await api.test_phone(); toast("Đã gửi tin thử — xem Telegram trên điện thoại"); });
 
 // ---------- tài khoản trình duyệt ----------
 const ACC_PLAT = { tiktok: "TikTok", shopee: "Shopee", facebook: "Facebook", other: "Khác" };

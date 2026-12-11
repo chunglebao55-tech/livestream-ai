@@ -544,7 +544,8 @@ class WebSource:
         try:
             await cdp.evaluate(PAGE_JS)
             if await cdp.evaluate("window.__lsai.captcha()"):
-                return {"ok": False, "error": "Trang đang hiện captcha/xác minh — hãy tự giải trên trình duyệt.", "captcha": True}
+                return {"ok": False, "error": "Trang đang hiện captcha/xác minh — hãy tự giải trên trình duyệt.", "captcha": True,
+                        "host": urlparse(t["url"]).netloc, "tab": t["id"]}
             res = await cdp.evaluate(f"window.__lsai.findBox({json.dumps(cfg)})")
             if not res or not res.get("ok"):
                 return res or {"ok": False, "error": "Không thấy ô bình luận."}
@@ -585,8 +586,24 @@ class WebSource:
         finally:
             await cdp.close()
 
-    async def captcha_tabs(self) -> list[str]:
-        """Các trang đang mở có captcha/xác minh (người bán tự giải)."""
+    async def bring_front(self, tab_id: str) -> None:
+        """Đưa tab lên trước và nháy cửa sổ trình duyệt trên thanh tác vụ (không giành bàn phím của game/app khác)."""
+        try:
+            cdp = await self._attach(tab_id)
+            try:
+                await cdp.send("Page.bringToFront")
+            finally:
+                await cdp.close()
+        except Exception:  # noqa: BLE001
+            pass
+        if sys.platform == "win32" and self.proc:
+            try:
+                _flash_windows(self.proc.pid)
+            except Exception:  # noqa: BLE001
+                pass
+
+    async def captcha_tabs(self) -> list[dict]:
+        """Các trang đang mở có captcha/xác minh (người bán tự giải): [{host, id}]."""
         if not self.browser_open:
             return []
         hits = []
@@ -598,7 +615,7 @@ class WebSource:
                 try:
                     await cdp.evaluate(PAGE_JS, timeout=5)
                     if await cdp.evaluate("window.__lsai.captcha()", timeout=5):
-                        hits.append(urlparse(t["url"]).netloc)
+                        hits.append({"host": urlparse(t["url"]).netloc, "id": t["id"]})
                 finally:
                     await cdp.close()
             except Exception:  # noqa: BLE001
@@ -691,6 +708,56 @@ class WebSource:
                 await self._cdp.close()
                 self._cdp = None
             await h("disconnected", {})
+
+
+def _flash_windows(root_pid: int) -> None:
+    """Khôi phục (nếu thu nhỏ, không kích hoạt) + nháy các cửa sổ của trình duyệt app (tiến trình con cùng cây)."""
+    import ctypes
+    from ctypes import wintypes
+    user32 = ctypes.windll.user32
+    pids = {root_pid}
+    try:  # tiến trình con (cửa sổ có thể thuộc tiến trình con) — duyệt bằng Toolhelp, không cần wmic
+        class PE(ctypes.Structure):
+            _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD), ("th32ProcessID", wintypes.DWORD),
+                        ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", wintypes.DWORD),
+                        ("cntThreads", wintypes.DWORD), ("th32ParentProcessID", wintypes.DWORD),
+                        ("pcPriClassBase", ctypes.c_long), ("dwFlags", wintypes.DWORD), ("szExeFile", ctypes.c_wchar * 260)]
+        k32 = ctypes.windll.kernel32
+        k32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+        snap = k32.CreateToolhelp32Snapshot(2, 0)
+        pairs, pe = [], PE()
+        pe.dwSize = ctypes.sizeof(PE)
+        ok = k32.Process32FirstW(snap, ctypes.byref(pe))
+        while ok:
+            pairs.append((pe.th32ParentProcessID, pe.th32ProcessID))
+            ok = k32.Process32NextW(snap, ctypes.byref(pe))
+        k32.CloseHandle(snap)
+        changed = True
+        while changed:
+            changed = False
+            for ppid, pid in pairs:
+                if ppid in pids and pid not in pids:
+                    pids.add(pid)
+                    changed = True
+    except Exception:  # noqa: BLE001
+        pass
+
+    class FLASHWINFO(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.UINT), ("hwnd", wintypes.HWND), ("dwFlags", wintypes.DWORD),
+                    ("uCount", wintypes.UINT), ("dwTimeout", wintypes.DWORD)]
+
+    def cb(hwnd, _):
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value in pids and user32.IsWindowVisible(hwnd) and user32.GetWindowTextLengthW(hwnd) > 0:
+            if user32.IsIconic(hwnd):
+                user32.ShowWindow(hwnd, 4)  # SW_SHOWNOACTIVATE
+            fi = FLASHWINFO(ctypes.sizeof(FLASHWINFO), hwnd, 3 | 12, 0, 0)  # FLASHW_ALL | FLASHW_TIMERNOFG
+            user32.FlashWindowEx(ctypes.byref(fi))
+        return True
+
+    proto = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    user32.EnumWindows(proto(cb), 0)
 
 
 def host_of(url: str) -> str:

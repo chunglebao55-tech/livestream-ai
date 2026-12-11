@@ -740,6 +740,10 @@ class Api:
             return {"ok": False, "error": "Không thấy sản phẩm nào trên trang này."}
         return {"ok": True, "products": items}
 
+    def test_phone(self):
+        self._engine.test_phone()
+        return {"ok": True}
+
     def web_tabs(self):
         try:
             return {"ok": True, "tabs": self._engine.web_tabs()}
