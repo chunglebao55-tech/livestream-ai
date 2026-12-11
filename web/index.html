@@ -256,7 +256,31 @@
           <button class="btn primary" id="pgPrepare" type="button">🎬 Chuẩn bị ngay</button>
           <button class="btn ghost" id="pgClear" type="button">🗑 Xóa thư viện</button>
         </div>
+        <div class="pg-tools">
+          <div>
+            <h3 class="sub-h">🎯 Tạo kịch bản cho sản phẩm</h3>
+            <div class="inline" style="flex-wrap:wrap;gap:8px">
+              <select id="pgProd"></select>
+              <label class="inline" style="gap:6px"><input type="number" id="pgMin" value="5" min="1" max="60" style="width:64px"> phút</label>
+              <button class="btn" id="pgPlan" type="button">✨ AI viết + đọc</button>
+            </div>
+            <p class="hint">Đoạn của sản phẩm nào chỉ phát khi sản phẩm đó đang ghim. Hết đoạn mới thì app tự phát lại đoạn cũ.</p>
+          </div>
+          <div>
+            <h3 class="sub-h">✍️ Kịch bản thủ công (không qua AI)</h3>
+            <select id="pgManProd"></select>
+            <textarea id="pgManText" rows="3" placeholder="Mỗi dòng một câu cho người dẫn đọc nguyên văn"></textarea>
+            <div class="inline" style="gap:8px;margin-top:6px">
+              <button class="btn" id="pgManGo" type="button">🔊 Đọc &amp; xếp vào hàng</button>
+              <button class="btn ghost" id="pgManFile" type="button">⬆️ Tải file âm thanh có sẵn</button>
+            </div>
+          </div>
+        </div>
         <p class="hint" id="pgStatus"></p>
+        <div class="inline" style="gap:8px;margin:4px 0">
+          <label class="inline" style="gap:6px"><input type="checkbox" id="pgShowPlayed" checked> Hiện cả đoạn đã đọc (kho dự phòng)</label>
+          <button class="btn sm ghost" id="pgClearPlayed" type="button">🗑 Xóa hết đoạn đã đọc</button>
+        </div>
         <div id="pgList"></div>
       </div>
     </section>

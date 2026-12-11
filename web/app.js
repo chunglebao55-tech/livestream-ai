@@ -847,10 +847,15 @@ function pgRender(st) {
   }
   if (st.error) line += ` · lỗi gần nhất: ${st.error}`;
   $("#pgStatus").textContent = line;
-  $("#pgList").innerHTML = st.segments.slice(0, 20).map((g) => `
-    <div class="seg-row"><span class="seg-st">${ST[g.status] || esc(g.status)}</span>
-      <span>${g.current ? "▶ " : ""}${g.lines} câu · ${Math.round(g.dur)}s · phát ${g.plays} lần${g.usable ? "" : " · (sản phẩm/giọng khác)"}</span>
-      <span class="seg-txt">${esc(g.preview)}</span></div>`).join("");
+  if (st.plan && st.plan.length) $("#pgStatus").textContent += ` · còn ${st.plan.length} đoạn trong kế hoạch theo sản phẩm`;
+  const showPlayed = $("#pgShowPlayed").checked;
+  const open = new Set([...$$("#pgList details[open]")].map((d) => d.dataset.id));
+  $("#pgList").innerHTML = st.segments.filter((g) => showPlayed || !g.plays).slice(0, 30).map((g) => `
+    <details class="seg-row" data-id="${esc(g.id)}" ${open.has(g.id) ? "open" : ""}><summary><span class="seg-st">${ST[g.status] || esc(g.status)}</span>
+      <span>${g.current ? "▶ " : ""}${esc(g.product || "chung")} · ${g.lines} câu · ${Math.round(g.dur)}s · phát ${g.plays} lần${g.manual ? " · ✍️ thủ công" : ""}${g.duo ? " · 👥 live đôi" : ""}${g.usable ? "" : " · (chờ ghim sản phẩm/giọng khớp)"}</span>
+      <span class="seg-txt">${esc(g.preview)}</span>
+      <span class="seg-acts">${g.plays ? `<button class="btn sm ghost" data-pg-re="${esc(g.id)}" type="button">↺ Phát lại sớm</button>` : ""}<button class="btn sm ghost" data-pg-del="${esc(g.id)}" type="button">🗑</button></span></summary>
+      <pre class="seg-full">${esc(g.text || "")}</pre></details>`).join("");
 }
 async function pgPoll() {
   try { pgRender(await api.program_status()); } catch (e) { /* bỏ qua */ }
@@ -1369,4 +1374,57 @@ $("#qaGenSample").addEventListener("click", async () => {
   $("#qaGeneral").value = qaText(cur);
   $("#qaGenCount").textContent = `${cur.length} câu`;
   await save();
+});
+
+// ---------- kịch bản theo sản phẩm / thủ công / kho đã đọc ----------
+function pgFillProducts() {
+  const names = [...$$("#productList .row")].map((r) => r.querySelector(".p-name").value.trim()).filter(Boolean);
+  const opts = names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+  for (const id of ["#pgProd", "#pgManProd"]) {
+    const sel = $(id), cur = sel.value;
+    sel.innerHTML = (id === "#pgManProd" ? '<option value="">(câu chung — phát lúc chưa ghim sản phẩm)</option>' : "") + opts;
+    if (cur) sel.value = cur;
+  }
+}
+setInterval(() => { if ($("#pgProd").offsetParent) pgFillProducts(); }, 4000);
+$("#pgPlan").addEventListener("click", async () => {
+  await save();
+  const name = $("#pgProd").value;
+  if (!name) { toast("Thêm sản phẩm trước"); return; }
+  const r = await api.program_plan(name, Number($("#pgMin").value) || 5);
+  toast(`Đã xếp ${r.segments} đoạn cho "${name}" — AI viết lần lượt (chạy nền).`);
+  pgPoll();
+});
+$("#pgManGo").addEventListener("click", async () => {
+  const text = $("#pgManText").value.trim();
+  if (!text) { toast("Gõ ít nhất một câu"); return; }
+  await save();
+  const b = $("#pgManGo"); b.disabled = true; b.textContent = "Đang đọc...";
+  const r = await api.program_add_text(text, $("#pgManProd").value);
+  b.disabled = false; b.textContent = "🔊 Đọc & xếp vào hàng";
+  if (!r.ok) { toast(r.error); return; }
+  $("#pgManText").value = "";
+  toast(`Đã thêm đoạn ~${Math.round(r.dur)} giây vào hàng`);
+  pgPoll();
+});
+$("#pgManFile").addEventListener("click", async () => {
+  const r = await api.program_add_audio($("#pgManProd").value);
+  if (r && r.ok) toast(`Đã thêm file ~${Math.round(r.dur)} giây vào hàng`);
+  else if (r && r.error) toast(r.error);
+  pgPoll();
+});
+$("#pgShowPlayed").addEventListener("change", pgPoll);
+$("#pgClearPlayed").addEventListener("click", async () => {
+  if (!confirm("Xóa mọi đoạn đã đọc (kho dự phòng)?")) return;
+  const r = await api.program_clear_played();
+  toast(`Đã xóa ${r.removed} đoạn`);
+  pgPoll();
+});
+document.addEventListener("click", async (e) => {
+  const re = e.target.closest("[data-pg-re]"), del = e.target.closest("[data-pg-del]");
+  if (!re && !del) return;
+  e.preventDefault();
+  const r = re ? await api.program_requeue(re.dataset.pgRe) : await api.program_delete(del.dataset.pgDel);
+  if (r && !r.ok) toast(r.error);
+  pgPoll();
 });

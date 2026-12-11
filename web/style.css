@@ -379,3 +379,12 @@ main > .page { flex: 1; min-height: 0; height: auto; }
 .p-more > summary { cursor: pointer; color: var(--muted); font-size: 12px; padding: 4px 0; }
 .p-more-grid { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; }
 .p-more-grid label.mini { display: flex; flex-direction: column; gap: 4px; }
+
+/* ---------- kịch bản theo sản phẩm / thủ công ---------- */
+.pg-tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin: 10px 0; }
+.pg-tools textarea, .pg-tools select { width: 100%; margin-top: 6px; }
+details.seg-row > summary { cursor: pointer; list-style: none; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+details.seg-row > summary::-webkit-details-marker { display: none; }
+.seg-acts { margin-left: auto; display: flex; gap: 6px; }
+.seg-full { white-space: pre-wrap; font: inherit; font-size: 12px; color: var(--muted); margin: 6px 0 0; padding: 8px; background: var(--panel2); border-radius: 8px; }
+@media (max-width: 900px) { .pg-tools { grid-template-columns: minmax(0, 1fr); } }

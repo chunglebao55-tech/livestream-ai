@@ -296,6 +296,33 @@ class Api:
     def program_clear(self):
         return self._engine.program.clear()
 
+    def program_plan(self, product: str, minutes: float):
+        if not self._settings.get("program_enabled"):
+            self._settings.update({"program_enabled": True})
+        return self._engine.program.plan_product(product, minutes)
+
+    def program_add_text(self, text: str, product: str = ""):
+        e = self._engine
+        return e.call(e.program.add_manual(self._settings.all(), text, product)).result(timeout=300)
+
+    def program_add_audio(self, product: str = ""):
+        w = self._window_ref.get("w")
+        files = w.create_file_dialog(webview.FileDialog.OPEN, file_types=(
+            "Âm thanh (*.wav;*.mp3;*.flac;*.ogg)", "Tất cả (*.*)")) if w else None
+        if not files:
+            return {"ok": False}
+        e = self._engine
+        return e.call(e.program.add_manual(self._settings.all(), "", product, str(files[0]))).result(timeout=300)
+
+    def program_requeue(self, gid: str):
+        return self._engine.program.requeue(gid)
+
+    def program_delete(self, gid: str):
+        return self._engine.program.delete(gid)
+
+    def program_clear_played(self):
+        return self._engine.program.clear_played()
+
     def avatar_real_start(self):
         if self._locked():
             return {"ok": False, "error": "Cần kích hoạt bản quyền để dùng avatar người thật."}

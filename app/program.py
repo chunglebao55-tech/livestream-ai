@@ -38,6 +38,7 @@ class Program:
         self.idx = 0  # câu tiếp theo trong đoạn đang phát
         self.task: asyncio.Task | None = None  # đang viết/đọc 1 đoạn
         self.want_ready = 0  # chuẩn bị trước: số đoạn mới cần có sẵn
+        self.plan: list[str] = []  # tên sản phẩm cần viết đoạn (Tạo kịch bản cho sản phẩm X, N phút)
         self.last_error = ""
         self._angle = 0
         self._sent: set[str] = set()  # đoạn đã gửi avatar dựng (trong phiên avatar này)
@@ -133,6 +134,12 @@ class Program:
         await self._sync_avatar(s)
         if self.task is not None and not self.task.done():
             return
+        if self.plan and time.monotonic() >= self._retry_at:  # kế hoạch theo sản phẩm do người dùng đặt
+            name = self.plan.pop(0)
+            prod = next((p for p in self.e._products() if p["name"] == name), None)
+            if prod:
+                self.task = asyncio.ensure_future(self._make(s, prod))
+            return
         x = max(MIN_REFRESH_MIN, float(s.get("program_refresh_min") or 2)) * 60
         pending = [g for g in self.segments if g.get("status") in ("writing", "voice", "render") and self._usable(g, s)]
         if pending:
@@ -147,8 +154,8 @@ class Program:
         if need and time.monotonic() >= self._retry_at:
             self.task = asyncio.ensure_future(self._make(s))
 
-    async def _make(self, s: dict):
-        p = self.e._pinned()
+    async def _make(self, s: dict, product: dict | None = None):
+        p = product or self.e._pinned()
         sec = int(min(300, max(45, float(s.get("program_segment_sec") or 120))))
         g = {"id": uuid.uuid4().hex[:10], "product": p["name"] if p else "", "created": time.time(), "status": "writing",
              "voice_sig": self._voice_sig(s), "lines": [], "dur": 0.0, "plays": 0}
@@ -235,7 +242,7 @@ class Program:
                 self._forget(g)
         for prod in {g.get("product") for g in self.segments}:
             ready = [g for g in self.segments if g.get("product") == prod and g.get("status") in ("ready", "render")]
-            victims = sorted((g for g in ready if g is not self.cur),
+            victims = sorted((g for g in ready if g is not self.cur and not g.get("manual")),
                              key=lambda g: (0 if g.get("plays") else 1, g.get("last_played") or g["created"]))
             for g in victims[:max(0, len(ready) - keep)]:
                 self._forget(g)
@@ -253,6 +260,86 @@ class Program:
         for ln in g["lines"]:
             if ln["key"] in keys:
                 Path(ln["wav"]).unlink(missing_ok=True)
+
+    # ---------- kịch bản thủ công / file âm thanh có sẵn ----------
+    async def add_manual(self, s: dict, text: str, product_name: str, audio_path: str | None = None) -> dict:
+        """Lời gõ tay (mỗi dòng 1 câu, không qua AI) hoặc 1 file âm thanh có sẵn -> 1 đoạn trong thư viện."""
+        import hashlib
+        from .engine import _write_wav  # noqa: PLC0415
+        g = {"id": uuid.uuid4().hex[:10], "product": product_name or "", "created": time.time(), "status": "voice",
+             "voice_sig": self._voice_sig(s), "lines": [], "dur": 0.0, "plays": 0, "manual": True}
+        self.segments.append(g)
+        try:
+            if audio_path:
+                src = Path(audio_path)
+                key = "file_" + hashlib.sha1(src.read_bytes()).hexdigest()[:16]
+                wav = audio_dir() / f"{key}.wav"
+                if not wav.exists():
+                    try:
+                        samples, sr = decode(src)
+                    except Exception as exc:  # noqa: BLE001
+                        raise RuntimeError("Không đọc được file âm thanh này — dùng .wav, .mp3, .flac hoặc .ogg.") from exc
+                    await asyncio.to_thread(_write_wav, wav, samples, sr)
+                samples, sr = decode(wav)
+                g["lines"].append({"text": f"[file] {src.name}", "key": key, "wav": str(wav),
+                                   "dur": round(len(samples) / sr, 2), "who": "A"})
+            else:
+                for t in [ln.strip() for ln in (text or "").splitlines() if ln.strip()]:
+                    key = speech_key(t, s["voice"], s["rate"], s["volume"])
+                    wav = audio_dir() / f"{key}.wav"
+                    if not wav.exists():
+                        data = await synthesize(t, s["voice"], s["rate"], s["volume"])
+                        samples, sr = decode(data)
+                        await asyncio.to_thread(_write_wav, wav, samples, sr)
+                    samples, sr = decode(wav)
+                    g["lines"].append({"text": t, "key": key, "wav": str(wav), "dur": round(len(samples) / sr, 2),
+                                       "who": "A"})
+            if not g["lines"]:
+                raise RuntimeError("Chưa có câu nào.")
+            g["dur"] = round(sum(ln["dur"] for ln in g["lines"]), 1)
+            g["status"] = "render" if self.e.avatar_real.running else "ready"
+            self.e.log(f"Đã thêm đoạn thủ công ({len(g['lines'])} câu, ~{g['dur']:.0f} giây).", "success")
+            return {"ok": True, "id": g["id"], "dur": g["dur"]}
+        except Exception as exc:  # noqa: BLE001
+            self.segments.remove(g)
+            return {"ok": False, "error": str(exc)}
+        finally:
+            self._save()
+
+    def plan_product(self, name: str, minutes: float) -> dict:
+        s = self._s()
+        sec = int(min(300, max(45, float(s.get("program_segment_sec") or 120))))
+        n = max(1, min(20, round(float(minutes) * 60 / sec)))
+        self.plan += [name] * n
+        return {"ok": True, "segments": n, "queued": len(self.plan)}
+
+    def requeue(self, gid: str) -> dict:
+        """Đưa đoạn đã đọc về đầu hàng chờ (phát sớm như đoạn mới)."""
+        g = next((x for x in self.segments if x["id"] == gid), None)
+        if not g:
+            return {"ok": False, "error": "Không thấy đoạn này."}
+        fresh = [x["created"] for x in self.segments if not x.get("plays") and x is not g]
+        g["plays"] = 0
+        g["created"] = (min(fresh) - 1) if fresh else time.time()
+        self._save()
+        return {"ok": True}
+
+    def delete(self, gid: str) -> dict:
+        g = next((x for x in self.segments if x["id"] == gid), None)
+        if not g or g is self.cur or g.get("status") in ("writing", "voice"):
+            return {"ok": False, "error": "Đoạn đang phát hoặc đang tạo — chờ xong rồi xóa."}
+        self._forget(g)
+        self._save()
+        return {"ok": True}
+
+    def clear_played(self) -> dict:
+        n = 0
+        for g in list(self.segments):
+            if g.get("plays") and g is not self.cur:
+                self._forget(g)
+                n += 1
+        self._save()
+        return {"ok": True, "removed": n}
 
     # ---------- điều khiển từ giao diện ----------
     def prepare(self, n: int) -> dict:
@@ -280,11 +367,15 @@ class Program:
         for g in sorted(self.segments, key=lambda g: g["created"], reverse=True):
             segs.append({"id": g["id"], "status": g.get("status"), "lines": len(g["lines"]), "dur": g.get("dur", 0),
                          "plays": g.get("plays", 0), "product": g.get("product"), "usable": self._usable(g, s),
-                         "current": g is self.cur, "preview": (g["lines"][0]["text"] if g["lines"] else "")[:90]})
+                         "current": g is self.cur, "preview": (g["lines"][0]["text"] if g["lines"] else "")[:90],
+                         "manual": bool(g.get("manual")), "duo": any(ln.get("who") == "B" for ln in g["lines"]),
+                         "text": "\n".join(("[Phụ] " if ln.get("who") == "B" else "") + ln["text"]
+                                           for ln in g["lines"])[:1500]})
         sec = float(s.get("program_segment_sec") or 120)
         render_min = sec * 25 / gen_fps / 60 if gen_fps else None  # phút để dựng 1 đoạn
         return {"enabled": self.enabled(), "segments": segs, "busy": self.task is not None and not self.task.done(),
                 "fresh_sec": round(self.fresh_seconds(s)), "want_ready": self.want_ready, "error": self.last_error,
+                "plan": list(self.plan),
                 "gen_fps": round(gen_fps, 1) or None,
                 "render_min_per_segment": round(render_min, 1) if render_min else None,
                 "keeps_up": (gen_fps >= 25) if gen_fps else None}
