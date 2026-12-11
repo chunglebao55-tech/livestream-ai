@@ -144,6 +144,26 @@ class Api:
         os.startfile(str(bat))  # noqa: S606 - người dùng bấm nút
         return {"ok": True}
 
+    # ---------- công cụ avatar: kiểm tra video, tự chấm khẩu hình, gói train riêng ----------
+    def avatar_check_video(self, path: str = ""):
+        return self._engine.avatar_tools.check_video(path or self._settings.get("avatar_real_video") or "")
+
+    def avatar_selftest(self):
+        return self._engine.avatar_tools.selftest()
+
+    def avatar_train_pack(self, videos: list, name: str = ""):
+        return self._engine.avatar_tools.train_pack(list(videos or []), name)
+
+    def avatar_tool_status(self):
+        return self._engine.avatar_tools.status()
+
+    def pick_files(self, kind: str):
+        """Chọn nhiều video (gói train riêng: nhiều video của cùng một người)."""
+        w = self._window_ref.get("w")
+        types = ("Video (*.mp4;*.mov;*.mkv;*.avi)",)
+        files = w.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True, file_types=types) if w else None
+        return {"ok": bool(files), "values": [str(f) for f in files or []]}
+
     def pick_file(self, kind: str):
         """Chọn video mẫu (kind=video), file mô hình đã train (kind=model) hoặc giọng mẫu (kind=voice)."""
         w = self._window_ref.get("w")

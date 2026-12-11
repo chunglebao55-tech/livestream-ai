@@ -35,6 +35,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--video", required=True)
     ap.add_argument("--step", type=int, default=5, help="đo 1 trên N khung cho nhanh")
+    ap.add_argument("--out", help="nơi lưu kết quả .json (mặc định cạnh video)")
     args = ap.parse_args(argv)
 
     info = probe(args.video)
@@ -82,10 +83,12 @@ def main(argv=None):
 
     checks = []
 
-    def add(ok, label, detail, fix):
-        checks.append({"ok": bool(ok), "label": label, "detail": detail, "fix": fix})
+    def add(ok, label, detail, fix, use="both"):
+        # use: "avatar" = chỉ cần khi làm mặt avatar, "train" = chỉ cần khi train riêng, "both" = cả hai
+        checks.append({"ok": bool(ok), "label": label, "detail": detail, "fix": fix, "use": use})
 
-    add(60 <= dur <= 600, "Độ dài", f"{dur:.0f} giây", "Cần 1–3 phút (tối thiểu 60 giây).")
+    add(dur >= 10, "Đủ dài làm avatar", f"{dur:.0f} giây", "Cần ít nhất 10 giây (khuyên 30–60 giây).", use="avatar")
+    add(60 <= dur <= 600, "Độ dài để train", f"{dur:.0f} giây", "Cần 1–3 phút (tối thiểu 60 giây).", use="train")
     add(min(w, h) >= 720, "Độ phân giải", f"{w}x{h}", "Quay 1080p (tối thiểu 720p).")
     add(fps >= 24, "Số khung/giây", f"{fps:.1f} fps", "Quay 25 hoặc 30 fps.")
     add(found / sampled >= 0.97, "Thấy mặt trong video", f"{found / sampled:.0%} khung", "Mặt phải luôn trong khung, không che miệng.")
@@ -101,14 +104,14 @@ def main(argv=None):
         closed = float(np.mean(ap_arr < 0.035))
         wide = float(np.mean(ap_arr > 0.25))
         add(closed >= 0.15, "Có lúc ngậm miệng", f"{closed:.0%} khung", "Nói có ngắt nghỉ, ngậm miệng giữa các câu.")
-        add(wide >= 0.05, "Có lúc mở miệng rộng", f"{wide:.0%} khung", "Nói rõ chữ, có các âm a/o mở rộng miệng.")
+        add(wide >= 0.05, "Có lúc mở miệng rộng", f"{wide:.0%} khung", "Nói rõ chữ, có các âm a/o mở rộng miệng.", use="train")
     if has_audio:
         audio = read_audio(args.video)
         env = frame_envelope(audio, 16000, fps or 25, int(dur * (fps or 25)))
         sp = speech_mask(env)
         noise = np.percentile(env, 10)
         speech_db = np.percentile(env[sp], 50) if sp.any() else -100
-        add(sp.mean() >= 0.5, "Thời lượng có tiếng nói", f"{sp.mean():.0%}", "Nói liên tục hơn (≥ 50% thời lượng).")
+        add(sp.mean() >= 0.5, "Thời lượng có tiếng nói", f"{sp.mean():.0%}", "Nói liên tục hơn (≥ 50% thời lượng).", use="train")
         # giọng có thật sự khớp cử động miệng? (bắt lỗi micro tắt / chỉ mấp máy môi / tiếng bị thay)
         if ap_list:
             from scipy.signal import butter, sosfiltfilt
@@ -122,18 +125,23 @@ def main(argv=None):
             add(np.isfinite(gap) and gap >= 6, "Giọng nói khớp cử động miệng",
                 f"giọng to hơn {gap:.1f} dB khi mở miệng so với khi ngậm" if np.isfinite(gap) else "không đủ dữ liệu",
                 "Video có hình đang nói nhưng KHÔNG thu được giọng (micro tắt? chỉ mấp máy môi?). Quay lại có tiếng — "
-                "video này chỉ dùng làm khuôn mặt avatar, không dùng để train được.")
+                "video này chỉ dùng làm khuôn mặt avatar, không dùng để train được.", use="train")
         add(speech_db - noise >= 20, "Tiếng rõ, ít ồn", f"tiếng nói cao hơn nền {speech_db - noise:.0f} dB",
-            "Tắt quạt/điều hòa, dùng micro cài áo.")
+            "Tắt quạt/điều hòa, dùng micro cài áo.", use="train")
     else:
-        add(False, "Có tiếng", "video không có tiếng", "Quay kèm tiếng (cần để học khớp khẩu hình).")
+        add(False, "Có tiếng", "video không có tiếng", "Quay kèm tiếng (cần để học khớp khẩu hình).", use="train")
 
     for c in checks:
         print(f"[{'ĐẠT ' if c['ok'] else 'SỬA '}] {c['label']}: {c['detail']}" + ("" if c["ok"] else f"  -> {c['fix']}"))
-    bad = [c for c in checks if not c["ok"]]
+    bad = [c for c in checks if not c["ok"] and c["use"] != "avatar"]
+    bad_av = [c for c in checks if not c["ok"] and c["use"] != "train"]
+    print("==> Video dùng được làm mặt avatar." if not bad_av else f"==> Làm mặt avatar: nên sửa {len(bad_av)} mục.")
     print("==> Video dùng được để train." if not bad else f"==> Cần sửa {len(bad)} mục trước khi train.")
-    out = Path(args.video).with_suffix(".check.json")
-    out.write_text(json.dumps(checks, ensure_ascii=False, indent=1), encoding="utf-8")
+    out = Path(args.out) if args.out else Path(args.video).with_suffix(".check.json")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({"video": args.video, "duration": dur, "size": [w, h], "fps": fps, "checks": checks,
+                               "ok_avatar": not bad_av, "ok_train": not bad}, ensure_ascii=False, indent=1,
+                              default=float), encoding="utf-8")
     return 0 if not bad else 1
 
 

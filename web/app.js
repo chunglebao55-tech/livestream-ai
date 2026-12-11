@@ -854,14 +854,22 @@ setInterval(() => { if (api && $("#vcStatus").offsetParent) vcPoll(); }, 5000);
 // ---------- avatar người thật ----------
 $$(".pickFile").forEach((b) => b.addEventListener("click", async () => {
   const r = await api.pick_file(b.dataset.kind);
-  if (r && r.ok) { $(`[data-key=${b.dataset.target}]`).value = r.value; await save(); }
+  if (r && r.ok) {
+    $(`[data-key=${b.dataset.target}]`).value = r.value;
+    await save();
+    if (b.dataset.target === "avatar_real_video") {  // chọn video mới -> tự kiểm tra luôn
+      const c = await api.avatar_check_video(r.value);
+      if (c && c.ok) { atShown = 0; atPoll(); }
+    }
+  }
 }));
 function arRender(st) {
   const el = $("#arStatus"), img = $("#arPreview");
   if (!st) return;
   if (st.running) {
     const state = { idle: "đang nghỉ", speaking: "đang nói", rendering: "đang dựng" }[st.state] || st.state || "";
-    el.textContent = `✅ Đang chạy (${state}) · dựng ${st.gen_fps ?? "?"} khung/giây · đã dựng sẵn ${st.cache_items ?? 0} câu · đã nói ${st.spoken ?? 0} · camera: ${st.vcam || "không mở được (cài OBS Studio)"}`;
+    const pk = st.picked ? ` · dùng đoạn đẹp nhất giây ${Math.round(st.picked.start)}–${Math.round(st.picked.end)} của video gốc` : "";
+    el.textContent = `✅ Đang chạy (${state}) · dựng ${st.gen_fps ?? "?"} khung/giây · đã dựng sẵn ${st.cache_items ?? 0} câu · đã nói ${st.spoken ?? 0} · camera: ${st.vcam || "không mở được (cài OBS Studio)"}${pk}`;
     if (img.style.display === "none") { img.src = st.preview; img.style.display = "block"; }
   } else {
     img.style.display = "none";
@@ -885,6 +893,82 @@ $("#arPre").addEventListener("click", async () => {
   toast(r && r.ok ? `Đang dựng sẵn ${r.count} câu kịch bản (chạy nền).` : (r && r.error) || "Lỗi");
 });
 setInterval(() => { if (api && $("#arStatus").offsetParent) arPoll(); }, 3000);
+// ---------- công cụ avatar: kiểm tra video, tự chấm khẩu hình, gói train ----------
+let atShown = 0, atTimer = null, tpVideos = [];
+function atCheckHtml(r) {
+  const checks = r.checks || [];
+  const tag = { avatar: "làm avatar", train: "để train", both: "" };
+  const v = (ok, t) => `<span>${ok ? "✅" : "⚠"} ${t}</span>`;
+  return `<div class="chk-verdict">${v(r.ok_avatar, r.ok_avatar ? "Dùng tốt làm mặt avatar" : "Làm mặt avatar: nên sửa")}`
+    + `${v(r.ok_train, r.ok_train ? "Đủ chuẩn để train riêng" : "Chưa đủ chuẩn để train riêng")}</div>`
+    + `<ul class="chk-list">` + checks.map((c) => `<li><span class="chk-ico">${c.ok ? "✅" : "⚠"}</span>`
+      + `<span class="chk-main">${esc(c.label)}: ${esc(c.detail)}${c.ok ? "" : `<br><span class="chk-fix">→ ${esc(c.fix)}</span>`}</span>`
+      + `<span class="chk-tag">${tag[c.use || "both"] || ""}</span></li>`).join("") + `</ul>`;
+}
+function atSelftestHtml(r) {
+  const fmt = (x) => (x == null ? "—" : Math.abs(x) >= 10 ? Math.round(x) : Number(x).toFixed(2));
+  return `<div class="chk-verdict"><span>🎯 ${r.passed}/${r.measured} tiêu chí đạt</span></div>`
+    + `<ul class="chk-list">` + (r.lips || []).map((c) => `<li><span class="chk-ico">${c.pass == null ? "—" : c.pass ? "✅" : "⚠"}</span>`
+      + `<span class="chk-main">${esc(c.label)}: ${fmt(c.value)} <span class="chk-tag">(${esc(c.rule || "")})</span></span></li>`).join("") + `</ul>`
+    + `<div class="inline"><button class="btn sm" data-open="${esc(r.report)}" type="button">📄 Xem báo cáo đầy đủ</button>`
+    + `<button class="btn sm ghost" data-open="${esc(r.folder)}" type="button">📂 Thư mục (có video câu thử)</button></div>`
+    + `<p class="hint">Môi khép b/p/m chưa đạt thường do mô hình gốc chưa quen khuôn miệng người này → train riêng (mục bên dưới) sẽ cải thiện rõ nhất.</p>`;
+}
+function atPackHtml(r) {
+  return `<p class="hint">✅ Đã tạo gói train <b>${esc(r.name)}</b> (${r.videos} video, ${r.size_mb} MB). Mở file HUONG_DAN.txt trong gói để làm theo.</p>`
+    + `<div class="inline"><button class="btn sm" data-open="${esc(r.folder)}" type="button">📂 Mở thư mục chứa gói</button></div>`;
+}
+async function atPoll() {
+  let st;
+  try { st = await api.avatar_tool_status(); } catch (e) { return; }
+  if (!st || !st.kind) return;
+  const name = { check: "Kiểm tra video", selftest: "Tự chấm khẩu hình", pack: "Tạo gói train" }[st.kind] || "";
+  const out = st.kind === "pack" ? $("#tpList") : $("#atStatus");
+  if (st.running) {
+    out.textContent = `⏳ ${name}: ${st.step || "đang chạy..."}`;
+    clearTimeout(atTimer);
+    atTimer = setTimeout(atPoll, 1500);
+    return;
+  }
+  if (atShown === st.started) return;
+  atShown = st.started;
+  if (st.error) { out.textContent = `⚠ ${name} lỗi: ${st.error}`; return; }
+  const r = st.result || {};
+  if (st.kind === "check") { $("#atStatus").textContent = `🔍 Video: ${Math.round(r.duration || 0)} giây · ${(r.size || []).join("x")} · ${Math.round(r.fps || 0)} fps`; $("#atResult").innerHTML = atCheckHtml(r); }
+  if (st.kind === "selftest") { $("#atStatus").textContent = "🎯 Chấm xong câu thử."; $("#atResult").innerHTML = atSelftestHtml(r); }
+  if (st.kind === "pack") { $("#tpList").innerHTML = atPackHtml(r); }
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-open]");
+  if (b && b.dataset.open) api.open_path(b.dataset.open);
+});
+$("#atCheck").addEventListener("click", async () => {
+  await save();
+  const r = await api.avatar_check_video("");
+  if (r && !r.ok) { toast(r.error); return; }
+  $("#atResult").innerHTML = "";
+  atPoll();
+});
+$("#atSelftest").addEventListener("click", async () => {
+  const r = await api.avatar_selftest();
+  if (r && !r.ok) { toast(r.error); return; }
+  $("#atResult").innerHTML = "";
+  atPoll();
+});
+$("#tpPick").addEventListener("click", async () => {
+  const r = await api.pick_files("video");
+  if (r && r.ok) {
+    tpVideos = r.values;
+    $("#tpList").textContent = `Đã chọn ${tpVideos.length} video: ` + tpVideos.map((v) => v.split(/[\\/]/).pop()).join(", ");
+  }
+});
+$("#tpMake").addEventListener("click", async () => {
+  const r = await api.avatar_train_pack(tpVideos, $("#tpName").value.trim());
+  if (r && !r.ok) { toast(r.error); return; }
+  atPoll();
+});
+setTimeout(() => { if (api) atPoll(); }, 1500);
+
 $("#arInstall").addEventListener("click", async () => {
   const r = await api.avatar_real_install();
   toast(r && r.ok ? "Đã mở trình cài gói Avatar (~12GB, 20–40 phút). Cài xong bấm Khởi động avatar." : (r && r.error) || "Lỗi");

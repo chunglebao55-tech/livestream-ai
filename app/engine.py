@@ -14,6 +14,7 @@ from . import history
 from .ai import AIResponder, describe_error
 from .audio import AudioOut, decode, envelope, sfx_path
 from .avatar_real import AvatarReal, audio_dir, speech_key
+from .avatar_tools import AvatarTools
 from .config import Settings
 from .facebook_source import FacebookSource
 from .overlay import OverlayServer, image_url
@@ -61,6 +62,7 @@ class Engine:
         self.stats = {"comments": 0, "replies": 0, "likes": 0, "gifts": 0, "follows": 0, "viewers": 0, "orders": 0}
         self.audio = AudioOut(settings)
         self.avatar_real = AvatarReal(settings, self.log)
+        self.avatar_tools = AvatarTools(settings, self.avatar_real, self.log)
         self.voice_local = VoiceLocal(settings, self.log)
         set_local(self.voice_local)
         self.program = Program(self)

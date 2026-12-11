@@ -422,6 +422,26 @@
         </div>
         <p class="hint" id="arStatus">Chưa chạy.</p>
         <img id="arPreview" alt="Xem trước avatar" style="display:none;max-height:320px;border-radius:10px;margin-top:6px">
+        <h3 class="sub-h">🧰 Kiểm tra chất lượng</h3>
+        <p class="hint">Kiểm tra video mẫu có đủ chuẩn chưa (nét, mặt đủ to, nhìn thẳng, ánh sáng, có lúc ngậm miệng) và tự chấm khẩu hình: avatar đọc một câu thử nhiều âm b/p/m rồi app đo môi có khép đúng lúc, miệng mở theo nhịp tiếng hay không.</p>
+        <div class="inline">
+          <button class="btn ghost" id="atCheck" type="button">🔍 Kiểm tra video mẫu</button>
+          <button class="btn ghost" id="atSelftest" type="button">🎯 Tự chấm khẩu hình</button>
+        </div>
+        <p class="hint" id="atStatus"></p>
+        <div id="atResult"></div>
+        <details class="guide" id="tpBox">
+          <summary>🎓 Train riêng cho đúng người này (nhép giống hệt người thật)</summary>
+          <p class="hint">Mô hình gốc dùng chung cho mọi khuôn mặt nên môi khép b/p/m chưa thật chuẩn. Train riêng 1–3 phút video <b>có tiếng</b> của người dẫn trên máy thuê GPU (≥ 24GB, khoảng 1–3 giờ). App đóng gói sẵn mọi thứ: tải gói lên máy thuê, chạy 1 lệnh, tải file <code>best_unet.pth</code> về rồi chọn ở ô "Mô hình đã train riêng".</p>
+          <div class="form-grid">
+            <label>Tên avatar<input id="tpName" placeholder="vd: chi_lan"></label>
+          </div>
+          <div class="inline" style="margin-top:8px">
+            <button class="btn ghost" id="tpPick" type="button">📁 Chọn video quay mẫu (1 hoặc nhiều)</button>
+            <button class="btn primary" id="tpMake" type="button">📦 Tạo gói train</button>
+          </div>
+          <p class="hint" id="tpList">Chưa chọn video.</p>
+        </details>
         <details class="guide">
           <summary>Mẹo để avatar giống thật</summary>
           <ol>

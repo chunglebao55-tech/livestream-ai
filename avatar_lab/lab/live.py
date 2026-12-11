@@ -507,7 +507,7 @@ class AvatarService:
         return {"state": "speaking" if c else ("rendering" if not self.jobs.empty() else "idle"),
                 "clip": c.id if c else None, "queue": self.jobs.qsize(), "gen_fps": round(self.gen_fps, 1),
                 "cache_items": len(list(self.cache_dir.glob("*.json"))), "vcam": self.cam.device if self.cam else None,
-                "size": [self.w, self.h], **self.stats}
+                "size": [self.w, self.h], "picked": PICKED or None, **self.stats}
 
     def serve(self):
         svc = self
@@ -534,7 +534,10 @@ class AvatarService:
                 if self.path.startswith("/cached"):
                     from urllib.parse import parse_qs, urlparse
                     key = parse_qs(urlparse(self.path).query).get("key", [""])[0]
-                    return self._json({"cached": bool(key) and svc.cached(key), "gen_fps": round(svc.gen_fps, 1)})
+                    hit = bool(key) and svc.cached(key)
+                    return self._json({"cached": hit, "gen_fps": round(svc.gen_fps, 1),
+                                       "video": str(svc.cache_path(key)) if hit else None,
+                                       "audio": str(svc.cache_path(key).with_suffix(".wav")) if hit else None})
                 if self.path.startswith("/preview.mjpg"):
                     self.send_response(200)
                     self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=f")
@@ -634,6 +637,7 @@ def watch_parent(pid: int) -> None:
 
 AUTO_PICK_OVER = 40.0  # video gốc dài hơn (giây) -> tự chọn đoạn đẹp nhất
 AUTO_PICK_LEN = 30.0
+PICKED: dict = {}  # đoạn tự chọn từ video gốc dài (giây bắt đầu/kết thúc, điểm) -> hiện trong app
 
 
 def best_source(video: str, log=print) -> str:
@@ -651,11 +655,16 @@ def best_source(video: str, log=print) -> str:
     out = avatar_home() / "auto_src" / f"{Path(video).stem}_{st.st_size}_{int(st.st_mtime)}_best.mp4"
     meta = out.with_suffix(".json")
     if out.exists() and meta.exists():
+        try:
+            PICKED.update(json.loads(meta.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            pass
         return str(out)
     log(f"Tự chọn đoạn đẹp nhất trong video gốc dài {dur:.0f} giây (làm 1 lần)...")
     from .pick_source import pick
     rep = pick(video, str(out), AUTO_PICK_LEN, log=log)
     meta.write_text(json.dumps(rep, ensure_ascii=False), encoding="utf-8")
+    PICKED.update(rep)
     log(f"Tự chọn đoạn đẹp nhất: giây {rep['start']:.0f}–{rep['end']:.0f} (điểm {rep['score']:.2f}, "
         f"cả video {rep['score_all']:.2f}).")
     return str(out)

@@ -8,6 +8,7 @@ import argparse
 import asyncio
 import json
 import subprocess
+import time
 from pathlib import Path
 
 import edge_tts
@@ -48,7 +49,14 @@ def main(argv=None):
     args = ap.parse_args(argv)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    words = asyncio.run(synth(args.text, args.voice, out))
+    for attempt in range(5):  # dịch vụ đọc thỉnh thoảng đóng kết nối giữa chừng -> thử lại
+        try:
+            words = asyncio.run(synth(args.text, args.voice, out))
+            break
+        except Exception as e:  # noqa: BLE001
+            if attempt == 4:
+                raise SystemExit(f"Không đọc được câu thử: {e}")
+            time.sleep(1.5 * (attempt + 1))
     (out.parent / (out.name + ".words.json")).write_text(json.dumps(words, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"{out.with_suffix('.wav')}  ({len(words)} chữ)")
 
