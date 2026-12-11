@@ -10,6 +10,10 @@ from pathlib import Path
 
 APP_NAME = "LivestreamAI"
 
+# dữ liệu riêng theo sàn (TikTok / Shopee / Facebook): đổi sàn là đổi bộ này
+PLATFORM_KEYS = ("products", "product_sets", "product_set_idx", "qa_general", "general_lines", "rules",
+                 "reply_offtopic_guide", "reply_unknown_guide", "order_keywords")
+
 DEFAULT_SETTINGS: dict = {
     "window": {},  # vị trí/cỡ cửa sổ lần trước {x, y, w, h}
     "overlay_enabled": True,
@@ -70,7 +74,8 @@ DEFAULT_SETTINGS: dict = {
     # Từ thay thế trước khi đọc: [{from, to, note, on}] — sửa cách đọc, né từ bị sàn hạn chế
     "tts_replacements": [],
     # Luật nội dung (app/policy.py)
-    "live_platform": "tiktok",  # tiktok | shopee | facebook — tên sàn cho biến {san}
+    "live_platform": "tiktok",  # tiktok | shopee | facebook — tên sàn cho biến {san}; mỗi sàn giữ dữ liệu riêng
+    "platform_data": {},  # {sàn: {khóa trong PLATFORM_KEYS: giá trị}} của các sàn KHÔNG đang chọn
     "banned_terms": [],  # [{term, better}] — loại tự suy: đổi chữ / gợi ý cho AI / tránh hẳn
     "content_rules": "",  # nguyên tắc viết kịch bản & điều không được nói (mỗi dòng một điều)
     "reply_offtopic_guide": "Đáp vui vẻ, ngắn gọn, cảm ơn khách rồi mời xem sản phẩm đang giới thiệu.",
@@ -198,8 +203,22 @@ class Settings:
 
     def update(self, values: dict) -> dict:
         with self._lock:
+            new_p = values.get("live_platform")
+            old_p = self._data.get("live_platform") or "tiktok"
+            if new_p and new_p != old_p:
+                # đổi sàn: cất dữ liệu sàn cũ (giá trị đang gửi lên là của sàn cũ), nạp dữ liệu riêng của sàn mới
+                pd = dict(self._data.get("platform_data") or {})
+                cur = {k: copy.deepcopy(values.get(k, self._data.get(k))) for k in PLATFORM_KEYS}
+                pd[old_p] = cur
+                nxt = pd.pop(new_p, None)
+                values = {k: v for k, v in values.items() if k not in PLATFORM_KEYS and k != "platform_data"}
+                if nxt is None:  # lần đầu dùng sàn này: bắt đầu từ bản sao của sàn đang dùng
+                    nxt = copy.deepcopy(cur)
+                for k in PLATFORM_KEYS:
+                    self._data[k] = copy.deepcopy(nxt.get(k, DEFAULT_SETTINGS.get(k)))
+                self._data["platform_data"] = pd
             for k, v in values.items():
-                if k in DEFAULT_SETTINGS:
+                if k in DEFAULT_SETTINGS and k != "platform_data":
                     self._data[k] = v
         self.save()
         return self.all()

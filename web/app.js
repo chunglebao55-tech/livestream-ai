@@ -1502,3 +1502,10 @@ document.addEventListener("click", async (e) => {
     await api.reply_cache_drop_miss(row.dataset.key); rcLoad();
   }
 });
+
+// ---------- đổi sàn: nạp bộ dữ liệu riêng của sàn ----------
+$("#platPick").addEventListener("change", async () => {
+  await save();
+  fillForm();
+  toast(`Đã chuyển sang dữ liệu sàn ${$("#platPick").selectedOptions[0].textContent}`);
+});

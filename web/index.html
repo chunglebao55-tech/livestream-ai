@@ -63,6 +63,8 @@
       </header>
 
       <div class="source-chips" id="sourceChips">
+        <label class="plat-pick" title="Mỗi sàn giữ riêng sản phẩm, bộ sản phẩm, hỏi–đáp, câu chung, quy tắc và cách trả lời">Sàn đang live
+          <select data-key="live_platform" id="platPick"><option value="tiktok">TikTok</option><option value="shopee">Shopee</option><option value="facebook">Facebook</option></select></label>
         <span class="chip" data-src="tiktok"><span class="dot"></span>TikTok</span>
         <span class="chip" data-src="facebook"><span class="dot"></span>Facebook</span>
         <span class="chip" data-src="web"><span class="dot"></span>Shopee / Web</span>
@@ -302,7 +304,7 @@
         <h2>🛡️ Luật nội dung &amp; từ cấm</h2>
         <p class="hint">Áp dụng cho mọi câu AI viết: trả lời bình luận, kịch bản tự làm mới, kịch bản sản phẩm. <code>{san}</code> = tên sàn đang live.</p>
         <div class="form-grid">
-          <label>Sàn đang live (cho <code>{san}</code>)<select data-key="live_platform"><option value="tiktok">TikTok</option><option value="shopee">Shopee</option><option value="facebook">Facebook</option></select></label>
+          <p class="hint full">Tên sàn cho <code>{san}</code> lấy theo ô <b>Sàn đang live</b> ở trang Livestream.</p>
           <label class="full">Nguyên tắc viết kịch bản &amp; điều không được nói (mỗi dòng một điều — AI tránh cả ý tương tự)
             <textarea data-key="content_rules" rows="3" placeholder="Không so sánh với thương hiệu khác&#10;Không hứa giao hàng trong ngày"></textarea></label>
           <label class="full">Khi bình luận KHÔNG hỏi về sản phẩm (khen, chê, hỏi về người dẫn...)

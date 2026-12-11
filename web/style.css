@@ -403,3 +403,6 @@ details.seg-row > summary::-webkit-details-marker { display: none; }
 .rc-row { background: var(--panel2); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
 .rc-row.miss { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .rc-q { overflow-wrap: anywhere; }
+
+.plat-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-right: 6px; }
+.plat-pick select { padding: 3px 8px; }
