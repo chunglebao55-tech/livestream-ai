@@ -428,3 +428,5 @@ details.seg-row > summary::-webkit-details-marker { display: none; }
 .acc-top .acc-name { flex: 1; min-width: 0; font-weight: 600; }
 .cart-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-height: 360px; overflow-y: auto; }
 .cart-row { display: flex; gap: 8px; align-items: flex-start; background: var(--panel2); border-radius: 8px; padding: 6px 8px; }
+
+.compat-box.show { display: flex; flex-direction: column; gap: 8px; }

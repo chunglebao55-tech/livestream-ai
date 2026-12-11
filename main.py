@@ -144,7 +144,8 @@ class Api:
             required=False)
 
         prov = s.get("ai_provider") or "builtin"
-        key_name = {"gemini": "gemini_api_key", "openai": "openai_api_key", "claude": "anthropic_api_key"}.get(prov)
+        key_name = {"gemini": "gemini_api_key", "openai": "openai_api_key", "claude": "anthropic_api_key",
+                    "compat": "compat_base_url"}.get(prov)
         h = e.ai_health
         if not s.get("ai_enabled"):
             add("ai", "AI trả lời bình luận", "off", "Đang tắt — chỉ trả lời nhanh theo từ khóa.", goto="settings#cardAI",
@@ -235,7 +236,8 @@ class Api:
         def row(name, state, text):
             out.append({"name": name, "state": color.get(state, state), "text": text})
 
-        prov = {"builtin": "AI có sẵn", "gemini": "Gemini", "openai": "OpenAI", "claude": "Claude"}.get(
+        prov = {"builtin": "AI có sẵn", "gemini": "Gemini", "openai": "OpenAI", "claude": "Claude",
+                "compat": "Tương thích OpenAI"}.get(
             s.get("ai_provider") or "builtin", s.get("ai_provider"))
         ai = by.get("ai", {})
         row(f"AI ({prov})", ai.get("state", "off"), {"ok": "Trả lời được", "warn": "Chưa thử", "bad": (ai.get("detail") or "Lỗi")[:60],

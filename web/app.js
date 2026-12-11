@@ -458,7 +458,17 @@ $("[data-key=rate]").addEventListener("input", (e) => ($("#rateVal").textContent
 $("[data-key=volume]").addEventListener("input", (e) => ($("#volVal").textContent = e.target.value));
 $("[data-key=sfx_volume]").addEventListener("input", (e) => ($("#sfxVolVal").textContent = e.target.value));
 $("#testVoice").addEventListener("click", async () => { await save(); api.test_voice(); });
-const PROVIDER_NAME = { builtin: "AI có sẵn", gemini: "Gemini", openai: "ChatGPT", claude: "Claude" };
+const PROVIDER_NAME = { builtin: "AI có sẵn", gemini: "Gemini", openai: "ChatGPT", claude: "Claude", compat: "AI tương thích OpenAI" };
+const COMPAT_MODEL = { ollama: "qwen2.5:3b", deepseek: "deepseek-chat", openrouter: "", groq: "llama-3.3-70b-versatile" };
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-compat]");
+  if (!b) return;
+  const [url, kind] = b.dataset.compat.split("|");
+  $('[data-key="compat_base_url"]').value = url;
+  if (COMPAT_MODEL[kind] !== undefined) $('[data-key="compat_model"]').value = COMPAT_MODEL[kind];
+  if (kind === "ollama") $('[data-key="compat_api_key"]').value = "";
+  toast(kind === "ollama" ? "Đã điền Ollama — nhớ cài Ollama và tải model qwen2.5:3b" : "Đã điền địa chỉ — dán API key của hãng rồi bấm Kiểm tra");
+});
 function showProvider() {
   const p = $("#aiProvider").value;
   $$(".prov").forEach((el) => el.classList.toggle("show", el.classList.contains("prov-" + p)));
@@ -1437,7 +1447,7 @@ document.addEventListener("click", async (e) => {
 });
 
 // ---------- AI nhiều tầng ----------
-const TIER_LABEL = { builtin: "AI có sẵn của Livestream AI", gemini: "Gemini (Google)", openai: "ChatGPT (OpenAI)", claude: "Claude (Anthropic)" };
+const TIER_LABEL = { builtin: "AI có sẵn của Livestream AI", gemini: "Gemini (Google)", openai: "ChatGPT (OpenAI)", claude: "Claude (Anthropic)", compat: "Tương thích OpenAI (Ollama/DeepSeek/…)" };
 function tierRender(list) {
   const seen = new Set(list.map((t) => t.p));
   Object.keys(TIER_LABEL).forEach((p) => { if (!seen.has(p)) list.push({ p, on: false }); });

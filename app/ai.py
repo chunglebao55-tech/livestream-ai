@@ -33,7 +33,7 @@ def effective_provider(s: dict) -> str:
     url = builtin_url()
     if p == "builtin":
         return "builtin" if url else "gemini"
-    if url and not (s.get(PROVIDERS[p]["key"]) or "").strip():
+    if url and not provider_ready(s, p):
         return "builtin"
     return p
 
@@ -92,7 +92,18 @@ PROVIDERS = {
     "claude": {"label": "Claude (Anthropic)", "key": "anthropic_api_key", "model": "model"},
     "openai": {"label": "ChatGPT (OpenAI)", "key": "openai_api_key", "model": "openai_model"},
     "gemini": {"label": "Gemini (Google)", "key": "gemini_api_key", "model": "gemini_model"},
+    "compat": {"label": "AI tương thích OpenAI (Ollama / DeepSeek / OpenRouter / Groq…)", "key": "compat_api_key",
+               "model": "compat_model"},
 }
+
+
+def provider_ready(s: dict, p: str) -> bool:
+    """Đã đủ thông tin để gọi nhà cung cấp p chưa (compat: cần địa chỉ; Ollama trên máy không cần khóa)."""
+    if p == "builtin":
+        return bool(builtin_url())
+    if p == "compat":
+        return bool((s.get("compat_base_url") or "").strip())
+    return bool((s.get(PROVIDERS[p]["key"]) or "").strip())
 _OPENAI_SKIP = ("audio", "realtime", "search", "transcribe", "tts", "image", "instruct", "codex", "embedding", "moderation")
 _GEMINI_SKIP = ("image", "tts", "audio", "live", "embedding", "aqa", "robotics", "computer", "native")
 
@@ -104,8 +115,9 @@ class AIResponder:
         self._auto_models: dict[tuple, str] = {}
 
     # ---------- clients ----------
-    def _client(self, provider: str, key: str):
-        ck = (provider, key)
+    def _client(self, provider: str, key: str, base: str = ""):
+        self._compat_base = base
+        ck = (provider, key, base)
         if ck not in self._clients:
             if provider == "claude":
                 # Empty key -> SDK falls back to ANTHROPIC_API_KEY / `ant auth login` profile.
@@ -115,6 +127,12 @@ class AIResponder:
                 if not key and not os.environ.get("OPENAI_API_KEY"):
                     raise MissingKey()
                 self._clients[ck] = openai.AsyncOpenAI(api_key=key or None, timeout=60.0)
+            elif provider == "compat":
+                import openai
+                base = (self._compat_base or "").strip().rstrip("/")
+                if not base:
+                    raise MissingKey()
+                self._clients[ck] = openai.AsyncOpenAI(api_key=key or "khong-can-khoa", base_url=base, timeout=90.0)
             else:
                 from google import genai
                 if not key and not (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")):
@@ -142,10 +160,13 @@ class AIResponder:
             await self._builtin(s, "", "Trả lời đúng một chữ: OK", None)  # kiểm tra kết nối máy chủ AI
             return ["tự động (máy chủ Livestream AI chọn)"]
         key = (s.get(PROVIDERS[provider]["key"]) or "").strip()
-        client = self._client(provider, key)
+        client = self._client(provider, key, (s.get("compat_base_url") or "") if provider == "compat" else "")
         if provider == "claude":
             ids = [m.id async for m in client.models.list()]
             return sorted(ids, key=lambda m: ("opus" not in m, m), reverse=False)
+        if provider == "compat":
+            ids = [m.id async for m in client.models.list()]
+            return sorted(ids, key=lambda m: (any(x in m.lower() for x in ("embed", "whisper", "tts", "guard")), m))
         if provider == "openai":
             models = [m async for m in client.models.list()]
             chat = [m for m in models if m.id.startswith(("gpt-", "o")) and not any(x in m.id for x in _OPENAI_SKIP)]
@@ -204,10 +225,7 @@ class AIResponder:
             p = (t or {}).get("p")
             if not (t or {}).get("on") or p not in PROVIDERS or p in out:
                 continue
-            if p == "builtin":
-                if builtin_url():
-                    out.append(p)
-            elif (s.get(PROVIDERS[p]["key"]) or "").strip():
+            if provider_ready(s, p):
                 out.append(p)
         return out or [effective_provider(s)]
 
@@ -215,7 +233,9 @@ class AIResponder:
     def _task_model(s: dict, provider: str, task: str) -> dict:
         """Model riêng theo việc, chỉ áp khi đúng hãng của tầng (gemini-…, gpt-…, claude-…)."""
         m = (s.get("ai_model_reply" if task == "reply" else "ai_model_script") or "").strip()
-        fam = {"gemini": ("gemini",), "openai": ("gpt", "o1", "o3", "o4", "chatgpt"), "claude": ("claude",)}
+        fam = {"gemini": ("gemini",), "openai": ("gpt", "o1", "o3", "o4", "chatgpt"), "claude": ("claude",),
+               "compat": ("deepseek", "qwen", "llama", "gemma", "mistral", "phi", "openai/", "google/", "anthropic/",
+                          "meta-llama/", "x-ai/", "grok")}
         if m and provider in fam and m.lower().startswith(fam[provider]):
             return {PROVIDERS[provider]["model"]: m}
         return {}
@@ -272,7 +292,7 @@ class AIResponder:
         if provider == "builtin":
             return await self._builtin(s, system, prompt, schema)
         key = (s.get(PROVIDERS[provider]["key"]) or "").strip()
-        client = self._client(provider, key)
+        client = self._client(provider, key, (s.get("compat_base_url") or "") if provider == "compat" else "")
         model = await self._model(provider, s, client)
 
         if provider == "claude":
@@ -292,6 +312,9 @@ class AIResponder:
             if response.stop_reason in ("refusal", "max_tokens"):
                 return None
             return "".join(b.text for b in response.content if b.type == "text").strip()
+
+        if provider == "compat":
+            return await self._compat_chat(client, model, system, prompt, schema)
 
         if provider == "openai":
             import openai
@@ -321,6 +344,36 @@ class AIResponder:
             cfg.response_json_schema = schema
         r = await client.aio.models.generate_content(model=model, contents=prompt, config=cfg)
         return (r.text or "").strip()
+
+    @staticmethod
+    async def _compat_chat(client, model: str, system: str, prompt: str, schema: dict | None) -> str | None:
+        """Máy chủ tương thích OpenAI: không phải nơi nào cũng hỗ trợ json_schema -> lùi dần json_object -> chữ thường."""
+        import openai
+        msgs = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
+        tries = [None]
+        if schema:
+            hint = ("\n\nChỉ trả về DUY NHẤT một đối tượng JSON đúng lược đồ sau, không giải thích, không markdown:\n"
+                    + json.dumps(schema, ensure_ascii=False))
+            msgs[1] = {"role": "user", "content": prompt + hint}
+            tries = [{"type": "json_schema", "json_schema": {"name": "result", "schema": schema, "strict": True}},
+                     {"type": "json_object"}, None]
+        last = None
+        for rf in tries:
+            kw = {"model": model, "messages": msgs}
+            if rf:
+                kw["response_format"] = rf
+            try:
+                r = await client.chat.completions.create(**kw)
+            except (openai.BadRequestError, openai.UnprocessableEntityError) as exc:
+                last = exc
+                continue
+            text = (r.choices[0].message.content or "").strip()
+            text = re.sub(r"(?s)<think>.*?</think>", "", text).strip()  # model suy luận (DeepSeek-R1, Qwen3) in phần nghĩ
+            if schema:
+                m = re.search(r"\{.*\}", text, re.S)
+                text = m.group(0) if m else text
+            return text
+        raise last
 
     async def _ask(self, s: dict, user_text: str) -> str | None:
         text = await self._complete(s, build_system_prompt(s), user_text, effort=s.get("effort") or "low", task="reply")

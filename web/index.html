@@ -421,6 +421,7 @@
               <option value="gemini">Gemini (Google) — dùng khóa riêng của bạn</option>
               <option value="openai">ChatGPT (OpenAI)</option>
               <option value="claude">Claude (Anthropic)</option>
+              <option value="compat">Tương thích OpenAI — Ollama trên máy / DeepSeek / OpenRouter / Groq…</option>
             </select></label>
 
           <label class="full prov prov-builtin"><span class="hint">AI đã được Livestream AI chuẩn bị sẵn — bạn không cần đăng ký hay dán khóa gì. Bấm <b>Kiểm tra</b> để thử kết nối.</span>
@@ -435,6 +436,17 @@
             <div class="inline"><input type="password" data-key="anthropic_api_key" placeholder="sk-ant-..."><button class="btn testAi" type="button">Kiểm tra</button></div>
             <span class="hint">Tạo tại <code>console.anthropic.com</code> → API Keys.</span></label>
 
+          <div class="full prov prov-compat compat-box">
+            <div class="inline" style="gap:6px;flex-wrap:wrap">Chọn nhanh:
+              <button class="btn sm ghost" type="button" data-compat="http://localhost:11434/v1|ollama">Ollama (trên máy, miễn phí)</button>
+              <button class="btn sm ghost" type="button" data-compat="https://api.deepseek.com/v1|deepseek">DeepSeek</button>
+              <button class="btn sm ghost" type="button" data-compat="https://openrouter.ai/api/v1|openrouter">OpenRouter</button>
+              <button class="btn sm ghost" type="button" data-compat="https://api.groq.com/openai/v1|groq">Groq</button></div>
+            <label>Địa chỉ máy chủ (base URL)<input data-key="compat_base_url" placeholder="http://localhost:11434/v1"></label>
+            <label>API key<div class="inline"><input type="password" data-key="compat_api_key" placeholder="Ollama trên máy: để trống"><button class="btn testAi" type="button">Kiểm tra</button></div></label>
+            <span class="hint" id="compatHint">Ollama: cài từ <code>ollama.com</code>, mở cmd gõ <code>ollama pull qwen2.5:3b</code> — chạy trên máy, không cần khóa, không tốn tiền (máy yếu sẽ trả lời chậm). DeepSeek/OpenRouter/Groq: đăng ký trên trang của hãng, tạo API key rồi dán vào đây.</span>
+          </div>
+          <label class="prov prov-compat">Model<span class="inline"><input data-key="compat_model" list="modelList" placeholder="Để trống = tự chọn"><button class="btn ghost loadModels" type="button" title="Tải danh sách model">↻</button></span></label>
           <label class="prov prov-gemini">Model Gemini<span class="inline"><input data-key="gemini_model" list="modelList" placeholder="Để trống = tự chọn"><button class="btn ghost loadModels" type="button" title="Tải danh sách model">↻</button></span></label>
           <label class="prov prov-openai">Model ChatGPT<span class="inline"><input data-key="openai_model" list="modelList" placeholder="Để trống = tự chọn"><button class="btn ghost loadModels" type="button" title="Tải danh sách model">↻</button></span></label>
           <label class="prov prov-claude">Model Claude<span class="inline"><input data-key="model" list="modelList"><button class="btn ghost loadModels" type="button" title="Tải danh sách model">↻</button></span></label>

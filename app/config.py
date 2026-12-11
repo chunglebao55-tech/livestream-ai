@@ -54,6 +54,10 @@ DEFAULT_SETTINGS: dict = {
     "gemini_model": "",  # trống = tự chọn bản Flash mới nhất
     "openai_api_key": "",
     "openai_model": "",  # trống = tự chọn bản mini mới nhất
+    # AI tương thích OpenAI: Ollama chạy trên máy (không cần khóa), DeepSeek, OpenRouter, Groq... (dán địa chỉ + khóa)
+    "compat_base_url": "",
+    "compat_api_key": "",
+    "compat_model": "",
     "anthropic_api_key": "",
     "model": "claude-opus-5-5",
     "effort": "low",
@@ -61,7 +65,7 @@ DEFAULT_SETTINGS: dict = {
     # AI dự phòng nhiều tầng: bật thì thử lần lượt các tầng đang tích; tầng lỗi tạm bỏ qua N phút
     "ai_fallback": False,
     "ai_tiers": [{"p": "builtin", "on": True}, {"p": "gemini", "on": True}, {"p": "openai", "on": True},
-                 {"p": "claude", "on": True}],
+                 {"p": "claude", "on": True}, {"p": "compat", "on": True}],
     "ai_tier_cooldown_min": 10,
     "ai_model_reply": "",  # model riêng cho trả lời bình luận (áp cho tầng cùng hãng; trống = theo tầng)
     "ai_model_script": "",  # model riêng cho viết kịch bản
