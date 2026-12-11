@@ -265,6 +265,33 @@
     <section class="page" id="page-rules">
       <header class="page-head"><h1>Trả lời nhanh</h1><button class="btn primary save-btn">Lưu</button></header>
       <p class="hint">Khi bình luận chứa từ khóa, app trả lời ngay bằng câu có sẵn, không cần gọi AI (nhanh và miễn phí). Từ khóa cách nhau bằng dấu phẩy, không phân biệt dấu. Dùng <code>{name}</code> để chèn tên khách.</p>
+      <div class="card" id="cardPolicy">
+        <h2>🛡️ Luật nội dung &amp; từ cấm</h2>
+        <p class="hint">Áp dụng cho mọi câu AI viết: trả lời bình luận, kịch bản tự làm mới, kịch bản sản phẩm. <code>{san}</code> = tên sàn đang live.</p>
+        <div class="form-grid">
+          <label>Sàn đang live (cho <code>{san}</code>)<select data-key="live_platform"><option value="tiktok">TikTok</option><option value="shopee">Shopee</option><option value="facebook">Facebook</option></select></label>
+          <label class="full">Nguyên tắc viết kịch bản &amp; điều không được nói (mỗi dòng một điều — AI tránh cả ý tương tự)
+            <textarea data-key="content_rules" rows="3" placeholder="Không so sánh với thương hiệu khác&#10;Không hứa giao hàng trong ngày"></textarea></label>
+          <label class="full">Khi bình luận KHÔNG hỏi về sản phẩm (khen, chê, hỏi về người dẫn...)
+            <textarea data-key="reply_offtopic_guide" rows="2"></textarea></label>
+          <label class="full">Khi KHÔNG có thông tin để trả lời câu hỏi về sản phẩm
+            <textarea data-key="reply_unknown_guide" rows="2"></textarea></label>
+        </div>
+        <h3 class="sub-h">🚫 Bảng từ cấm <span class="hint" id="banCount"></span></h3>
+        <p class="hint">Cột phải quyết định cách xử lý: <b>🔁 Đổi chữ</b> (ghi cụm thay thế — app tự đổi), <b>💡 Gợi ý cho AI</b> (ghi chỉ dẫn bắt đầu bằng "Nêu…", "Mô tả…", "Nói…" — AI tự diễn đạt lại), <b>⛔ Tránh hẳn</b> (để trống — câu nào còn chứa từ này bị bỏ).</p>
+        <div class="inline" style="flex-wrap:wrap;gap:8px;margin-bottom:8px">
+          <button class="btn sm" id="banAdd" type="button">+ Thêm dòng</button>
+          <button class="btn sm ghost" id="banPasteToggle" type="button">📋 Dán bảng</button>
+          <button class="btn sm ghost" id="banSuggest" type="button">↺ Thêm bảng gợi ý</button>
+          <input id="banFind" placeholder="🔍 Tìm trong bảng..." style="flex:1;min-width:160px">
+        </div>
+        <div class="hidden" id="banPasteBox">
+          <textarea id="banPaste" rows="4" placeholder="Mỗi dòng: từ cấm | cách nói tốt hơn (hoặc dán từ Excel: 2 cột cách nhau bằng Tab)"></textarea>
+          <div class="inline" style="margin-top:6px"><button class="btn sm primary" id="banPasteGo" type="button">Thêm vào bảng</button></div>
+        </div>
+        <div class="ban-list" id="banList"></div>
+      </div>
+
       <div class="sub-head"><h2>Quy tắc</h2><button class="btn" id="addRule">+ Thêm quy tắc</button></div>
       <div id="ruleList" class="rows"></div>
 

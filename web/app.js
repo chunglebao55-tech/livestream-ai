@@ -402,6 +402,7 @@ function fillForm() {
   renderRules();
   repList = JSON.parse(JSON.stringify(settings.tts_replacements || []));
   repRender();
+  banRender(settings.banned_terms || []);
 }
 function readForm() {
   const out = {};
@@ -417,6 +418,7 @@ function readForm() {
   out.product_sets = psSets;
   out.product_set_idx = psIdx;
   out.tts_replacements = repList;
+  out.banned_terms = banRead();
   out.general_lines = $("#generalLines").value.split("\n").map((s) => s.trim()).filter(Boolean);
   out.rules = [...$$("#ruleList .row")].map((r) => ({
     keywords: r.querySelector(".r-keys").value.trim(),
@@ -1197,4 +1199,68 @@ $("#repTestBtn").addEventListener("click", async () => {
   if (!t) { toast("Gõ một câu để nghe thử"); return; }
   await save();
   api.test_voice(t);
+});
+
+// ---------- bảng từ cấm ----------
+const BAN_KIND = { replace: "🔁 Đổi chữ", hint: "💡 Gợi ý cho AI", avoid: "⛔ Tránh hẳn" };
+const BAN_HINT = ["nêu", "mô tả", "nói", "dùng", "giải thích", "nhấn mạnh", "chỉ nói", "chỉ nêu", "tránh", "kể", "so sánh", "hướng dẫn", "gợi ý", "thay bằng cách", "diễn đạt"];
+const BAN_AVOID = ["", "không nên sử dụng", "không dùng", "không được dùng", "cấm", "tránh hẳn", "-", "x"];
+function banKind(better) {  // giống app/policy.py classify()
+  const b = (better || "").trim().toLowerCase().replace(/\.$/, "");
+  if (BAN_AVOID.includes(b)) return "avoid";
+  if (BAN_HINT.some((h) => b.startsWith(h))) return "hint";
+  return "replace";
+}
+function banRowEl(r = {}) {
+  const row = document.createElement("div");
+  row.className = "ban-row";
+  row.innerHTML = `<input class="b-term" placeholder="Từ cấm, vd: rẻ nhất" value="${esc(r.term || "")}">
+    <input class="b-better" placeholder="Cách nói tốt hơn / chỉ dẫn cho AI / để trống = tránh hẳn" value="${esc(r.better || "")}">
+    <span class="ban-kind"></span><button class="del" type="button" title="Xóa dòng">✕</button>`;
+  const kind = () => { const k = banKind(row.querySelector(".b-better").value); const el = row.querySelector(".ban-kind"); el.textContent = BAN_KIND[k]; el.className = "ban-kind k-" + k; };
+  row.querySelector(".b-better").addEventListener("input", kind);
+  row.querySelector(".del").onclick = () => { row.remove(); banCount(); };
+  kind();
+  return row;
+}
+function banRender(rows) {
+  const list = $("#banList");
+  list.innerHTML = "";
+  rows.forEach((r) => list.appendChild(banRowEl(r)));
+  banCount();
+}
+function banRead() {
+  return [...$$("#banList .ban-row")].map((r) => ({ term: r.querySelector(".b-term").value.trim(), better: r.querySelector(".b-better").value.trim() }))
+    .filter((x) => x.term);
+}
+function banCount() { $("#banCount").textContent = `· ${banRead().length} từ cấm`; }
+function banMerge(add) {
+  const cur = banRead();
+  const have = new Set(cur.map((x) => x.term.toLowerCase()));
+  let n = 0;
+  for (const r of add) if (r.term && !have.has(r.term.toLowerCase())) { cur.push(r); have.add(r.term.toLowerCase()); n++; }
+  banRender(cur);
+  return n;
+}
+$("#banAdd").addEventListener("click", () => { const el = banRowEl(); $("#banList").prepend(el); el.querySelector(".b-term").focus(); });
+$("#banPasteToggle").addEventListener("click", () => $("#banPasteBox").classList.toggle("hidden"));
+$("#banPasteGo").addEventListener("click", async () => {
+  const rows = $("#banPaste").value.split("\n").map((l) => l.split(/\t|\|/)).map((p) => ({ term: (p[0] || "").trim(), better: (p[1] || "").trim() })).filter((x) => x.term);
+  const n = banMerge(rows);
+  $("#banPaste").value = "";
+  $("#banPasteBox").classList.add("hidden");
+  await save();
+  toast(`Đã thêm ${n} dòng`);
+});
+$("#banSuggest").addEventListener("click", async () => {
+  const n = banMerge(await api.policy_suggestions());
+  await save();
+  toast(n ? `Đã thêm ${n} dòng gợi ý` : "Bảng đã có đủ các dòng gợi ý");
+});
+$("#banFind").addEventListener("input", (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  $$("#banList .ban-row").forEach((r) => {
+    const txt = (r.querySelector(".b-term").value + " " + r.querySelector(".b-better").value).toLowerCase();
+    r.style.display = !q || txt.includes(q) ? "" : "none";
+  });
 });

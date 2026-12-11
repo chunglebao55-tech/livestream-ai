@@ -109,6 +109,14 @@ class Api:
         return st
 
     # ---------- bảng "trước khi live" ----------
+    def policy_suggestions(self):
+        from app.policy import SUGGESTED
+        return [{"term": t, "better": b} for t, b in SUGGESTED]
+
+    def policy_classify(self, rows: list):
+        from app.policy import classify
+        return [classify(str((r or {}).get("better") or "")) for r in rows or []]
+
     def readiness(self):
         """Từng việc cần xong trước khi live: trạng thái thật + nút sửa nhanh (action) hoặc trang cần mở (goto)."""
         e, s = self._engine, self._settings.all()

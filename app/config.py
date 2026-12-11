@@ -62,6 +62,12 @@ DEFAULT_SETTINGS: dict = {
     "voice2": "",  # giọng người phụ live (Live đôi)
     # Từ thay thế trước khi đọc: [{from, to, note, on}] — sửa cách đọc, né từ bị sàn hạn chế
     "tts_replacements": [],
+    # Luật nội dung (app/policy.py)
+    "live_platform": "tiktok",  # tiktok | shopee | facebook — tên sàn cho biến {san}
+    "banned_terms": [],  # [{term, better}] — loại tự suy: đổi chữ / gợi ý cho AI / tránh hẳn
+    "content_rules": "",  # nguyên tắc viết kịch bản & điều không được nói (mỗi dòng một điều)
+    "reply_offtopic_guide": "Đáp vui vẻ, ngắn gọn, cảm ơn khách rồi mời xem sản phẩm đang giới thiệu.",
+    "reply_unknown_guide": "Mời khách nhắn tin cho shop hoặc bấm vào giỏ hàng để xem chi tiết; hỏi giá thì mời bấm giỏ hàng.",
     "rate": 0,  # phần trăm, -50..+50
     "volume": 100,
     "read_comment_before_reply": False,

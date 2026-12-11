@@ -39,6 +39,7 @@ def effective_provider(s: dict) -> str:
 
 
 def build_system_prompt(s: dict) -> str:
+    from .policy import prompt_rules, reply_rules
     lines = [s.get("persona") or ""]
     if s.get("shop_name"):
         lines.append(f"Tên shop: {s['shop_name']}.")
@@ -56,6 +57,9 @@ def build_system_prompt(s: dict) -> str:
             if p.get("desc"):
                 line += f" | {p['desc']}"
             lines.append(line)
+    rules = prompt_rules(s)
+    if rules:
+        lines.append(rules)
     lang = ("bằng đúng ngôn ngữ mà khách dùng trong bình luận (khách viết tiếng Anh thì trả lời tiếng Anh, "
             "tiếng Việt thì tiếng Việt...)") if s.get("reply_language") == "auto" else "bằng tiếng Việt"
     lines.append(
@@ -65,7 +69,8 @@ def build_system_prompt(s: dict) -> str:
         "- Không dùng markdown, emoji, ký hiệu đặc biệt, danh sách hay đường link.\n"
         "- Gọi tên người bình luận khi phù hợp.\n"
         "- Chỉ dùng thông tin sản phẩm và shop ở trên. Nếu không biết, mời khách nhắn tin cho shop hoặc chờ người dẫn trả lời; không bịa giá, chính sách hay thông số.\n"
-        "- Nếu bình luận là spam, xúc phạm hoặc không cần trả lời, chỉ trả về đúng chữ SKIP."
+        "- Nếu bình luận là spam, xúc phạm hoặc không cần trả lời, chỉ trả về đúng chữ SKIP.\n"
+        + reply_rules(s)
     )
     return "\n".join(x for x in lines if x)
 
@@ -236,7 +241,8 @@ class AIResponder:
         text = await self._complete(s, build_system_prompt(s), user_text, effort=s.get("effort") or "low")
         if not text or text.upper().startswith("SKIP"):
             return None
-        return text
+        from .policy import clean_text
+        return clean_text(s, text)
 
     async def _ask_json(self, s: dict, prompt: str, schema: dict, system: str | None = None) -> dict | None:
         text = await self._complete(s, system or build_system_prompt(s), prompt, schema=schema, effort="medium")
@@ -365,6 +371,8 @@ class AIResponder:
             m = re.match(r"^\s*([ABab])\s*[:：\-–]\s*(.*)$", ln)
             if m:
                 who, ln = m.group(1).upper(), m.group(2).strip()
+            from .policy import clean_text
+            ln = clean_text(s, ln) or ""
             if len(ln) > 2:
                 out.append((who if duo else "A", ln))
         return out
@@ -379,7 +387,8 @@ class AIResponder:
         )
         if not text:
             return []
-        lines = [ln.strip().lstrip("-•*0123456789.) ").strip() for ln in text.splitlines()]
+        from .policy import clean_text
+        lines = [clean_text(s, ln.strip().lstrip("-•*0123456789.) ").strip()) for ln in text.splitlines()]
         return [ln for ln in lines if ln]
 
 

@@ -364,3 +364,12 @@ main > .page { flex: 1; min-height: 0; height: auto; }
 .ps-bar select { min-width: 180px; }
 .ps-bar #psName { width: 220px; }
 @media (max-width: 800px) { .rep-add { grid-template-columns: 1fr; } .rep-row { grid-template-columns: 1fr auto auto; } .rep-row .rep-arrow, .rep-row .rep-note { display: none; } }
+
+/* ---------- bảng từ cấm ---------- */
+.ban-list { display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow-y: auto; }
+.ban-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 118px auto; gap: 8px; align-items: center; }
+.ban-kind { font-size: 12px; padding: 3px 8px; border-radius: 999px; text-align: center; border: 1px solid var(--border); white-space: nowrap; }
+.ban-kind.k-replace { color: var(--accent2); border-color: #25f4ee55; }
+.ban-kind.k-hint { color: var(--warn); border-color: #f5a62355; }
+.ban-kind.k-avoid { color: var(--err); border-color: #ff547055; }
+@media (max-width: 800px) { .ban-row { grid-template-columns: 1fr 1fr; } }
