@@ -29,6 +29,9 @@ URLS = [  # (url, đường dẫn đích tương đối với thư mục MuseTal
      "musetalk/utils/face_detection/detection/sfd/s3fd.pth"),
     ("https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
      "models/mediapipe/face_landmarker.task"),
+    # làm nét miệng (Real-ESRGAN bản nhỏ gọn, BSD-3-Clause, ~5MB)
+    ("https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth",
+     "models/realesrgan/realesr-general-x4v3.pth"),
 ]
 
 

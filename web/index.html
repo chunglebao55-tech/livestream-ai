@@ -406,6 +406,12 @@
         <div class="form-grid">
           <label class="switch-row"><input type="checkbox" data-key="avatar_real_enabled"> Dùng avatar người thật khi nói</label>
           <label>Video mẫu của người dẫn<span class="inline"><input data-key="avatar_real_video" placeholder="1–3 phút, nhìn thẳng, có lúc ngậm miệng"><button class="btn sm pickFile" data-target="avatar_real_video" data-kind="video" type="button">📁</button></span></label>
+          <label>Độ nét miệng
+            <select data-key="avatar_sharp">
+              <option value="1">Nét nhất (khuyên dùng)</option>
+              <option value="0.5">Vừa (nhanh hơn chút)</option>
+              <option value="0">Tắt (nhanh nhất, miệng mềm hơn)</option>
+            </select></label>
           <label>Mô hình đã train riêng (không bắt buộc)<span class="inline"><input data-key="avatar_real_unet" placeholder="trống = mô hình gốc"><button class="btn sm pickFile" data-target="avatar_real_unet" data-kind="model" type="button">📁</button></span></label>
         </div>
         <div class="inline" style="margin-top:10px">

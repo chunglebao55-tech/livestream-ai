@@ -102,6 +102,7 @@ class AvatarReal:
                    "--device-main", s.get("output_main") or "", "--device-monitor", s.get("output_monitor") or ""]
             if s.get("avatar_real_unet"):
                 cmd += ["--unet", s["avatar_real_unet"]]
+            cmd += ["--sharp", str(float(s.get("avatar_sharp", 1.0)))]
             logf = open(config_dir() / "avatar_service.log", "a", encoding="utf-8")
             flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
             env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")

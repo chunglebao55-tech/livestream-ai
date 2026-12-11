@@ -163,15 +163,19 @@ class AudioPlayer:
 
 
 class AvatarService:
-    def __init__(self, video: str, unet: str | None, port: int, batch: int = 8, vcam: bool = True, log=print):
+    def __init__(self, video: str, unet: str | None, port: int, batch: int = 8, vcam: bool = True, log=print,
+                 sharp: float = 1.0):
         self.log = log
         self.r = Renderer(unet, batch_size=batch, log=log)
+        self.r.sharp = max(0.0, min(1.0, float(sharp)))
         self.av = self.r.avatar(video)
         self.comp = Compositor(self.av)
         self.n_src = self.av.n
         self.h, self.w = int(self.av.shape[0]), int(self.av.shape[1])
         self.idle_jpg = self._load_idle()
         tag = f"{Path(unet).stem}_{Path(unet).stat().st_size}_{int(Path(unet).stat().st_mtime)}" if unet else "base"
+        if self.r.sharp > 0:  # clip làm nét để riêng: không phát lẫn clip cũ mờ hơn
+            tag += f"_sharp{self.r.sharp:g}"
         self.cache_dir = avatar_home() / "cache" / f"{self.av.dir.name}_{tag}"
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.idle_gen = self._idle_generated()
@@ -638,6 +642,7 @@ def main(argv=None):
     ap.add_argument("--unet")
     ap.add_argument("--port", type=int, default=17891)
     ap.add_argument("--batch", type=int, default=8)
+    ap.add_argument("--sharp", type=float, default=1.0, help="làm nét miệng Real-ESRGAN (0 = tắt, 0..1)")
     ap.add_argument("--no-vcam", action="store_true")
     ap.add_argument("--device-main", default="")
     ap.add_argument("--device-monitor", default="")
@@ -646,7 +651,7 @@ def main(argv=None):
     if args.parent_pid:
         watch_parent(args.parent_pid)
     svc = AvatarService(str(Path(args.video).resolve()), str(Path(args.unet).resolve()) if args.unet else None,
-                        args.port, batch=args.batch, vcam=not args.no_vcam, log=lambda m: print(m, flush=True))
+                        args.port, batch=args.batch, vcam=not args.no_vcam, log=lambda m: print(m, flush=True), sharp=args.sharp)
     svc.audio.devices = {"main": args.device_main, "monitor": args.device_monitor}
     svc.serve()
 

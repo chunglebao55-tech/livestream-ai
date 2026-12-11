@@ -482,6 +482,8 @@ class Renderer:
         self.whisper.requires_grad_(False)
         self._fp = None
         self.batch = batch_size
+        self.sharp = 0.0  # 0 = tắt; 0..1 = độ làm nét miệng (Real-ESRGAN, xem sharpen.py)
+        self._sr = None
         if self.device.type == "cuda":
             torch.cuda.empty_cache()
             log(f"VRAM đang dùng: {torch.cuda.memory_allocated() / 2**30:.2f} GB")
@@ -541,9 +543,30 @@ class Renderer:
                 Q = P.clone()
                 Q[1:-1] = a * P[:-2] + (1 - 2 * a) * P[1:-1] + a * P[2:]
                 P = Q
+            sr = self._sharpener(avatar) if self.sharp > 0 else None
             for s in range(0, n, self.batch):  # VAE chậm hơn: giải mã theo lô
-                for f in self.vae.decode_latents(P[s:s + self.batch]):
-                    yield f
+                img = self._decode(P[s:s + self.batch])  # RGB 0..1 trong card
+                if sr is not None:  # làm nét ngay trong card, xuất thẳng cỡ mặt thật (khỏi phóng 256 -> 500px)
+                    img = sr(img)
+                arr = (img.float().permute(0, 2, 3, 1).cpu().numpy() * 255).round().astype(np.uint8)[..., ::-1]
+                for f in arr:
+                    yield np.ascontiguousarray(f)
+
+    def _decode(self, latents):
+        """Latent -> ảnh RGB 0..1, vẫn trong card. (Đã thử chỉ giải mã nửa dưới: nhanh hơn 13% nhưng nửa trên AI vẽ
+        lệch ảnh gốc ~9/255 ở video thật -> lộ vùng má/mũi; giữ giải mã đầy đủ cho nét và khớp.)"""
+        img = self.vae.vae.decode((latents / self.vae.scaling_factor).to(self.vae.vae.dtype)).sample
+        return (img / 2 + 0.5).clamp(0, 1)
+
+    def _sharpener(self, avatar):
+        """Bộ làm nét, cỡ ra = cỡ mặt lớn nhất của video (làm tròn 32, 256..1024)."""
+        boxes = np.asarray(avatar.boxes, np.float32)
+        size = int(np.ceil(max((boxes[:, 2] - boxes[:, 0]).max(), (boxes[:, 3] - boxes[:, 1]).max()) / 32) * 32)
+        size = max(256, min(1024, size))
+        if self._sr is None or self._sr.out != size or abs(self._sr.strength - self.sharp) > 1e-6:
+            from .sharpen import Sharpener
+            self._sr = Sharpener(musetalk_dir(), self.device, self.dtype, strength=self.sharp, out=size)
+        return self._sr
 
     @staticmethod
     def silence_gate(audio_path: str, n: int, fps: float = 25, min_sil: float = 0.32, ramp: int = 3) -> np.ndarray:
@@ -639,6 +662,7 @@ def main(argv=None):
     ap.add_argument("--no-gate", action="store_true", help="không trả khung thật khi im lặng")
     ap.add_argument("--fp32", action="store_true")
     ap.add_argument("--batch", type=int, default=8)
+    ap.add_argument("--sharp", type=float, default=0.0, help="làm nét miệng bằng Real-ESRGAN (0 = tắt, 0..1)")
     ap.add_argument("--bench", action="store_true", help="chỉ đo tốc độ từng khâu")
     args = ap.parse_args(argv)
     if args.bench:
@@ -648,6 +672,7 @@ def main(argv=None):
     paths = {k: str(Path(getattr(args, k)).resolve()) for k in ("video", "audio", "out")}
     unet = str(Path(args.unet).resolve()) if args.unet else None
     r = Renderer(unet, fp16=not args.fp32, batch_size=args.batch)
+    r.sharp = args.sharp
     r.render(paths["video"], paths["audio"], paths["out"], mode=args.blend, grain=args.grain, light=args.light,
              temporal=args.temporal, gate=not args.no_gate)
 
