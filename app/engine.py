@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import sys
 import os
 import re
 import threading
@@ -36,6 +37,9 @@ def _fold(text: str) -> str:
     """Lowercase and strip Vietnamese accents for loose keyword matching."""
     text = unicodedata.normalize("NFD", text.lower()).replace("đ", "d")
     return "".join(c for c in text if unicodedata.category(c) != "Mn")
+
+
+STUDIO = "TikTok LIVE Studio"
 
 
 @dataclass
@@ -189,6 +193,8 @@ class Engine:
         self.loop.create_task(self._auto_loop())
         self.loop.create_task(self._warmup())
         self.loop.create_task(self._captcha_watch())
+        if sys.platform == "win32":
+            self.loop.create_task(self._studio_watch())
         self._started.set()
         self.loop.run_forever()
 
@@ -296,19 +302,25 @@ class Engine:
                     self._captcha_alert(res.get("host") or "trang live", res.get("tab", ""))
         asyncio.ensure_future(run(), loop=self.loop)
 
-    def _captcha_alert(self, host: str, tab_id: str = "") -> None:
+    def _captcha_alert(self, host: str, tab_id: str = "", front=None, detail: str = "") -> None:
         last = getattr(self, "_captcha_at", {})
         if time.monotonic() - last.get(host, -1e9) < 60:
             return
         last[host] = time.monotonic()
         self._captcha_at = last
         self.captcha_hosts = getattr(self, "captcha_hosts", set()) | {host}
-        msg = f"{host} đang yêu cầu xác minh (captcha). Hãy giải trên cửa sổ trình duyệt của app — live vẫn chạy tiếp."
+        msg = detail or f"{host} đang yêu cầu xác minh (captcha). Hãy giải trên cửa sổ trình duyệt của app — live vẫn chạy tiếp."
         self.log(f"⚠ {msg}", "warn")
         self.emit("alert", {"kind": "captcha", "host": host, "message": msg})
         s = self.settings.all()
-        if tab_id and s.get("captcha_front", True):
-            asyncio.ensure_future(self.web.bring_front(tab_id), loop=self.loop)
+        if s.get("captcha_front", True):
+            if front is not None:
+                try:
+                    front()
+                except Exception:  # noqa: BLE001
+                    pass
+            elif tab_id:
+                asyncio.ensure_future(self.web.bring_front(tab_id), loop=self.loop)
         self._notify_phone(s, f"⚠ Livestream AI: {msg}")
 
     def _notify_phone(self, s: dict, text: str) -> None:
@@ -327,6 +339,51 @@ class Engine:
                 self.log(f"Gửi Telegram lỗi: {exc}", "warn")
         asyncio.ensure_future(run(), loop=self.loop)
 
+    async def _studio_watch(self) -> None:
+        """Theo dõi cửa sổ TikTok LIVE Studio (2 giây/lần): hiện cửa sổ xác minh -> kêu, đưa lên trên, báo điện thoại."""
+        from . import studio_watch as sw
+        w = sw.StudioWatcher()
+        self.studio_watcher = w
+        active: dict[int, dict] = {}
+        while True:
+            await asyncio.sleep(2)
+            try:
+                if not self.settings.get("studio_watch", True):
+                    continue
+                running, sus = await asyncio.to_thread(w.poll)
+                self.studio_running = running
+                cur = {x["hwnd"]: x for x in sus}
+                for hwnd, x in cur.items():
+                    if hwnd in active:
+                        continue
+                    active[hwnd] = x
+                    what = f"cửa sổ xác minh “{x['title']}”" if x["why"] == "title" else \
+                        f"một hộp thoại mới{(' “' + x['title'] + '”') if x['title'] else ''} (có thể là captcha)"
+                    getattr(self, "_captcha_at", {}).pop(STUDIO, None)
+                    self._captcha_alert(STUDIO, front=lambda h=hwnd: sw.raise_window(h),
+                                        detail=f"TikTok LIVE Studio vừa hiện {what}. Hãy giải trên LIVE Studio — "
+                                               "app vẫn chạy live.")
+                if active and not cur:
+                    active.clear()
+                    if STUDIO in getattr(self, "captcha_hosts", set()):
+                        self.captcha_hosts.discard(STUDIO)
+                        self.log("✓ TikTok LIVE Studio: cửa sổ xác minh đã đóng, chạy tiếp bình thường.", "success")
+                        self.emit("alert", {"kind": "captcha_ok", "host": STUDIO, "message": "LIVE Studio đã qua xác minh."})
+                else:
+                    for h in [h for h in active if h not in cur]:
+                        active.pop(h)
+            except Exception:  # noqa: BLE001
+                pass
+
+    def studio_ignore(self) -> None:
+        """Hộp thoại vừa báo không phải captcha -> bỏ qua."""
+        w = getattr(self, "studio_watcher", None)
+        if not w:
+            return
+        from . import studio_watch as sw
+        for x in sw.studio_windows():
+            w.ignore(x["hwnd"])
+
     def test_phone(self) -> None:
         self._notify_phone(self.settings.all(), "✅ Livestream AI: báo về điện thoại đã hoạt động.")
 
@@ -339,7 +396,7 @@ class Engine:
                 hits = await self.web.captcha_tabs()
                 for h in hits:
                     self._captcha_alert(h["host"], h["id"])
-                now_hosts = {h["host"] for h in hits}
+                now_hosts = {h["host"] for h in hits} | {STUDIO}  # LIVE Studio do vòng _studio_watch tự xóa
                 for host in list(getattr(self, "captcha_hosts", set()) - now_hosts):  # đã giải xong
                     self.captcha_hosts.discard(host)
                     getattr(self, "_captcha_at", {}).pop(host, None)

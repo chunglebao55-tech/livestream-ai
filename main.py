@@ -740,6 +740,21 @@ class Api:
             return {"ok": False, "error": "Không thấy sản phẩm nào trên trang này."}
         return {"ok": True, "products": items}
 
+    def studio_open(self):
+        from app import studio_watch
+        try:
+            return studio_watch.launch()
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}
+
+    def studio_status(self):
+        from app import studio_watch
+        return {"installed": bool(studio_watch.find_launcher()), "running": bool(getattr(self._engine, "studio_running", False))}
+
+    def studio_ignore(self):
+        self._engine.studio_ignore()
+        return {"ok": True}
+
     def test_phone(self):
         self._engine.test_phone()
         return {"ok": True}

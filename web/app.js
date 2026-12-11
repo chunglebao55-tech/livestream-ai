@@ -1749,3 +1749,23 @@ $("#avList").addEventListener("click", async (e) => {
 });
 $("#avPick").addEventListener("click", async () => { const r = await api.pick_file("video"); if (r && r.value) $("#avNew").value = r.value; });
 setTimeout(() => { try { avRender(); } catch (e) { /* chưa sẵn sàng */ } }, 800);
+
+// ---------- TikTok LIVE Studio ----------
+async function studioRefresh() {
+  try {
+    const st = await api.studio_status();
+    $("#studioState").textContent = !st.installed ? "Chưa thấy LIVE Studio trên máy" : st.running ? "● LIVE Studio đang mở" : "LIVE Studio chưa mở";
+  } catch (e) { /* bỏ qua */ }
+}
+$("#studioOpen").addEventListener("click", async () => {
+  const r = await api.studio_open();
+  toast(!r.ok ? r.error : r.already ? "LIVE Studio đang mở sẵn" : "Đang mở TikTok LIVE Studio…");
+  setTimeout(studioRefresh, 4000);
+});
+$("#captchaNot").addEventListener("click", async () => {
+  await api.studio_ignore();
+  captchaHosts.delete("TikTok LIVE Studio"); renderCaptcha();
+  toast("Đã bỏ qua hộp thoại này");
+});
+setInterval(studioRefresh, 15000);
+setTimeout(studioRefresh, 1500);
