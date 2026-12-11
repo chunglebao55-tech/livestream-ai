@@ -461,3 +461,21 @@ details.seg-row > summary::-webkit-details-marker { display: none; }
 .lc-live { width: 100%; }
 .login-card label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
 .login-card input, .login-card select { width: 100%; }
+
+/* ---------- thanh bên theo nhóm ---------- */
+.sidebar { overflow-y: auto; }
+.nav-groups { gap: 10px; }
+.nav-group { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+.nav-title { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 6px 8px 4px; }
+.nav-group .nav-item { padding: 8px 10px; }
+.nav-group .nav-item.active { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 22%, transparent), transparent); box-shadow: inset 2px 0 0 var(--accent); }
+.nav-txt { flex: 1; min-width: 0; }
+.nav-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: transparent; }
+.nav-dot.ok { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+.nav-dot.warn, .nav-dot.run { background: var(--warn); }
+.nav-dot.bad { background: var(--danger, #ff5a4f); }
+.sb-theme { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 13px; }
+.sb-theme select { flex: 1; padding: 5px 8px; }
+.brand { padding-bottom: 14px; }
+.sb-theme select { background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; }
+.lbl-row { display: block; }

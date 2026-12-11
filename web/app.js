@@ -1,4 +1,23 @@
 "use strict";
+// ---------- thanh bên theo nhóm: đưa từng thẻ về trang của nó ----------
+(function arrangePages() {
+  const byH2 = (p) => [...document.querySelectorAll(".card")].find((c) => ((c.querySelector("h2") || {}).textContent || "").trim().startsWith(p));
+  const plan = {
+    voice: ["#cardVoice", "#cardClone", "#cardOutput"],
+    program: [() => byH2("Live tự động"), "#cardProgram"],
+    avatar: ["#cardAvatarReal", () => byH2("Overlay hiển thị")],
+    ai: ["#cardAI"],
+    policy: ["#cardPolicy"],
+    license: [() => byH2("Bản quyền")],
+  };
+  for (const [pg, items] of Object.entries(plan)) {
+    const sec = document.getElementById("page-" + pg);
+    for (const it of items) {
+      const el = typeof it === "function" ? it() : document.querySelector(it);
+      if (el && sec) sec.appendChild(el);
+    }
+  }
+})();
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
@@ -48,8 +67,9 @@ function goPage(name) {
 $$(".nav-item").forEach((b) => b.addEventListener("click", () => goPage(b.dataset.page)));
 function goTarget(t) {
   const [pg, id] = String(t).split("#");
-  goPage(pg);
   const el = id && document.getElementById(id);
+  const home = el && el.closest(".page");  // thẻ đã chuyển sang trang khác -> mở đúng trang chứa nó
+  goPage(home ? home.id.replace("page-", "") : pg);
   if (el) {
     el.scrollIntoView({ behavior: "smooth", block: "start" });
     el.classList.add("flash");
@@ -286,7 +306,7 @@ function setAuto(on) {
 function setPinned(d) {
   pinState = d.name ? d : null;
   if (!pinState) {
-    $("#pinName").textContent = "Chưa có sản phẩm. Thêm ở mục Kịch bản bán hàng.";
+    $("#pinName").textContent = "Chưa có sản phẩm. Thêm ở mục Sản phẩm.";
     $("#pinPos").textContent = "";
     $("#pinTimer").textContent = "";
     markPinnedRow(-1);
@@ -1157,7 +1177,8 @@ function renderServices(list) {
 }
 async function rdPoll() {
   clearTimeout(rdTimer);
-  if (!rdBusy && !document.hidden && $("#page-live").classList.contains("active")) {
+  rdPoll.n = (rdPoll.n || 0) + 1;  // trang khác: vẫn cập nhật chấm trạng thái trên thanh bên, thưa hơn
+  if (!rdBusy && !document.hidden && ($("#page-live").classList.contains("active") || rdPoll.n % 4 === 1)) {
     rdBusy = true;
     try { renderReady(await api.readiness()); } catch (e) { /* bỏ qua */ }
     rdBusy = false;
@@ -1862,3 +1883,32 @@ $$(".nav-item").forEach((b) => b.addEventListener("click", () => {
   if (!i || Date.now() / 1000 - i.at > 600) loginCheck(curPlat());  // tự kiểm tra sàn đang chọn (tối đa 10 phút/lần)
 }));
 setTimeout(() => { try { loginRender(); } catch (e) { /* chưa sẵn sàng */ } }, 900);
+
+// ---------- chấm trạng thái trên thanh bên ----------
+function navDots(r) {
+  const st = {};
+  (r && r.items || []).forEach((i) => (st[i.id] = i.state));
+  const li = ((settings && settings.login_info) || {})[curPlat()];
+  st.login = li ? (li.logged ? "ok" : "bad") : "warn";
+  $$(".nav-dot").forEach((d) => {
+    const v = st[d.dataset.dot];
+    d.className = "nav-dot" + (v ? " " + v : "");
+    d.title = { ok: "Xong", warn: "Cần kiểm tra", bad: "Chưa xong", run: "Đang chạy", off: "Đang tắt" }[v] || "";
+  });
+}
+const _renderReady = renderReady;
+renderReady = function (r) { _renderReady(r); navDots(r); };
+
+// ---------- nhãn có số (vd "Tốc độ (0%)") không bị gãy thành nhiều dòng ----------
+(function joinLabelText() {
+  const isField = (n) => n.nodeType === 1 && (n.matches("input,select,textarea,div,.inline,button") || n.classList.contains("hint"));
+  document.querySelectorAll("label").forEach((lb) => {
+    const head = [];
+    for (const n of lb.childNodes) { if (isField(n)) break; head.push(n); }
+    if (head.length < 2 || !head.some((n) => n.nodeType === 1)) return;
+    const wrap = document.createElement("span");
+    wrap.className = "lbl-row";
+    lb.insertBefore(wrap, head[0]);
+    head.forEach((n) => wrap.appendChild(n));
+  });
+})();

@@ -16,15 +16,31 @@
         <div class="brand-ver" id="version">v1.0.0</div>
       </div>
     </div>
-    <nav>
-      <button class="nav-item active" data-page="live"><span class="ico">●</span>Livestream</button>
-      <button class="nav-item" data-page="login"><span class="ico">🔑</span>Đăng nhập</button>
-      <button class="nav-item" data-page="sources"><span class="ico">📡</span>Nguồn bình luận</button>
-      <button class="nav-item" data-page="script"><span class="ico">▤</span>Kịch bản bán hàng</button>
-      <button class="nav-item" data-page="rules"><span class="ico">⚡</span>Trả lời nhanh</button>
-      <button class="nav-item" data-page="settings"><span class="ico">⚙</span>Cài đặt</button>
+    <nav class="nav-groups">
+      <div class="nav-group">
+        <div class="nav-title">1 · Chuẩn bị</div>
+        <button class="nav-item" data-page="login"><span class="ico">🔑</span><span class="nav-txt">Đăng nhập</span><span class="nav-dot" data-dot="login"></span></button>
+        <button class="nav-item" data-page="script"><span class="ico">🛍️</span><span class="nav-txt">Sản phẩm</span><span class="nav-dot" data-dot="products"></span></button>
+        <button class="nav-item" data-page="voice"><span class="ico">🎙️</span><span class="nav-txt">Giọng nói</span><span class="nav-dot" data-dot="voice"></span></button>
+        <button class="nav-item" data-page="program"><span class="ico">🎬</span><span class="nav-txt">Kịch bản &amp; Audio</span><span class="nav-dot" data-dot="program"></span></button>
+        <button class="nav-item" data-page="avatar"><span class="ico">🧑‍🎤</span><span class="nav-txt">Avatar &amp; Overlay</span><span class="nav-dot" data-dot="avatar"></span></button>
+      </div>
+      <div class="nav-group">
+        <div class="nav-title">2 · Phát live</div>
+        <button class="nav-item active" data-page="live"><span class="ico">📺</span><span class="nav-txt">Bảng live</span><span class="nav-dot" data-dot="live"></span></button>
+        <button class="nav-item" data-page="sources"><span class="ico">📡</span><span class="nav-txt">Kết nối live</span><span class="nav-dot" data-dot="source"></span></button>
+        <button class="nav-item" data-page="rules"><span class="ico">💬</span><span class="nav-txt">Bình luận</span></button>
+      </div>
+      <div class="nav-group">
+        <div class="nav-title">3 · Nâng cao</div>
+        <button class="nav-item" data-page="ai"><span class="ico">🧠</span><span class="nav-txt">Cấu hình AI</span><span class="nav-dot" data-dot="ai"></span></button>
+        <button class="nav-item" data-page="settings"><span class="ico">⚙️</span><span class="nav-txt">Cài đặt</span></button>
+        <button class="nav-item" data-page="policy"><span class="ico">📜</span><span class="nav-txt">Quy định</span></button>
+        <button class="nav-item" data-page="license"><span class="ico">🔐</span><span class="nav-txt">Bản quyền</span></button>
+      </div>
     </nav>
     <div class="sidebar-foot">
+      <label class="sb-theme">🎨<select data-key="ui_theme"><option value="dark">Giao diện tối</option><option value="light">Giao diện sáng</option></select></label>
       <div class="trial-pill hidden" id="trialPill" data-goto="settings"></div>
       <div class="status-pill" id="statusPill"><span class="dot"></span><span id="statusText">Chưa kết nối</span></div>
     </div>
@@ -82,7 +98,7 @@
           <button class="btn ghost sm" id="pinPrev" title="Sản phẩm trước">◀</button>
           <div class="pin-info">
             <div class="pin-label">Đang ghim <span id="pinPos"></span></div>
-            <div class="pin-name" id="pinName">Chưa có sản phẩm. Thêm ở mục Kịch bản bán hàng.</div>
+            <div class="pin-name" id="pinName">Chưa có sản phẩm. Thêm ở mục Sản phẩm.</div>
           </div>
           <div class="pin-timer" id="pinTimer" title="Thời gian còn lại trước khi chuyển sản phẩm"></div>
           <button class="btn ghost sm" id="pinNext" title="Sản phẩm tiếp theo">▶</button>
@@ -196,12 +212,12 @@
     </section>
 
     <section class="page" id="page-sources">
-      <header class="page-head"><h1>Nguồn bình luận</h1></header>
-      <p class="hint">Mỗi lần chỉ live <b>một sàn</b>. Đang chọn: <b id="platNow">TikTok</b> — đổi ở ô <b>Sàn đang live</b> trên trang Livestream. Trang này chỉ hiện phần dùng cho sàn đó; kết nối sàn này sẽ tự ngắt sàn khác.</p>
+      <header class="page-head"><h1>Kết nối live</h1></header>
+      <p class="hint">Mỗi lần chỉ live <b>một sàn</b>. Đang chọn: <b id="platNow">TikTok</b> — đổi ở ô <b>Sàn đang live</b> trên trang Bảng live. Trang này chỉ hiện phần dùng cho sàn đó; kết nối sàn này sẽ tự ngắt sàn khác.</p>
 
       <div class="card" data-plat="tiktok">
         <h2><span class="dot-status" data-src-dot="tiktok"></span>TikTok LIVE</h2>
-        <p class="hint">Nhập tên tài khoản đang live ở thanh trên cùng màn hình <b>Livestream</b> rồi bấm Kết nối. Không cần đăng nhập.</p>
+        <p class="hint">Nhập tên tài khoản đang live ở thanh trên cùng màn hình <b>Bảng live</b> rồi bấm Kết nối. Không cần đăng nhập.</p>
       </div>
 
       <div class="card" data-plat="facebook">
@@ -270,7 +286,7 @@
 
     <!-- SCRIPT -->
     <section class="page" id="page-script">
-      <header class="page-head"><h1>Kịch bản bán hàng</h1><button class="btn primary save-btn">Lưu</button></header>
+      <header class="page-head"><h1>Sản phẩm</h1><button class="btn primary save-btn">Lưu</button></header>
       <div class="form-grid">
         <label>Tên shop<input data-key="shop_name" placeholder="VD: Shop Thời Trang Mai"></label>
         <label>Người dẫn live<input data-key="host_name" placeholder="VD: Chị Mai"></label>
@@ -295,7 +311,7 @@
           <label class="full">Hoặc dán mô tả / ghi chú thêm (không bắt buộc)<textarea id="plText" rows="3" placeholder="Dán tên, giá, mô tả sản phẩm nếu trang cần đăng nhập"></textarea></label>
         </div>
         <div class="inline" style="margin-top:10px"><button class="btn primary" id="plGo" type="button">✨ AI đọc và thêm sản phẩm</button>
-          <span class="hint" style="align-self:center">Trang cần đăng nhập (Shopee): mở Trình duyệt của app ở mục Nguồn bình luận, đăng nhập trước.</span></div>
+          <span class="hint" style="align-self:center">Trang cần đăng nhập (Shopee): mở Trình duyệt của app ở mục Kết nối live, đăng nhập trước.</span></div>
       </div>
       <p class="hint">Mỗi dòng trong ô kịch bản là một câu. Khi live tự động, app đọc lần lượt các câu của sản phẩm đang ghim. Dùng <code>{name}</code>, <code>{price}</code> để chèn tên, giá.</p>
       <div id="productList" class="rows"></div>
@@ -370,13 +386,13 @@
 
     <!-- RULES -->
     <section class="page" id="page-rules">
-      <header class="page-head"><h1>Trả lời nhanh</h1><button class="btn primary save-btn">Lưu</button></header>
+      <header class="page-head"><h1>Bình luận &amp; trả lời nhanh</h1><button class="btn primary save-btn">Lưu</button></header>
       <p class="hint">Khi bình luận chứa từ khóa, app trả lời ngay bằng câu có sẵn, không cần gọi AI (nhanh và miễn phí). Từ khóa cách nhau bằng dấu phẩy, không phân biệt dấu. Dùng <code>{name}</code> để chèn tên khách.</p>
       <div class="card" id="cardPolicy">
         <h2>🛡️ Luật nội dung &amp; từ cấm</h2>
         <p class="hint">Áp dụng cho mọi câu AI viết: trả lời bình luận, kịch bản tự làm mới, kịch bản sản phẩm. <code>{san}</code> = tên sàn đang live.</p>
         <div class="form-grid">
-          <p class="hint full">Tên sàn cho <code>{san}</code> lấy theo ô <b>Sàn đang live</b> ở trang Livestream.</p>
+          <p class="hint full">Tên sàn cho <code>{san}</code> lấy theo ô <b>Sàn đang live</b> ở trang Bảng live.</p>
           <label class="full">Nguyên tắc viết kịch bản &amp; điều không được nói (mỗi dòng một điều — AI tránh cả ý tương tự)
             <textarea data-key="content_rules" rows="3" placeholder="Không so sánh với thương hiệu khác&#10;Không hứa giao hàng trong ngày"></textarea></label>
           <label class="full">Khi bình luận KHÔNG hỏi về sản phẩm (khen, chê, hỏi về người dẫn...)
@@ -432,6 +448,28 @@
     </section>
 
     <!-- SETTINGS -->
+    <section class="page" id="page-voice">
+      <header class="page-head"><h1>Giọng nói</h1><button class="btn primary save-btn">Lưu</button></header>
+      <p class="hint">Giọng đọc, thiết kế giọng, từ thay thế, giọng nhân bản và đưa tiếng vào phần mềm live.</p>
+    </section>
+    <section class="page" id="page-program">
+      <header class="page-head"><h1>Kịch bản &amp; Audio</h1><button class="btn primary save-btn">Lưu</button></header>
+      <p class="hint">Live tự động, kịch bản AI viết và dựng sẵn, đoạn đọc tay và file âm thanh.</p>
+    </section>
+    <section class="page" id="page-avatar">
+      <header class="page-head"><h1>Avatar &amp; Overlay</h1><button class="btn primary save-btn">Lưu</button></header>
+      <p class="hint">Avatar người thật, nhiều video xoay vòng, chỉnh cằm và các lớp hiển thị trên live.</p>
+    </section>
+    <section class="page" id="page-ai">
+      <header class="page-head"><h1>Cấu hình AI</h1><button class="btn primary save-btn">Lưu</button></header>
+    </section>
+    <section class="page" id="page-policy">
+      <header class="page-head"><h1>Quy định</h1><button class="btn primary save-btn">Lưu</button></header>
+      <p class="hint">Luật nội dung của sàn, từ cấm và cách AI tránh từ nhạy cảm.</p>
+    </section>
+    <section class="page" id="page-license">
+      <header class="page-head"><h1>Bản quyền</h1><button class="btn primary save-btn">Lưu</button></header>
+    </section>
     <section class="page" id="page-settings">
       <header class="page-head"><h1>Cài đặt</h1><button class="btn primary save-btn">Lưu</button></header>
 
@@ -444,10 +482,6 @@
         <div class="inline" style="margin-top:8px"><input id="licKey" placeholder="Dán key bản quyền (LSAI-...)"><button class="btn" id="licActivate" type="button">Kích hoạt</button></div>
       </div>
 
-      <div class="card">
-        <h2>🎨 Giao diện</h2>
-        <div class="form-grid"><label>Chủ đề<select data-key="ui_theme"><option value="dark">Tối</option><option value="light">Sáng</option></select></label></div>
-      </div>
 
       <div class="card">
         <h2>Cập nhật</h2>

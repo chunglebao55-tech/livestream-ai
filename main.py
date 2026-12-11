@@ -196,7 +196,7 @@ class Api:
             else:
                 add("avatar", "Avatar người thật", "bad", "Chưa khởi động.", "avatar_start", "Khởi động avatar")
         else:
-            add("avatar", "Avatar", "ok", "Avatar 2D trên overlay (bật avatar người thật ở Cài đặt nếu cần).",
+            add("avatar", "Avatar", "ok", "Avatar 2D trên overlay (bật avatar người thật ở mục Avatar & Overlay nếu cần).",
                 goto="settings#cardAvatarReal", required=False)
 
         if s.get("program_enabled"):
