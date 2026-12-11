@@ -17,6 +17,9 @@
   body[data-w="all"] #product { left: 3%; bottom: 32%; }
   body[data-w="all"] #avatar { right: 2%; bottom: 20%; width: 34vw; height: 34vw; }
   body[data-w="all"] #clock { top: 2%; left: 3%; right: 3%; }
+  body[data-w="all"] #avlive { display: none !important; }
+  body[data-w="avatarlive"] #avlive { display: block; inset: 0; background: #000; }
+  #avlive img { width: 100%; height: 100%; object-fit: contain; }
   body[data-w="all"] #pvideo, body[data-w="video"] #pvideo { inset: 0; }
   #clock { pointer-events: none; }
   #clock.off { display: none !important; }
@@ -109,6 +112,7 @@
     </svg>
     <img class="idle" id="avIdle" alt=""><img class="talk" id="avTalk" alt="">
   </div></div>
+  <div class="w" id="avlive"><img id="avliveImg" alt=""></div>
   <div class="w off" id="clock"><div class="clk classic m" id="clk"><span class="tm" id="clkT"></span><span class="dt" id="clkD"></span></div></div>
   <div class="w" id="pvideo"><video id="pv" muted playsinline preload="auto"></video></div>
   <div class="w" id="subtitle"><div class="sub" id="sub"><div class="q" id="sq"></div><div class="t" id="st"></div></div></div>
@@ -209,6 +213,13 @@ function pvideo(d) {
   };
   if (v.getAttribute("src") !== d.url) { v.src = d.url; v.addEventListener("loadedmetadata", go, { once: true }); v.load(); }
   else go();
+}
+if (document.body.dataset.w === "avatarlive") {  // hình avatar người thật (MJPEG của dịch vụ avatar)
+  const port = qs.get("port") || "17891";
+  const img = $("#avliveImg");
+  const load = () => { img.src = `http://127.0.0.1:${port}/preview.mjpg?t=${Date.now()}`; };
+  img.onerror = () => setTimeout(load, 2000);
+  load();
 }
 function connect() {
   const es = new EventSource("/events");

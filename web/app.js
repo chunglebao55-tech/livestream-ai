@@ -438,7 +438,7 @@ async function save() {
 }
 
 // ---------- overlay ----------
-const OL_LABEL = { all: "Tất cả", product: "Sản phẩm", subtitle: "Phụ đề AI", alerts: "Thông báo", avatar: "Avatar", clock: "Đồng hồ", video: "Video sản phẩm (đặt trên avatar)" };
+const OL_LABEL = { all: "Tất cả", product: "Sản phẩm", subtitle: "Phụ đề AI", alerts: "Thông báo", avatar: "Avatar", clock: "Đồng hồ", video: "Video sản phẩm (đặt trên avatar)", avatarlive: "Avatar người thật (thay camera ảo)" };
 function renderOverlay(info) {
   const box = $("#overlayLinks");
   if (!info.running) { box.innerHTML = `<span class="hint">Overlay đang tắt.</span>`; return; }
@@ -1029,7 +1029,7 @@ async function atPoll() {
   let st;
   try { st = await api.avatar_tool_status(); } catch (e) { return; }
   if (!st || !st.kind) return;
-  const name = { check: "Kiểm tra video", selftest: "Tự chấm khẩu hình", pack: "Tạo gói train", train: "Train trên máy này" }[st.kind] || "";
+  const name = { check: "Kiểm tra video", selftest: "Tự chấm khẩu hình", pack: "Tạo gói train", train: "Train trên máy này", export: "Xuất video" }[st.kind] || "";
   const out = st.kind === "pack" ? $("#tpList") : $("#atStatus");
   if (st.running) {
     out.textContent = `⏳ ${name}: ${st.step || "đang chạy..."}`;
@@ -1044,6 +1044,10 @@ async function atPoll() {
   if (st.kind === "check") { $("#atStatus").textContent = `🔍 Video: ${Math.round(r.duration || 0)} giây · ${(r.size || []).join("x")} · ${Math.round(r.fps || 0)} fps`; $("#atResult").innerHTML = atCheckHtml(r); }
   if (st.kind === "selftest") { $("#atStatus").textContent = "🎯 Chấm xong câu thử."; $("#atResult").innerHTML = atSelftestHtml(r); }
   if (st.kind === "pack") { $("#tpList").innerHTML = atPackHtml(r); }
+  if (st.kind === "export") {
+    $("#atStatus").textContent = `🎬 Đã xuất video (${r.size_mb} MB).`;
+    $("#atResult").innerHTML = `<button class="btn ghost sm" data-open="${esc(r.video)}">▶ Mở video</button> <button class="btn ghost sm" data-open="${esc(r.folder)}">📂 Mở thư mục</button>`;
+  }
   if (st.kind === "train") {
     if (r.unet) {
       const inp = $("[data-key=avatar_real_unet]");
@@ -1509,3 +1513,26 @@ $("#platPick").addEventListener("change", async () => {
   fillForm();
   toast(`Đã chuyển sang dữ liệu sàn ${$("#platPick").selectedOptions[0].textContent}`);
 });
+
+$("#atExport").addEventListener("click", async () => {
+  await save();
+  const r = await api.avatar_export_video();
+  if (r && r.ok === false && r.error) { toast(r.error); return; }
+  if (r && r.ok) { $("#atResult").innerHTML = ""; atPoll(); }
+});
+$("#atMeasure").addEventListener("click", async () => {
+  const r = await api.avatar_measure(30);
+  if (!r.ok) { toast(r.error); return; }
+  $("#atStatus").textContent = "📊 Đang đo 30 giây...";
+  const poll = async () => {
+    const m = await api.avatar_measure_result();
+    if (m.running) { setTimeout(poll, 1500); return; }
+    $("#atStatus").textContent = `📊 Độ mượt ${m.score}/10 · dựng trung bình ${m.avg_fps} khung/giây (live cần 25) · ${m.busy_pct}% thời gian đang dựng câu mới`;
+  };
+  setTimeout(poll, 1500);
+});
+
+// ---------- giao diện sáng / tối ----------
+function applyTheme(t) { document.documentElement.dataset.theme = t === "light" ? "light" : "dark"; }
+document.addEventListener("change", (e) => { if (e.target.matches("[data-key=ui_theme]")) { applyTheme(e.target.value); save(); } });
+setTimeout(() => applyTheme((settings && settings.ui_theme) || "dark"), 300);

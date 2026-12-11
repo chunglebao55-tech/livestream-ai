@@ -172,6 +172,8 @@ class Program:
             g["status"] = "voice"
             for who, t in texts:
                 voice = s["voice2"] if who == "B" and self._duo(s) else s["voice"]
+                if (s.get("reply_language") or "vi") not in ("vi", "auto"):  # live tiếng nước ngoài
+                    voice = s.get("foreign_voice") or voice
                 key = speech_key(t, voice, s["rate"], s["volume"])
                 wav = audio_dir() / f"{key}.wav"
                 if not wav.exists():

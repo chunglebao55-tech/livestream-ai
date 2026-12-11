@@ -196,7 +196,32 @@ class AvatarTools:
         return {"unet": str(unet) if unet.exists() else "", "gain": gain, "folder": str(out),
                 "frames": res["frames_train"], "best_step": res["best_step"]}
 
-    # ---------- 4. đóng gói train trên máy thuê ----------
+    # ---------- 4. xuất video nhép môi từ file âm thanh bất kỳ ----------
+    def export_video(self, audio: str) -> dict:
+        s = self.settings.all()
+        video = s.get("avatar_real_video") or ""
+        if not audio or not Path(audio).exists():
+            return {"ok": False, "error": "Chưa chọn file âm thanh."}
+        if not video or not Path(video).exists():
+            return {"ok": False, "error": "Chưa chọn video người thật ở trên."}
+        if self.avatar_real.running:
+            return {"ok": False, "error": "Bấm ⏹ Dừng avatar trước (xuất video cần card trống), xuất xong bật lại."}
+        return self._start("export", self._export, audio, video, s.get("avatar_real_unet") or "")
+
+    def _export(self, audio: str, video: str, unet: str) -> dict:
+        out_dir = avatar_home() / "exports"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out = out_dir / f"{_safe_name(Path(audio).stem, 'video')}_{time.strftime('%Y%m%d_%H%M%S')}.mp4"
+        self.job["step"] = "Đang dựng video nhép môi (card dựng ~7–13 khung/giây)..."
+        args = ["lab.render", "--video", video, "--audio", audio, "--out", str(out)]
+        if unet and Path(unet).exists():
+            args += ["--unet", unet]
+        self._lab(*args, timeout=3600)
+        if not out.exists():
+            raise RuntimeError("Không tạo được video.")
+        return {"video": str(out), "folder": str(out_dir), "size_mb": round(out.stat().st_size / 2**20, 1)}
+
+    # ---------- 5. đóng gói train trên máy thuê ----------
     def train_pack(self, videos: list[str], name: str) -> dict:
         videos = [v for v in videos or [] if v and Path(v).exists()]
         if not videos:

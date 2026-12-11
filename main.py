@@ -356,6 +356,41 @@ class Api:
     def avatar_train_local(self, path: str = ""):
         return self._engine.avatar_tools.train_local(path or self._settings.get("avatar_real_video") or "")
 
+    def avatar_export_video(self):
+        w = self._window_ref.get("w")
+        files = w.create_file_dialog(webview.FileDialog.OPEN, file_types=(
+            "Âm thanh (*.wav;*.mp3;*.m4a;*.flac;*.ogg)", "Tất cả (*.*)")) if w else None
+        if not files:
+            return {"ok": False}
+        return self._engine.avatar_tools.export_video(str(files[0]))
+
+    def avatar_measure(self, seconds: int = 30):
+        """Đo độ mượt avatar: lấy tốc độ dựng thật trong N giây (chạy nền, hỏi bằng avatar_measure_result)."""
+        import threading as _th
+        ar = self._engine.avatar_real
+        if not ar.running:
+            return {"ok": False, "error": "Avatar chưa chạy."}
+        res = self._measure = {"running": True, "samples": []}
+
+        def run():
+            t0 = time.time()
+            while time.time() - t0 < seconds:
+                st = ar.status()
+                res["samples"].append({"fps": float(st.get("gen_fps") or 0), "state": st.get("state"),
+                                       "queue": st.get("queue") or 0})
+                time.sleep(1)
+            fps = [x["fps"] for x in res["samples"] if x["fps"] > 0]
+            avg = sum(fps) / len(fps) if fps else 0.0
+            busy = sum(1 for x in res["samples"] if x["state"] == "rendering")
+            res.update(running=False, avg_fps=round(avg, 1),
+                       score=round(min(10.0, avg / 25 * 10), 1),
+                       busy_pct=round(100 * busy / max(1, len(res["samples"]))))
+        _th.Thread(target=run, daemon=True).start()
+        return {"ok": True}
+
+    def avatar_measure_result(self):
+        return getattr(self, "_measure", {"running": False})
+
     def avatar_tool_status(self):
         return self._engine.avatar_tools.status()
 

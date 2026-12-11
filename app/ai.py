@@ -38,6 +38,15 @@ def effective_provider(s: dict) -> str:
     return p
 
 
+LANG_NAMES = {"vi": "tiếng Việt", "en": "tiếng Anh", "zh": "tiếng Trung (giản thể)", "fr": "tiếng Pháp",
+              "th": "tiếng Thái", "id": "tiếng Indonesia", "ko": "tiếng Hàn", "ja": "tiếng Nhật"}
+
+
+def live_language(s: dict) -> str:
+    """Tên ngôn ngữ avatar nói (vi/auto -> tiếng Việt cho kịch bản)."""
+    return LANG_NAMES.get(s.get("reply_language") or "vi", "tiếng Việt")
+
+
 def build_system_prompt(s: dict) -> str:
     from .policy import prompt_rules, reply_rules
     lines = [s.get("persona") or ""]
@@ -64,7 +73,7 @@ def build_system_prompt(s: dict) -> str:
     if rules:
         lines.append(rules)
     lang = ("bằng đúng ngôn ngữ mà khách dùng trong bình luận (khách viết tiếng Anh thì trả lời tiếng Anh, "
-            "tiếng Việt thì tiếng Việt...)") if s.get("reply_language") == "auto" else "bằng tiếng Việt"
+            "tiếng Việt thì tiếng Việt...)") if s.get("reply_language") == "auto" else f"bằng {live_language(s)}"
     lines.append(
         "\nBạn đang trả lời bình luận trong một buổi livestream bán hàng (TikTok, Facebook, Shopee...). "
         "Câu trả lời sẽ được đọc to bằng giọng nói, nên:\n"
@@ -524,7 +533,7 @@ def build_host_prompt(s: dict) -> str:
     base = build_system_prompt(s).split("\nBạn đang trả lời bình luận")[0]
     return base + (
         "\nBạn là người dẫn livestream bán hàng đang TỰ NÓI (không có ai hỏi). Lời của bạn được đọc to bằng giọng nói:\n"
-        "- Viết tiếng Việt nói tự nhiên, thân thiện, câu ngắn (tối đa ~25 chữ mỗi câu).\n"
+        f"- Viết {live_language(s)} nói tự nhiên, thân thiện, câu ngắn (tối đa ~25 chữ mỗi câu).\n"
         "- Không markdown, emoji, ký hiệu, số thứ tự, đường link.\n"
         "- Chỉ dùng thông tin shop/sản phẩm ở trên. Không bịa giá, khuyến mãi, thông số, lời khen của khách hay cam kết chữa bệnh."
     )

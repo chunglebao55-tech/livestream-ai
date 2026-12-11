@@ -58,7 +58,8 @@ DEFAULT_SETTINGS: dict = {
     "ai_model_reply": "",  # model riêng cho trả lời bình luận (áp cho tầng cùng hãng; trống = theo tầng)
     "ai_model_script": "",  # model riêng cho viết kịch bản
     "max_reply_chars": 220,
-    "reply_language": "vi",  # vi = luôn tiếng Việt | auto = theo ngôn ngữ của khách
+    "reply_language": "vi",  # vi | auto (theo khách) | en | zh | fr | th | id | ko | ja — ngôn ngữ avatar nói
+    "ui_theme": "dark",  # dark | light
     "foreign_voice": "en-US-AvaMultilingualNeural",  # giọng đọc câu không phải tiếng Việt
     # Khách quen
     "welcome_back": True,

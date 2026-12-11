@@ -406,3 +406,16 @@ details.seg-row > summary::-webkit-details-marker { display: none; }
 
 .plat-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-right: 6px; }
 .plat-pick select { padding: 3px 8px; }
+
+/* ---------- giao diện sáng ---------- */
+:root[data-theme="light"] {
+  --bg: #f4f5f8; --bg2: #ffffff; --panel: #ffffff; --panel2: #f0f2f6; --border: #dde1ea;
+  --text: #1b1f2a; --muted: #5f6880; --accent: #e0245e; --accent2: #0a8f8a;
+}
+:root[data-theme="light"] input, :root[data-theme="light"] select, :root[data-theme="light"] textarea { background: #fff; color: var(--text); }
+/* ô nhập/ô chọn chưa có kiểu riêng (độ ưu tiên 0: kiểu riêng sẵn có luôn thắng) */
+:where(.page) :where(input:not([type=checkbox], [type=range], [type=radio], [type=file]), select, textarea) {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; outline: 0; min-width: 0; color: var(--text); }
+.ban-row .del { background: transparent; border: 1px solid var(--border); color: var(--muted); border-radius: 8px; width: 32px; height: 32px; cursor: pointer; }
+.ban-row .del:hover { color: var(--err); border-color: var(--err); }
+#qaGeneral, .pg-tools textarea { width: 100%; box-sizing: border-box; }

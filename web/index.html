@@ -373,6 +373,11 @@
       </div>
 
       <div class="card">
+        <h2>🎨 Giao diện</h2>
+        <div class="form-grid"><label>Chủ đề<select data-key="ui_theme"><option value="dark">Tối</option><option value="light">Sáng</option></select></label></div>
+      </div>
+
+      <div class="card">
         <h2>Cập nhật</h2>
         <div class="update-row">
           <div>Phiên bản hiện tại: <b id="curVersion"></b><div class="hint" id="updateMsg">App tự kiểm tra bản mới mỗi khi mở.</div></div>
@@ -437,6 +442,13 @@
             <select data-key="reply_language">
               <option value="vi">Luôn tiếng Việt</option>
               <option value="auto">Theo ngôn ngữ của khách (khách nước ngoài)</option>
+              <option value="en">Live tiếng Anh</option>
+              <option value="zh">Live tiếng Trung</option>
+              <option value="fr">Live tiếng Pháp</option>
+              <option value="th">Live tiếng Thái</option>
+              <option value="id">Live tiếng Indonesia</option>
+              <option value="ko">Live tiếng Hàn</option>
+              <option value="ja">Live tiếng Nhật</option>
             </select></label>
           <label>Giọng đọc câu tiếng nước ngoài<select data-key="foreign_voice" id="foreignVoice"></select></label>
           <label class="switch-row"><input type="checkbox" data-key="welcome_back"> Chào khách quen quay lại (đã bình luận ở buổi trước)</label>
@@ -571,6 +583,8 @@
         <div class="inline">
           <button class="btn ghost" id="atCheck" type="button">🔍 Kiểm tra video mẫu</button>
           <button class="btn ghost" id="atSelftest" type="button">🎯 Tự chấm khẩu hình</button>
+          <button class="btn ghost" id="atExport" type="button" title="Chọn file âm thanh -> avatar nhép môi -> file video .mp4 (dùng đăng video ngắn). Cần dừng avatar trước.">🎬 Xuất video nhép môi</button>
+          <button class="btn ghost" id="atMeasure" type="button" title="Đo 30 giây lúc avatar đang chạy">📊 Đo độ mượt</button>
           <button class="btn ghost" id="atTrain" type="button" title="Train nhẹ (LoRA) trên card của máy này, khoảng 12–15 phút. Cần dừng avatar trước.">🎓 Train trên máy này</button>
         </div>
         <p class="hint" id="atStatus"></p>

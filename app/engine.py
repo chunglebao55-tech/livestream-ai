@@ -175,7 +175,8 @@ class Engine:
             return {"running": False}
         base = f"http://127.0.0.1:{self.overlay.port}/overlay"
         return {"running": True, "port": self.overlay.port,
-                "urls": {w: f"{base}?w={w}" for w in ("all", "product", "subtitle", "alerts", "avatar", "clock", "video")}}
+                "urls": {**{w: f"{base}?w={w}" for w in ("all", "product", "subtitle", "alerts", "avatar", "clock", "video")},
+                         "avatarlive": f"{base}?w=avatarlive&port={int(self.settings.get('avatar_real_port') or 17891)}"}}
 
     def _run_loop(self) -> None:
         asyncio.set_event_loop(self.loop)
@@ -697,7 +698,7 @@ class Engine:
         cohost = who == "B" and bool(s.get("voice2"))
         if cohost:
             voice = s["voice2"]
-        elif s.get("reply_language") == "auto" and not is_vietnamese(text):
+        elif (s.get("reply_language") or "vi") != "vi" and not is_vietnamese(text):
             voice = s.get("foreign_voice") or "en-US-AvaMultilingualNeural"
         self._pipe("voice", "run", "giọng offline" if voice.startswith("vieneu:") else "giọng online")
         mp3 = await synthesize(text, voice, s["rate"], s["volume"])
