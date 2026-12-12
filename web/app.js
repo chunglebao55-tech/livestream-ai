@@ -20,7 +20,7 @@
 })();
 
 const $ = (s) => document.querySelector(s);
-const $$ = (s) => document.querySelectorAll(s);
+const $$ = (s) => [...document.querySelectorAll(s)];  // mảng thật (dùng được filter/map)
 let settings = {};
 let api = null;
 
@@ -70,6 +70,8 @@ function goTarget(t) {
   const el = id && document.getElementById(id);
   const home = el && el.closest(".page");  // thẻ đã chuyển sang trang khác -> mở đúng trang chứa nó
   goPage(home ? home.id.replace("page-", "") : pg);
+  const tab = el && el.closest("[data-ptab]");
+  if (tab && !tab.classList.contains("on")) ptabGo(tab.dataset.ptab);
   if (el) {
     el.scrollIntoView({ behavior: "smooth", block: "start" });
     el.classList.add("flash");
@@ -77,6 +79,11 @@ function goTarget(t) {
   }
 }
 document.addEventListener("click", (e) => { const g = e.target.closest("[data-goto]"); if (g) goTarget(g.dataset.goto); });
+function ptabGo(name) {
+  $$("[data-ptab]").forEach((x) => x.classList.toggle("on", x.dataset.ptab === name));
+  $$("[data-ptab-go]").forEach((x) => x.classList.toggle("on", x.dataset.ptabGo === name));
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-ptab-go]"); if (b) ptabGo(b.dataset.ptabGo); });
 
 // ---------- nguồn bình luận ----------
 const PLAT_LABEL = { tiktok: "TikTok", facebook: "FB", shopee: "Shopee", youtube: "YouTube", lazada: "Lazada", web: "Web", test: "Thử" };
@@ -329,6 +336,7 @@ function renderPinTimer() {
 }
 setInterval(renderPinTimer, 1000);
 $("#btnAuto").addEventListener("click", async () => {
+  if (!autoOn) { try { await psAutoNick(); } catch (e) { /* vẫn bật live */ } }
   const r = await api.set_auto(!autoOn);
   if (r && !r.ok) toast(r.error);
 });
@@ -515,6 +523,7 @@ function readProductRow(r) {
   const minutes = parseFloat(r.querySelector(".p-min").value);
   return {
     name: r.querySelector(".p-name").value.trim(),
+    product_id: r.querySelector(".p-pid").value.trim(),
     price: r.querySelector(".p-price").value.trim(),
     pin_minutes: Number.isFinite(minutes) && minutes > 0 ? minutes : null,
     desc: r.querySelector(".p-desc").value.trim(),
@@ -530,27 +539,74 @@ function readProductRow(r) {
     video_times: Number(r.querySelector(".p-vtimes").value) || 1,
   };
 }
+function prSum(row) {
+  const name = row.querySelector(".p-name").value.trim(), pid = row.querySelector(".p-pid").value.trim();
+  const plat = row.querySelector(".p-plat").value.trim();
+  row.querySelector(".ps-name").textContent = name || "(chưa có tên)";
+  row.querySelector(".ps-sub").textContent = [pid ? "ID " + pid : "", plat && plat !== name ? "trên sàn: " + plat : ""].filter(Boolean).join(" · ");
+  row.querySelector(".ps-price").textContent = row.querySelector(".p-price").value.trim() || "—";
+  const has = !!row.querySelector(".p-desc").value.trim();
+  const inf = row.querySelector(".ps-info");
+  inf.textContent = has ? "đã có" : "chưa có";
+  inf.className = "ps-info tagx " + (has ? "ok" : "no");
+  const n = qaParse(row.querySelector(".p-qa").value).length;
+  row.querySelector(".ps-qa").textContent = n ? `${n} câu` : "—";
+  row.querySelector(".p-qn").textContent = n;
+  const img = row.querySelector(".p-img").value.trim(), th = row.querySelector(".ps-thumb");
+  th.style.backgroundImage = /^(https?:|file:|data:)/.test(img) ? `url("${img.replace(/"/g, "%22")}")` : "";
+  th.classList.toggle("empty-th", !th.style.backgroundImage);
+}
+function prRenumber() {
+  const rows = [...$$("#productList .row.product")];
+  rows.forEach((r, i) => (r.querySelector(".ps-idx").textContent = i + 1));
+  const need = rows.filter((r) => r.querySelector(".p-name").value.trim()
+    && (!r.querySelector(".p-desc").value.trim() || !qaParse(r.querySelector(".p-qa").value).length)).length;
+  const n = $("#prKitN"); if (n) n.textContent = need;
+  const c = $("#prCount"); if (c) c.textContent = rows.length ? `· ${rows.length} sản phẩm` : "";
+  const sel = rows.filter((r) => r.querySelector(".ps-chk").checked).length;
+  const d = $("#prDelSel"); if (d) d.textContent = sel ? `🗑 Xóa ${sel} đã chọn` : "🗑 Xóa tất cả";
+  const all = $("#prAll"); if (all) { all.checked = rows.length > 0 && sel === rows.length; all.indeterminate = sel > 0 && sel < rows.length; }
+}
+function kitApply(row, r) {
+  if (r.desc) row.querySelector(".p-desc").value = r.desc;
+  if (r.offers && r.offers.length && !row.querySelector(".p-offers").value.trim()) row.querySelector(".p-offers").value = r.offers.join("\n");
+  const qa = qaParse(row.querySelector(".p-qa").value);
+  const have = new Set(qa.map((x) => x.q.toLowerCase()));
+  (r.qa || []).forEach((x) => { if (!have.has(x.q.toLowerCase())) qa.push(x); });
+  row.querySelector(".p-qa").value = qaText(qa);
+  prSum(row); prRenumber();
+}
 function addProductRow(p = {}) {
   const list = $("#productList");
   list.querySelector(".empty")?.remove();
   const row = document.createElement("div");
   row.className = "row product";
-  row.innerHTML = `<label class="mini">Tên sản phẩm<input class="p-name" value="${esc(p.name)}"></label>
+  row.innerHTML = `<div class="p-sum">
+      <input type="checkbox" class="ps-chk">
+      <span class="ps-idx"></span>
+      <span class="ps-move"><button class="btn sm ghost p-up" type="button" title="Đưa lên trên">▲</button><button class="btn sm ghost p-down" type="button" title="Đưa xuống dưới">▼</button></span>
+      <span class="ps-main"><span class="ps-thumb"></span><span><b class="ps-name"></b><span class="ps-sub hint"></span></span></span>
+      <span class="ps-price"></span>
+      <span><span class="ps-info tagx"></span></span>
+      <span class="ps-qa"></span>
+      <span class="ps-act"><button class="btn sm ghost p-pin" type="button" title="Ghim sản phẩm này ngay">📌</button><button class="btn sm p-edit-btn" type="button">Sửa</button><button class="btn sm danger del" type="button">Xóa</button></span>
+    </div>
+    <div class="p-edit hidden">
+    <input class="p-pid" type="hidden" value="${esc(p.product_id || "")}">
+    <label class="mini">Tên sản phẩm<input class="p-name" value="${esc(p.name)}"></label>
     <label class="mini">Giá<input class="p-price" value="${esc(p.price)}"></label>
     <label class="mini">Ghim (phút)<input class="p-min" type="number" min="0.5" step="0.5" placeholder="mặc định" value="${esc(p.pin_minutes ?? "")}"></label>
-    <div class="mini">&nbsp;<span style="display:flex;gap:6px"><button class="btn sm p-pin" type="button" title="Ghim sản phẩm này ngay">📌 Ghim</button><button class="btn sm p-ai" type="button">✨ AI viết kịch bản</button></span></div>
-    <button class="del" title="Xóa">✕</button>
-    <textarea class="p-desc" rows="2" placeholder="Mô tả: chất liệu, size, màu, ưu điểm...">${esc(p.desc)}</textarea>
+    <div class="mini">&nbsp;<span style="display:flex;gap:6px"><button class="btn sm p-ai" type="button">✨ AI viết kịch bản</button></span></div>
+    <textarea class="p-desc" rows="2" placeholder="Mô tả / thông tin: chất liệu, size, màu, ưu điểm...">${esc(p.desc)}</textarea>
     <div class="p-extra"><input class="p-img" placeholder="Ảnh: link ảnh, hoặc bấm Chọn ảnh" value="${esc(p.image)}"><button class="btn sm p-pick" type="button">🖼 Chọn ảnh</button>
       <input class="p-plat" placeholder="Tên trên sàn (nếu khác, để tự Ghim đúng)" value="${esc(p.platform_name)}"></div>
-    <textarea class="p-script" rows="5" placeholder="Kịch bản: mỗi dòng một câu.&#10;VD: Mẫu {name} này đang hot lắm nha cả nhà.&#10;Giá chỉ {price} thôi, bình luận size để shop tư vấn nha.">${esc(p.script)}</textarea>
+    <textarea class="p-script" rows="5" placeholder="Kịch bản: mỗi dòng một câu, app đọc lần lượt khi sản phẩm đang ghim. {name}, {price} = tên, giá.&#10;VD: Mẫu {name} này đang hot lắm nha cả nhà.&#10;Giá chỉ {price} thôi, bình luận size để shop tư vấn nha.">${esc(p.script)}</textarea>
     <details class="p-more"><summary>➕ Mã khách gõ · Ưu đãi · Kịch bản mẫu · Hỏi–đáp (<span class="p-qn">${(p.qa || []).length}</span>) · Video sản phẩm</summary>
       <div class="p-more-grid">
         <div class="inline" style="flex-wrap:wrap;gap:6px">
           <button class="btn sm primary p-kit" type="button">🤖 AI viết thông tin &amp; 15 hỏi–đáp</button>
           <button class="btn sm ghost p-doc" type="button">📄 Đọc file mô tả &amp; tự điền</button>
           <button class="btn sm ghost p-qafile" type="button">📥 Nạp hỏi–đáp từ file</button>
-          <button class="btn sm ghost p-up" type="button" title="Đưa lên trên">▲</button><button class="btn sm ghost p-down" type="button" title="Đưa xuống dưới">▼</button>
         </div>
         <label class="mini">Mã khách gõ (cách nhau dấu phẩy; tự có sẵn "mã N", "spN" theo thứ tự)<input class="p-codes" placeholder="vd: áo trắng, a1" value="${esc(p.codes || "")}"></label>
         <label class="mini">🔥 Ưu đãi / FOMO riêng (mỗi dòng một câu, chỉ ghi ưu đãi có thật)<textarea class="p-offers" rows="3">${esc(p.offers || "")}</textarea></label>
@@ -562,11 +618,24 @@ function addProductRow(p = {}) {
           <label class="inline" style="gap:4px">số lần <input class="p-vtimes" type="number" min="1" max="10" value="${esc(p.video_times ?? 1)}" style="width:56px"></label>
         </div>
       </div>
-    </details>`;
-  row.querySelector(".del").onclick = () => { row.remove(); emptyRow(list, "Chưa có sản phẩm."); };
+    </details>
+    </div>`;
+  row.querySelector(".del").onclick = () => {
+    const nm = row.querySelector(".p-name").value.trim();
+    if (nm && !confirm(`Xóa sản phẩm "${nm}"?`)) return;
+    row.remove(); emptyRow(list, "Chưa có sản phẩm."); prRenumber(); psRender();
+  };
+  row.querySelector(".p-edit-btn").onclick = (e) => {
+    const ed = row.querySelector(".p-edit"), open = ed.classList.toggle("hidden") === false;
+    e.currentTarget.textContent = open ? "Xong" : "Sửa";
+    row.classList.toggle("editing", open);
+    if (open) row.querySelector(".p-name").focus();
+  };
+  row.addEventListener("input", () => { prSum(row); prRenumber(); });
+  row.querySelector(".ps-chk").addEventListener("change", prRenumber);
   row.querySelector(".p-pick").onclick = async () => {
     const r = await api.pick_image();
-    if (r && r.ok) { row.querySelector(".p-img").value = r.value; toast("Đã chọn ảnh. Nhớ bấm Lưu."); }
+    if (r && r.ok) { row.querySelector(".p-img").value = r.value; prSum(row); toast("Đã chọn ảnh. Nhớ bấm Lưu."); }
     else if (r && r.error) toast(r.error);
   };
   row.querySelector(".p-pin").onclick = async () => {
@@ -574,9 +643,8 @@ function addProductRow(p = {}) {
     const idx = [...$$("#productList .row")].filter((r) => r.querySelector(".p-name").value.trim()).indexOf(row);
     if (idx >= 0) api.move_pin(0, idx);
   };
-  row.querySelector(".p-qa").addEventListener("input", (e) => { row.querySelector(".p-qn").textContent = qaParse(e.target.value).length; });
-  row.querySelector(".p-up").onclick = () => { const prev = row.previousElementSibling; if (prev) { row.parentNode.insertBefore(row, prev); psRender(); } };
-  row.querySelector(".p-down").onclick = () => { const next = row.nextElementSibling; if (next) { row.parentNode.insertBefore(next, row); psRender(); } };
+  row.querySelector(".p-up").onclick = () => { const prev = row.previousElementSibling; if (prev) { row.parentNode.insertBefore(row, prev); prRenumber(); psRender(); } };
+  row.querySelector(".p-down").onclick = () => { const next = row.nextElementSibling; if (next) { row.parentNode.insertBefore(next, row); prRenumber(); psRender(); } };
   row.querySelector(".p-vpick").onclick = async () => {
     const r = await api.pick_file("video");
     if (r && r.ok) { row.querySelector(".p-video").value = r.value; toast("Đã chọn video. Nhớ bấm Lưu."); }
@@ -588,13 +656,7 @@ function addProductRow(p = {}) {
     const r = await api.product_kit(prod);
     btn.disabled = false; btn.textContent = "🤖 AI viết thông tin & 15 hỏi–đáp";
     if (!r.ok) { toast(r.error); log(r.error, "error"); return; }
-    if (r.desc) row.querySelector(".p-desc").value = r.desc;
-    if (r.offers && r.offers.length && !row.querySelector(".p-offers").value.trim()) row.querySelector(".p-offers").value = r.offers.join("\n");
-    const qa = qaParse(row.querySelector(".p-qa").value);
-    const have = new Set(qa.map((x) => x.q.toLowerCase()));
-    (r.qa || []).forEach((x) => { if (!have.has(x.q.toLowerCase())) qa.push(x); });
-    row.querySelector(".p-qa").value = qaText(qa);
-    row.querySelector(".p-qn").textContent = qa.length;
+    kitApply(row, r);
     toast(`AI đã viết thông tin + ${(r.qa || []).length} hỏi–đáp. Xem lại rồi bấm Lưu.`);
   };
   row.querySelector(".p-doc").onclick = async (e) => {
@@ -609,6 +671,7 @@ function addProductRow(p = {}) {
     if (p2.price && !row.querySelector(".p-price").value.trim()) row.querySelector(".p-price").value = p2.price;
     if (p2.desc) row.querySelector(".p-desc").value = p2.desc;
     if ((p2.script || []).length && !row.querySelector(".p-script").value.trim()) row.querySelector(".p-script").value = p2.script.join("\n");
+    prSum(row); prRenumber();
     toast("Đã điền từ file. Xem lại rồi bấm Lưu.");
   };
   row.querySelector(".p-qafile").onclick = async () => {
@@ -616,7 +679,7 @@ function addProductRow(p = {}) {
     if (!r || !r.ok) { if (r && r.error) toast(r.error); return; }
     const qa = qaParse(row.querySelector(".p-qa").value).concat(r.qa);
     row.querySelector(".p-qa").value = qaText(qa);
-    row.querySelector(".p-qn").textContent = qa.length;
+    prSum(row); prRenumber();
     toast(`Đã nạp ${r.qa.length} hỏi–đáp. Nhớ bấm Lưu.`);
   };
   row.querySelector(".p-ai").onclick = async (e) => {
@@ -634,6 +697,10 @@ function addProductRow(p = {}) {
     toast("Đã thêm kịch bản. Nhớ bấm Lưu.");
   };
   list.appendChild(row);
+  prSum(row);
+  prRenumber();
+  if (!p.name) row.querySelector(".p-edit-btn").click();  // sản phẩm mới: mở ngay ô sửa
+  return row;
 }
 function addRuleRow(r = {}) {
   const list = $("#ruleList");
@@ -650,6 +717,7 @@ function renderProducts() {
   $("#productList").innerHTML = "";
   (settings.products || []).forEach((p) => addProductRow(p));
   emptyRow($("#productList"), "Chưa có sản phẩm.");
+  prRenumber();
   if (pinState) markPinnedRow(pinState.index);
 }
 function renderRules() {
@@ -735,6 +803,7 @@ window.addEventListener("pywebviewready", async () => {
   renderOverlay(await api.overlay_info());
   renderDevices(init.devices, init.cable);
   renderStats(init.stats);
+  setTimeout(() => psAutoNick().catch(() => {}), 1200);  // nick đang đăng nhập đã gắn bộ nào thì dùng bộ đó
   api.move_pin(0, 0, false); // hiện sản phẩm đầu tiên trên thanh ghim (không bấm ghim trên sàn)
   log("Sẵn sàng. Chọn sàn đang live, kết nối rồi bật Live tự động, hoặc gửi bình luận thử.", "success");
 });
@@ -1224,9 +1293,11 @@ function psRender() {
   psEnsure();
   const curCount = $$("#productList .row").length;
   $("#psSelect").innerHTML = psSets.map((s, i) =>
-    `<option value="${i}">${esc(s.name)} (${i === psIdx ? (curCount || (s.products || []).length) : (s.products || []).length} SP)${i === psIdx ? " · đang dùng" : ""}</option>`).join("");
+    `<option value="${i}">${esc(s.name)} · ${i === psIdx ? (curCount || (s.products || []).length) : (s.products || []).length} sản phẩm${s.nick ? " · @" + esc(s.nick) : ""}${i === psIdx ? " · đang dùng" : ""}</option>`).join("");
   $("#psSelect").value = String(psIdx);
   $("#psDel").disabled = psSets.length < 2;
+  psNickRender();
+  cartInfoRender();
 }
 async function psSwitch(i) {
   psEnsure();
@@ -1267,6 +1338,190 @@ $("#psDel").addEventListener("click", async () => {
   psRender();
 });
 $("#addProduct").addEventListener("click", () => setTimeout(psRender, 0));
+
+// ---------- gắn bộ sản phẩm với nick đang đăng nhập ----------
+function loginNick() {
+  const i = ((settings && settings.login_info) || {})[curPlat()];
+  return i && i.logged ? String(i.name || "").replace(/^@/, "").trim() : "";
+}
+function psNickRender() {
+  const box = $("#psNickInfo"); if (!box) return;
+  const i = ((settings && settings.login_info) || {})[curPlat()], nick = loginNick(), set = psSets[psIdx] || {};
+  const pl = ({ tiktok: "TikTok", shopee: "Shopee", facebook: "Facebook" })[curPlat()] || "";
+  let s = !i ? `Chưa kiểm tra đăng nhập ${pl} — vào mục Đăng nhập.`
+    : !i.logged ? `${pl}: chưa đăng nhập.`
+    : nick ? `Nick ${pl} đang đăng nhập: <b>${esc(nick)}</b>.` : `${pl} đã đăng nhập (app chưa đọc được tên nick).`;
+  s += set.nick ? (nick && set.nick.toLowerCase() === nick.toLowerCase() ? " Bộ này đã gắn với nick này." : ` Bộ này gắn với nick <b>${esc(set.nick)}</b>.`) : " Bộ này chưa gắn nick nào.";
+  box.innerHTML = s;
+  $("#psBind").disabled = !nick || (set.nick || "").toLowerCase() === nick.toLowerCase();
+}
+$("#psBind").addEventListener("click", async () => {
+  const nick = loginNick(); if (!nick) return toast("Chưa có nick đang đăng nhập — vào mục Đăng nhập, bấm Kiểm tra.");
+  psEnsure();
+  psSets.forEach((s, i) => { if (i !== psIdx && (s.nick || "").toLowerCase() === nick.toLowerCase()) delete s.nick; });  // mỗi nick chỉ một bộ
+  psSets[psIdx].nick = nick;
+  await save(); psRender();
+  toast(`Đã gắn bộ "${psSets[psIdx].name}" với nick ${nick} — bắt đầu live bằng nick này app tự chọn bộ này.`);
+});
+async function psAutoNick() {
+  const nick = loginNick().toLowerCase(); if (!nick) return false;
+  psEnsure();
+  const i = psSets.findIndex((s) => (s.nick || "").toLowerCase() === nick);
+  if (i < 0 || i === psIdx) return false;
+  await psSwitch(i);
+  toast(`Nick ${loginNick()} → tự chọn bộ sản phẩm "${psSets[i].name}"`);
+  return true;
+}
+
+// ---------- chọn nhiều / xóa / AI viết hàng loạt ----------
+$("#prAll").addEventListener("change", (e) => { $$("#productList .ps-chk").forEach((c) => (c.checked = e.target.checked)); prRenumber(); });
+$("#prDelSel").addEventListener("click", async () => {
+  const rows = [...$$("#productList .row.product")];
+  const sel = rows.filter((r) => r.querySelector(".ps-chk").checked);
+  const kill = sel.length ? sel : rows;
+  if (!kill.length) return;
+  if (!confirm(sel.length ? `Xóa ${sel.length} sản phẩm đã chọn?` : `Xóa TẤT CẢ ${rows.length} sản phẩm của bộ "${(psSets[psIdx] || {}).name || ""}"?`)) return;
+  kill.forEach((r) => r.remove());
+  emptyRow($("#productList"), "Chưa có sản phẩm.");
+  prRenumber(); await save(); psRender();
+  toast(`Đã xóa ${kill.length} sản phẩm`);
+});
+$("#prKitAll").addEventListener("click", async () => {
+  const rows = [...$$("#productList .row.product")].filter((r) => r.querySelector(".p-name").value.trim());
+  const sel = rows.filter((r) => r.querySelector(".ps-chk").checked);
+  const todo = sel.length ? sel : rows.filter((r) => !r.querySelector(".p-desc").value.trim() || !qaParse(r.querySelector(".p-qa").value).length);
+  if (!todo.length) return toast("Sản phẩm nào cũng đã có thông tin & hỏi–đáp. Tích chọn sản phẩm để AI viết lại.");
+  const b = $("#prKitAll"); b.disabled = true;
+  let ok = 0;
+  try {
+    for (const [k, row] of todo.entries()) {
+      b.textContent = `🤖 AI đang viết ${k + 1}/${todo.length}…`;
+      const r = await api.product_kit(readProductRow(row));
+      if (!r.ok) { toast(r.error); log(r.error, "error"); break; }
+      kitApply(row, r); ok++;
+    }
+    if (ok) { await save(); toast(`AI đã viết thông tin & hỏi–đáp cho ${ok} sản phẩm (đã lưu). Bấm Sửa để xem lại.`); }
+  } finally {
+    b.disabled = false; b.innerHTML = '🤖 AI viết thông tin &amp; Q&amp;A <span class="pill-n" id="prKitN">0</span>'; prRenumber();
+  }
+});
+
+// ---------- lấy sản phẩm từ giỏ live (trình duyệt đã đăng nhập) ----------
+function prNorm(s) {
+  return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, " ").trim();
+}
+function prSame(p, c) {
+  if (p.product_id && c.product_id) return p.product_id === c.product_id;
+  const a = prNorm(p.platform_name || p.name), b = prNorm(c.platform_name || c.name);
+  if (!a || !b) return false;
+  if (a === b || prNorm(p.name) === prNorm(c.name)) return true;
+  const A = new Set(a.split(" ")), B = new Set(b.split(" "));
+  const inter = [...A].filter((x) => B.has(x)).length;
+  return inter / (A.size + B.size - inter) >= 0.7;
+}
+function cartInfoRender() {
+  const el = $("#cartInfo"); if (!el) return;
+  const at = (psSets[psIdx] || {}).cart_at;
+  el.textContent = at
+    ? `Thứ tự giỏ cập nhật lúc ${new Date(at * 1000).toLocaleString("vi-VN", { hour12: false })}. Giỏ mỗi buổi live có thể xếp khác — bấm «Cập nhật thứ tự giỏ» trước khi lên live để «mã N» và thứ tự đọc/ghim khớp giỏ buổi đó.`
+    : "Bộ này chưa cập nhật thứ tự giỏ lần nào. Giỏ mỗi buổi live có thể xếp khác — bấm «Cập nhật thứ tự giỏ» trước khi lên live để «mã N» và thứ tự đọc/ghim khớp giỏ buổi đó.";
+  const u = $("#cartUrl");
+  if (u && document.activeElement !== u) u.value = (settings.cart_urls || {})[curPlat()] || "";
+}
+$("#cartUrl").addEventListener("change", async (e) => {
+  const urls = { ...(settings.cart_urls || {}) };
+  urls[curPlat()] = e.target.value.trim();
+  settings = await api.save_settings({ cart_urls: urls });
+  toast("Đã lưu link trang giỏ live");
+});
+let cartLast = [];
+async function cartGet(btn, label) {
+  btn.disabled = true; btn.textContent = "⏳ Đang mở giỏ live & đọc sản phẩm…";
+  try {
+    await save();
+    const r = await api.cart_fetch();
+    if (!r.ok) { toast(r.error); log(r.error, "warn"); return null; }
+    if (r.how === "ai") log("Giỏ live: trang không có dữ liệu sản phẩm đọc được, đã dùng AI đọc chữ trên trang — kiểm tra lại tên/giá.", "warn");
+    return r.products;
+  } finally { btn.disabled = false; btn.textContent = label; }
+}
+function curProducts() { return [...$$("#productList .row.product")].map(readProductRow); }
+function cartPreview(items, note) {
+  cartLast = items;
+  const have = curProducts();
+  $("#cartPreview").innerHTML = `<div class="hint" style="margin:6px 0">${esc(note)}</div>`
+    + items.map((c, i) => {
+      const dup = have.some((p) => prSame(p, c));
+      return `<label class="cart-row"><input type="checkbox" data-ci="${i}" ${dup ? "" : "checked"}><span class="cr-n">${i + 1}</span>
+        ${c.image ? `<span class="ps-thumb" style="background-image:url('${esc(c.image)}')"></span>` : ""}
+        <span><b>${esc(c.name)}</b> <span class="hint">${esc(c.price || "")}${c.product_id ? " · ID " + esc(c.product_id) : ""}${dup ? " · đã có trong bộ" : ""}</span></span></label>`;
+    }).join("")
+    + `<div class="inline" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="btn primary sm" id="cartAddSel" type="button">+ Thêm sản phẩm đã tích</button>
+       <button class="btn sm" id="cartReplace" type="button">↺ Làm bộ này giống hệt giỏ</button>
+       <button class="btn sm ghost" id="cartHide" type="button">Đóng</button></div>`;
+}
+function cartToProduct(c) { return { name: c.name, price: c.price, platform_name: c.platform_name || c.name, product_id: c.product_id || "", image: c.image || "", script: "" }; }
+$("#cartFetch").addEventListener("click", async (e) => {
+  const items = await cartGet(e.currentTarget, "🛒 Lấy sản phẩm từ giỏ live");
+  if (!items) return;
+  cartPreview(items, `Giỏ live đang có ${items.length} sản phẩm (đúng thứ tự giỏ). Tích sản phẩm muốn thêm vào bộ "${(psSets[psIdx] || {}).name || ""}".`);
+});
+document.addEventListener("click", async (e) => {
+  if (e.target.closest("#cartHide")) { $("#cartPreview").innerHTML = ""; return; }
+  if (e.target.closest("#cartAddSel")) {
+    const pick = $$("#cartPreview [data-ci]").filter((x) => x.checked).map((x) => cartLast[+x.dataset.ci]);
+    if (!pick.length) return toast("Chưa tích sản phẩm nào.");
+    pick.forEach((c) => addProductRow(cartToProduct(c)));
+    $("#cartPreview").innerHTML = "";
+    await save(); psRender();
+    toast(`Đã thêm ${pick.length} sản phẩm. Bấm «AI viết thông tin & Q&A» để AI viết thông tin + hỏi–đáp.`);
+    return;
+  }
+  if (e.target.closest("#cartReplace")) {
+    const old = curProducts().filter((p) => p.name);
+    const used = new Set();
+    const next = cartLast.map((c) => {
+      const k = old.findIndex((p, j) => !used.has(j) && prSame(p, c));
+      if (k < 0) return cartToProduct(c);
+      used.add(k);
+      return { ...old[k], price: c.price || old[k].price, platform_name: c.platform_name || old[k].platform_name, product_id: c.product_id || old[k].product_id, image: old[k].image || c.image || "" };
+    });
+    const gone = old.length - used.size;
+    if (gone && !confirm(`${gone} sản phẩm của bộ không có trong giỏ sẽ bị bỏ khỏi bộ. Tiếp tục?`)) return;
+    settings.products = next;
+    renderProducts();
+    psEnsure(); psSets[psIdx].cart_at = Date.now() / 1000;
+    $("#cartPreview").innerHTML = "";
+    await save(); psRender();
+    toast(`Bộ đã giống giỏ: ${next.length} sản phẩm (giữ nguyên kịch bản/hỏi–đáp của sản phẩm đã có).`);
+  }
+});
+$("#cartOrder").addEventListener("click", async (e) => {
+  const rows = [...$$("#productList .row.product")];
+  if (!rows.length) return toast("Bộ chưa có sản phẩm — bấm «Lấy sản phẩm từ giỏ live» trước.");
+  const items = await cartGet(e.currentTarget, "🔢 Cập nhật thứ tự giỏ");
+  if (!items) return;
+  const data = rows.map(readProductRow), used = new Set(), order = [], fresh = [];
+  items.forEach((c) => {
+    const k = data.findIndex((p, j) => !used.has(j) && prSame(p, c));
+    if (k < 0) { fresh.push(c); return; }
+    used.add(k); order.push(rows[k]);
+    if (c.price) rows[k].querySelector(".p-price").value = c.price;
+    if (c.product_id && !rows[k].querySelector(".p-pid").value) rows[k].querySelector(".p-pid").value = c.product_id;
+    if (!rows[k].querySelector(".p-plat").value.trim()) rows[k].querySelector(".p-plat").value = c.platform_name || c.name;
+  });
+  const rest = rows.filter((r, j) => !used.has(j));
+  const list = $("#productList");
+  [...order, ...rest].forEach((r) => { list.appendChild(r); prSum(r); });
+  prRenumber();
+  psEnsure(); psSets[psIdx].cart_at = Date.now() / 1000;
+  await save(); psRender();
+  let msg = `Đã xếp ${order.length} sản phẩm theo đúng thứ tự giỏ.`;
+  if (rest.length) msg += ` ${rest.length} sản phẩm không có trong giỏ được đưa xuống cuối.`;
+  toast(msg);
+  if (fresh.length) cartPreview(fresh, `Giỏ có ${fresh.length} sản phẩm chưa có trong bộ — tích để thêm (sẽ thêm vào cuối, bấm «Cập nhật thứ tự giỏ» lại để xếp).`);
+  else $("#cartPreview").innerHTML = "";
+});
 
 // ---------- từ thay thế khi đọc ----------
 let repList = [];
@@ -1848,6 +2103,7 @@ async function loginCheck(p) {
     settings = r.settings;
   } finally { delete c.dataset.busy; }
   loginRender();
+  if (p === curPlat()) { psNickRender(); psAutoNick(); }
 }
 $("#loginPlat").addEventListener("change", () => {
   const pp = $("#platPick");

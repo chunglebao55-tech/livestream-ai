@@ -146,8 +146,41 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
 .sub-head h2 { margin: 0; }
 .rows { display: flex; flex-direction: column; gap: 8px; }
 .row { display: grid; gap: 8px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px; align-items: start; }
-.row.product { grid-template-columns: 1.4fr .7fr .5fr auto auto; padding: 12px; }
-.row.product .p-desc, .row.product .p-script, .row.product .p-extra { grid-column: 1 / -1; }
+.row.product { display: block; padding: 0; overflow: hidden; }
+.row.product .p-edit { display: grid; gap: 8px; grid-template-columns: 1.4fr .7fr .5fr auto; padding: 12px; border-top: 1px solid var(--border); align-items: start; }
+.row.product .p-desc, .row.product .p-script, .row.product .p-extra, .row.product .p-more { grid-column: 1 / -1; }
+.row.product.editing { border-color: var(--accent2); }
+/* bảng sản phẩm */
+.pr-head, .p-sum { display: grid; grid-template-columns: 28px 34px 74px minmax(180px, 1fr) 110px 90px 80px 170px; gap: 10px; align-items: center; }
+.pr-head { padding: 8px 12px; color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+  background: var(--panel2); border-radius: 10px 10px 0 0; margin-top: 10px; }
+.p-sum { padding: 9px 12px; }
+.ps-idx { width: 26px; height: 26px; border-radius: 50%; background: var(--panel2); border: 1px solid var(--border); display: grid; place-items: center; font-size: 12px; }
+.ps-move { display: flex; gap: 4px; }
+.ps-move .btn { padding: 3px 8px; }
+.ps-main { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.ps-main > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.ps-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-sub { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-thumb { width: 38px; height: 38px; border-radius: 7px; flex-shrink: 0; background: var(--panel2) center/cover no-repeat; border: 1px solid var(--border); }
+.ps-thumb.empty-th { display: none; }
+.ps-price { font-size: 13px; }
+.ps-act { display: flex; gap: 6px; justify-content: flex-end; }
+.tagx { display: inline-block; font-size: 11px; padding: 2px 9px; border-radius: 999px; }
+.tagx.ok { background: #2ecc7122; color: var(--ok); }
+.tagx.no { background: #ff547018; color: var(--err); }
+.pill-n { display: inline-block; min-width: 18px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--accent2); color: #0b0d12; font-weight: 700; font-size: 11px; text-align: center; }
+.ptabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: 2px 0 14px; }
+.ptab-btn { background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--muted); padding: 9px 14px; cursor: pointer; font: inherit; font-weight: 600; }
+.ptab-btn.on { color: var(--text); border-bottom-color: var(--accent); }
+.ptab:not(.on) { display: none; }
+.ptab { display: flex; flex-direction: column; gap: 14px; }
+.ps-nick { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-top: 4px; }
+.cart-url { margin-top: 6px; }
+.cart-url summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.cart-url input { width: 100%; margin-top: 6px; }
+.cart-row .cr-n { width: 22px; color: var(--muted); font-size: 12px; text-align: right; }
+.cart-row .ps-thumb { width: 30px; height: 30px; }
 .p-extra { display: grid; grid-template-columns: 1.4fr auto 1fr; gap: 8px; }
 .row.product .p-script { min-height: 110px; font-size: 13px; }
 .row .mini { display: flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: 12px; }
@@ -172,6 +205,8 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
 .row textarea { resize: vertical; min-height: 38px; }
 .row .del { background: transparent; border: 0; color: var(--muted); cursor: pointer; font-size: 18px; padding: 6px; }
 .row .del:hover { color: var(--err); }
+.row .ps-act .del { border: 1px solid var(--err); color: var(--err); font-size: 12px; padding: 5px 10px; border-radius: 8px; }
+.row .ps-act .del:hover { background: #ff547018; }
 .rows .empty { padding: 24px; border: 1px dashed var(--border); border-radius: 10px; }
 
 main { display: flex; flex-direction: column; }

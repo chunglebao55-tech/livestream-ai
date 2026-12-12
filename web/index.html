@@ -287,34 +287,73 @@
     <!-- SCRIPT -->
     <section class="page" id="page-script">
       <header class="page-head"><h1>Sản phẩm</h1><button class="btn primary save-btn">Lưu</button></header>
-      <div class="form-grid">
-        <label>Tên shop<input data-key="shop_name" placeholder="VD: Shop Thời Trang Mai"></label>
-        <label>Người dẫn live<input data-key="host_name" placeholder="VD: Chị Mai"></label>
-        <label class="full">Tính cách / cách nói chuyện của AI
-          <textarea data-key="persona" rows="3"></textarea></label>
-        <label class="full">Thông tin shop (ship, đổi trả, khuyến mãi, cách đặt hàng...)
-          <textarea data-key="shop_info" rows="4" placeholder="VD: Freeship đơn từ 300k. Đổi trả trong 7 ngày. Đặt hàng bấm giỏ hàng góc trái."></textarea></label>
+      <div class="ptabs">
+        <button class="ptab-btn on" type="button" data-ptab-go="products">🛍️ Sản phẩm</button>
+        <button class="ptab-btn" type="button" data-ptab-go="general">⚙️ Cài đặt chung</button>
       </div>
-      <div class="sub-head" id="cardProducts"><h2>Sản phẩm</h2>
-        <span class="inline"><button class="btn" id="toggleFromLink">🔗 Thêm từ link (AI đọc)</button><button class="btn" id="addProduct">+ Thêm sản phẩm</button></span></div>
-      <div class="ps-bar">
-        <label class="inline" style="align-items:center;gap:8px">📦 Bộ sản phẩm <select id="psSelect"></select></label>
-        <input id="psName" placeholder="Tên bộ (vd: Nick TikTok 2, Shopee)">
-        <button class="btn sm" id="psNew" type="button">+ Tạo bộ mới</button>
-        <button class="btn sm ghost" id="psRename" type="button">Đổi tên</button>
-        <button class="btn sm ghost" id="psDel" type="button">Xóa bộ</button>
-        <span class="hint">Mỗi bộ một danh sách sản phẩm + kịch bản riêng; đổi bộ không mất dữ liệu.</span>
-      </div>
-      <div class="card hidden" id="fromLinkCard">
-        <div class="form-grid">
-          <label class="full">Link sản phẩm (Shopee, TikTok Shop, Lazada, web shop...)<input id="plUrl" placeholder="https://..."></label>
-          <label class="full">Hoặc dán mô tả / ghi chú thêm (không bắt buộc)<textarea id="plText" rows="3" placeholder="Dán tên, giá, mô tả sản phẩm nếu trang cần đăng nhập"></textarea></label>
+      <div class="ptab" data-ptab="general">
+        <div class="card">
+          <h2>🏪 Thông tin shop &amp; người dẫn</h2>
+          <div class="form-grid">
+            <label>Tên shop<input data-key="shop_name" placeholder="VD: Shop Thời Trang Mai"></label>
+            <label>Người dẫn live<input data-key="host_name" placeholder="VD: Chị Mai"></label>
+            <label class="full">Tính cách / cách nói chuyện của AI
+              <textarea data-key="persona" rows="3"></textarea></label>
+            <label class="full">Thông tin shop (ship, đổi trả, khuyến mãi, cách đặt hàng...)
+              <textarea data-key="shop_info" rows="4" placeholder="VD: Freeship đơn từ 300k. Đổi trả trong 7 ngày. Đặt hàng bấm giỏ hàng góc trái."></textarea></label>
+          </div>
         </div>
-        <div class="inline" style="margin-top:10px"><button class="btn primary" id="plGo" type="button">✨ AI đọc và thêm sản phẩm</button>
-          <span class="hint" style="align-self:center">Trang cần đăng nhập (Shopee): mở Trình duyệt của app ở mục Kết nối live, đăng nhập trước.</span></div>
       </div>
-      <p class="hint">Mỗi dòng trong ô kịch bản là một câu. Khi live tự động, app đọc lần lượt các câu của sản phẩm đang ghim. Dùng <code>{name}</code>, <code>{price}</code> để chèn tên, giá.</p>
-      <div id="productList" class="rows"></div>
+      <div class="ptab on" data-ptab="products">
+        <div class="card" id="cardSets">
+          <h2>📦 Bộ sản phẩm</h2>
+          <p class="hint">Mỗi nick một bộ sản phẩm riêng. Đổi nick thì chọn bộ của nick đó — không phải xóa rồi thêm lại. Gắn bộ với nick đang đăng nhập thì lúc bắt đầu live app tự chọn đúng bộ.</p>
+          <div class="ps-bar">
+            <select id="psSelect"></select>
+            <input id="psName" placeholder="Tên bộ (vd: Nick 2, Shopee)">
+            <button class="btn sm" id="psNew" type="button">+ Tạo bộ mới</button>
+            <button class="btn sm ghost" id="psRename" type="button">Đổi tên</button>
+            <button class="btn sm ghost" id="psDel" type="button">Xóa bộ</button>
+          </div>
+          <div class="ps-nick"><span class="hint" id="psNickInfo"></span>
+            <button class="btn sm" id="psBind" type="button">🔗 Gắn bộ đang dùng với nick đang đăng nhập</button></div>
+        </div>
+
+        <div class="card" id="cardCart" data-plat="tiktok shopee">
+          <h2>🛒 Lấy sản phẩm từ giỏ live</h2>
+          <div class="inline" style="flex-wrap:wrap;gap:8px">
+            <button class="btn primary" id="cartFetch" type="button">🛒 Lấy sản phẩm từ giỏ live</button>
+            <button class="btn" id="cartOrder" type="button">🔢 Cập nhật thứ tự giỏ</button>
+          </div>
+          <p class="hint" id="cartInfo"></p>
+          <details class="cart-url"><summary>Link trang giỏ live (để trống = trang mặc định của sàn)</summary>
+            <input id="cartUrl" placeholder="https://...">
+            <p class="hint">App mở trang này bằng trình duyệt đã đăng nhập ở mục Đăng nhập (tab nền, đọc xong tự đóng) và lấy đúng danh sách + thứ tự sản phẩm trong giỏ. Nếu sàn đổi trang, mở trang giỏ live trong trình duyệt của app rồi dán link vào đây.</p>
+          </details>
+          <div id="cartPreview" class="cart-list"></div>
+        </div>
+
+        <div class="card" id="cardProducts">
+          <div class="sub-head"><h2>🛍️ Sản phẩm <span class="hint" id="prCount"></span></h2>
+            <span class="inline" style="flex-wrap:wrap;gap:6px">
+              <button class="btn primary sm" id="addProduct" type="button">+ Thêm sản phẩm</button>
+              <button class="btn sm" id="toggleFromLink" type="button">🔗 Thêm từ link (AI đọc)</button>
+              <button class="btn sm" id="prKitAll" type="button">🤖 AI viết thông tin &amp; Q&amp;A <span class="pill-n" id="prKitN">0</span></button>
+              <button class="btn sm danger" id="prDelSel" type="button">🗑 Xóa</button>
+            </span></div>
+          <p class="hint">Thứ tự # = thứ tự ghim và «mã N» khách gõ. Dùng ▲ ▼ để đổi. Bấm Sửa để viết kịch bản, ưu đãi, hỏi–đáp, video.</p>
+          <div class="card hidden" id="fromLinkCard">
+            <div class="form-grid">
+              <label class="full">Link sản phẩm (Shopee, TikTok Shop, Lazada, web shop...)<input id="plUrl" placeholder="https://..."></label>
+              <label class="full">Hoặc dán mô tả / ghi chú thêm (không bắt buộc)<textarea id="plText" rows="3" placeholder="Dán tên, giá, mô tả sản phẩm nếu trang cần đăng nhập"></textarea></label>
+            </div>
+            <div class="inline" style="margin-top:10px"><button class="btn primary" id="plGo" type="button">✨ AI đọc và thêm sản phẩm</button>
+              <span class="hint" style="align-self:center">Trang cần đăng nhập (Shopee): đăng nhập ở mục Đăng nhập trước.</span></div>
+          </div>
+          <div class="pr-head"><input type="checkbox" id="prAll" title="Chọn tất cả"><span>#</span><span>Thứ tự</span><span>Sản phẩm</span><span>Giá</span><span>Thông tin</span><span>Hỏi–đáp</span><span></span></div>
+          <div id="productList" class="rows"></div>
+        </div>
+      </div>
 
       <div class="card">
         <h2>Live tự động</h2>

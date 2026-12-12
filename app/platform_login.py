@@ -33,3 +33,17 @@ def live_url(s: dict, plat: str) -> str:
     if plat == "shopee":
         return f"https://{domain_of(s, plat)}/"
     return "https://www.facebook.com/live/producer"
+
+
+def cart_url(s: dict, plat: str) -> str:
+    """Trang có danh sách sản phẩm của giỏ live (người bán tự dán được ở ô Link trang giỏ live)."""
+    own = ((s.get("cart_urls") or {}).get(plat) or "").strip()
+    if own:
+        return own if own.startswith(("http://", "https://")) else "https://" + own
+    if plat == "tiktok":  # Trình quản lý LIVE của TikTok Shop (giỏ hàng phiên live)
+        return "https://shop.tiktok.com/streamer/live/product/dashboard"
+    if plat == "shopee":  # Kênh Người Bán: danh sách sản phẩm của shop
+        dom = domain_of(s, plat)
+        return "https://banhang.shopee.vn/portal/product/list/all" if dom == "shopee.vn" \
+            else f"https://seller.{dom}/portal/product/list/all"
+    return ""

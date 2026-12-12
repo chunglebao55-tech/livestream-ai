@@ -16,6 +16,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Awaitable, Callable
 from urllib.parse import urlparse
@@ -305,6 +306,7 @@ class CDP:
         self._ids = itertools.count(1)
         self._pending: dict[int, asyncio.Future] = {}
         self._reader: asyncio.Task | None = None
+        self.on_event = None  # hàm(method, params) nhận sự kiện của tab (vd Network.*), không được chờ trong hàm này
 
     async def open(self, ws_url: str) -> None:
         self.ws = await ws_connect(ws_url, max_size=None, open_timeout=10)
@@ -314,6 +316,12 @@ class CDP:
         try:
             async for raw in self.ws:
                 msg = json.loads(raw)
+                if "id" not in msg and self.on_event and msg.get("method"):
+                    try:
+                        self.on_event(msg["method"], msg.get("params") or {})
+                    except Exception:  # noqa: BLE001
+                        pass
+                    continue
                 fut = self._pending.pop(msg.get("id"), None)
                 if fut and not fut.done():
                     fut.set_result(msg)
@@ -604,6 +612,92 @@ class WebSource:
             return f"TITLE: {title}\n" + "\n".join(out)[:30000]
         finally:
             await cdp.close()
+
+    async def grab_cart(self, url: str, account: str) -> dict:
+        """Mở trang giỏ live/quản lý sản phẩm trong một tab nền của trình duyệt đã đăng nhập, đọc dữ liệu sản phẩm
+        mà trang tải về (đúng thứ tự trên trang). Trả {products, page_text, url, login}."""
+        from .cart_grab import looks_like_login, products_from_responses
+        if not self.browser_open or (self.profile or "") != account:
+            await self.open_browser("", account)
+        ver = await self._http("GET", "/json/version")
+        root = CDP()
+        await root.open(ver["webSocketDebuggerUrl"])
+        try:
+            tid = (await root.send("Target.createTarget", {"url": "about:blank", "background": True}))["targetId"]
+        finally:
+            await root.close()
+        keep_open = False
+        cdp = await self._attach(tid)
+        try:
+            wanted: dict[str, str] = {}
+            bodies: list[tuple[int, str, object]] = []
+            tasks: list[asyncio.Task] = []
+            last = [time.monotonic()]
+            order = itertools.count()
+
+            async def fetch(rid: str, rurl: str, n: int):
+                try:
+                    res = await cdp.send("Network.getResponseBody", {"requestId": rid}, timeout=10)
+                    body = res.get("body") or ""
+                    if res.get("base64Encoded"):
+                        import base64
+                        body = base64.b64decode(body).decode("utf-8", "replace")
+                    body = body.strip()
+                    if body[:1] in "{[" and len(body) < 8_000_000:
+                        bodies.append((n, rurl, json.loads(body)))
+                except Exception:  # noqa: BLE001
+                    pass
+
+            def on_event(method: str, p: dict):
+                if method == "Network.responseReceived":
+                    r = p.get("response") or {}
+                    if "json" in (r.get("mimeType") or "") or p.get("type") in ("XHR", "Fetch"):
+                        wanted[p["requestId"]] = r.get("url", "")
+                elif method == "Network.loadingFinished" and p.get("requestId") in wanted:
+                    last[0] = time.monotonic()
+                    rid = p["requestId"]
+                    tasks.append(asyncio.create_task(fetch(rid, wanted.pop(rid), next(order))))
+
+            cdp.on_event = on_event
+            await cdp.send("Network.enable", {"maxTotalBufferSize": 64_000_000, "maxResourceBufferSize": 16_000_000})
+            await cdp.send("Page.enable")
+            await cdp.send("Page.navigate", {"url": url})
+            start = time.monotonic()
+            while time.monotonic() - start < 25:  # chờ trang tải xong dữ liệu (yên 3 giây hoặc tối đa 25 giây)
+                await asyncio.sleep(0.5)
+                if time.monotonic() - start > 6 and time.monotonic() - last[0] > 3:
+                    break
+            cur = await cdp.evaluate("location.href") or url
+            if looks_like_login(cur):
+                keep_open = True  # để người bán đăng nhập ngay trong tab này
+                return {"products": [], "page_text": "", "url": cur, "login": True}
+            for _ in range(5):  # cuộn để trang tải thêm sản phẩm (giỏ dài)
+                moved = await cdp.evaluate(
+                    "(() => { const els = [document.scrollingElement, ...document.querySelectorAll('*')]"
+                    ".filter((e) => e && e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(e).overflowY || '') || e === document.scrollingElement);"
+                    " let m = false; for (const e of els) { const b = e.scrollTop; e.scrollTop += e.clientHeight * 0.9; if (e.scrollTop !== b) { m = true;"
+                    " (e === document.scrollingElement ? window : e).dispatchEvent(new Event('scroll')); } } return m; })()")
+                if not moved:
+                    break
+                await asyncio.sleep(1.5)
+            await asyncio.sleep(1)
+            if tasks:
+                await asyncio.gather(*tasks, return_exceptions=True)
+            bodies.sort(key=lambda b: b[0])
+            products = products_from_responses([(u, d) for _, u, d in bodies])
+            text = ""
+            if not products:
+                text = (await cdp.evaluate("(document.body ? document.body.innerText : '').slice(0, 30000)") or "")
+                text = f"TITLE: {await cdp.evaluate('document.title') or ''}\n{text}"
+            return {"products": products, "page_text": text, "url": cur, "login": False}
+        finally:
+            cdp.on_event = None
+            await cdp.close()
+            if not keep_open:
+                try:
+                    await self._http("GET", f"/json/close/{tid}")
+                except Exception:  # noqa: BLE001
+                    pass
 
     async def bring_front(self, tab_id: str) -> None:
         """Đưa tab lên trước và nháy cửa sổ trình duyệt trên thanh tác vụ (không giành bàn phím của game/app khác)."""

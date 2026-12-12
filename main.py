@@ -729,6 +729,15 @@ class Api:
         except Exception as exc:  # noqa: BLE001
             return {"ok": False, "error": str(exc)}
 
+    def cart_fetch(self):
+        try:
+            r = self._engine.cart_fetch()
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}
+        if not r["products"]:
+            return {"ok": False, "error": f"Không thấy sản phẩm nào trong giỏ ở trang {r['url']} — giỏ trống hoặc link trang giỏ live chưa đúng."}
+        return {"ok": True, **r}
+
     def web_import_products(self, tab_id: str):
         if not tab_id:
             return {"ok": False, "error": "Chọn tab đang mở trang giỏ hàng / danh sách sản phẩm."}

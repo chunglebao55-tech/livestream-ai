@@ -285,6 +285,29 @@ class Engine:
     def web_post(self, text: str) -> dict:
         return self.call(self.web.post_text(text)).result(timeout=30)
 
+    def cart_fetch(self) -> dict:
+        """Lấy sản phẩm của giỏ live sàn đang chọn bằng trình duyệt đã đăng nhập của sàn đó (giữ thứ tự giỏ)."""
+        from .platform_login import account_of, cart_url
+        s = self.settings.all()
+        plat = s.get("live_platform") or "tiktok"
+        url = cart_url(s, plat)
+        if not url:
+            raise RuntimeError("Sàn này không có giỏ live — thêm sản phẩm bằng tay hoặc từ link.")
+
+        async def run():
+            res = await self.web.grab_cart(url, account_of(plat))
+            if res["login"]:
+                raise RuntimeError("Sàn đòi đăng nhập — đăng nhập trong cửa sổ trình duyệt vừa mở (hoặc ở mục Đăng nhập) rồi bấm lại.")
+            items, how = res["products"], "data"
+            if not items and len(res["page_text"]) > 80:
+                from .ai import provider_ready
+                if not any(provider_ready(s, p) for p in ("builtin", "gemini", "openai", "anthropic", "compat")):
+                    raise RuntimeError("Không đọc được dữ liệu giỏ từ trang này. Kiểm tra lại link trang giỏ live, "
+                                       "hoặc bật AI (mục Cấu hình AI) để app đọc chữ trên trang.")
+                items, how = await self.ai.extract_products(s, res["page_text"]), "ai"
+            return {"products": items, "url": res["url"], "how": how}
+        return self.call(run()).result(timeout=180)
+
     def web_import_products(self, tab_id: str) -> list[dict]:
         async def run():
             text = await self.web.tab_text(tab_id)
