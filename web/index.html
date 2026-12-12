@@ -228,9 +228,135 @@
     </section>
 
     <section class="page" id="page-sources">
-      <header class="page-head"><h1>Setup Live</h1><button class="btn primary save-btn">Lưu</button></header>
-      <p class="hint">Mỗi lần chỉ live <b>một sàn</b>. Đang chọn: <b id="platNow">TikTok</b> — đổi ở ô <b>Sàn đang live</b> trên trang Bảng live. Trang này chỉ hiện phần dùng cho sàn đó; kết nối sàn này sẽ tự ngắt sàn khác.</p>
+      <header class="page-head">
+        <div class="head-title"><h1>Setup Live</h1><p class="head-sub">Lên live, hàng đợi audio, ghim sản phẩm &amp; trả lời bình luận</p></div>
+        <button class="btn primary save-btn">Lưu</button>
+      </header>
 
+      <div class="card su-ctl">
+        <div class="su-svc" id="suSvc"><span class="hint">Đang kiểm tra dịch vụ…</span></div>
+        <div class="vc-head">
+          <h2>🎛 Điều khiển <span class="su-state" id="suState">đã tắt</span></h2>
+          <span class="inline"><button class="btn" id="suCheck" type="button">✓ Kiểm tra trước live</button><button class="btn su-go" id="suStart" type="button">▶ Bắt đầu</button></span>
+        </div>
+        <p class="hint">Bấm <b>Bắt đầu</b> để avatar đọc kịch bản, ghim sản phẩm và trả lời bình luận. Mỗi lần chỉ live <b>một sàn</b> — đang chọn: <b id="platNow">TikTok</b> (đổi ở ô «Sàn đang live» trên Bảng live).</p>
+        <p class="hint su-now" id="suNow"></p>
+        <p class="hint su-now" id="suPlay"></p>
+        <div id="suCheckOut"></div>
+      </div>
+
+      <div class="ptabs">
+        <button class="ptab-btn on" type="button" data-ptab-go="su-setup">⚙️ Setup</button>
+        <button class="ptab-btn" type="button" data-ptab-go="su-audio">🔊 Audio &amp; Nhật ký</button>
+        <button class="ptab-btn" type="button" data-ptab-go="su-src">🔗 Nguồn bình luận</button>
+      </div>
+
+      <div class="ptab on" data-ptab="su-setup">
+        <div class="card su-set">
+          <h2>⚙️ Cài đặt buổi live</h2>
+          <div class="su-cols">
+            <div class="su-col">
+              <div class="su-k">KHI LIVE</div>
+              <div class="su-item">
+                <label class="su-line"><input type="checkbox" data-key="rotation_enabled"> 📌 <b>Ghim sản phẩm</b> — tự chuyển sau mỗi <input type="number" class="su-num" data-key="default_pin_minutes" min="0.5" max="120" step="0.5"> phút</label>
+                <div class="su-sub" id="suPinInfo">Đang ghim: —</div>
+              </div>
+              <div class="su-item">
+                <label class="su-line"><input type="checkbox" data-zero-for="time_announce_min" data-default="60"> 🕐 <b>Đọc giờ hiện tại</b> mỗi <input type="number" class="su-num" data-key="time_announce_min" min="0" max="240" step="5"> phút</label>
+                <div class="su-sub">Nói giờ thật để khách biết đây là live, không phải video phát lại.</div>
+              </div>
+              <div class="su-item" data-plat="tiktok">
+                <label class="su-line"><input type="checkbox" data-key="welcome_joins"> 🙏 <b>Cảm ơn người vào live</b> mỗi <input type="number" class="su-num" data-key="join_thanks_min" min="0" max="60" step="0.5"> phút</label>
+                <div class="su-sub">Gọi tên 2 người vừa vào, mời thả tim. Để 0 phút = chào từng người.</div>
+              </div>
+              <div class="su-item">
+                <label class="su-line"><input type="checkbox" data-key="product_video_enabled"> 🎬 <b>Chiếu video sản phẩm che avatar</b></label>
+                <div class="su-sub">Video chọn ở nút Sửa trong trang Sản phẩm; sản phẩm chưa có video thì bỏ qua.</div>
+              </div>
+              <div class="su-item">
+                <label class="su-line"><input type="checkbox" data-key="sfx_enabled"> 🔔 <b>Hiệu ứng âm thanh</b> (ting, vỗ tay khi có quà, follow, chốt đơn)</label>
+              </div>
+              <div class="su-item">
+                <label class="su-line"><input type="checkbox" data-key="program_enabled"> 🔄 <b>Tự tạo thêm kịch bản khi audio còn dưới</b> <input type="number" class="su-num" data-key="program_refresh_min" min="2" max="30" step="0.5"> phút</label>
+                <div class="su-sub" id="suPlanInfo">AI tự viết + đọc đoạn mới cho sản phẩm đang ghim (mỗi đoạn một góc nói khác). Hết đoạn mới thì phát lại đoạn cũ — không im lặng. Cần bật AI.</div>
+              </div>
+              <div class="su-item">
+                <label class="su-line">💤 <b>Im lặng bao lâu thì đọc câu tiếp</b> <input type="number" class="su-num" data-key="auto_gap_sec" min="1" max="120"> giây</label>
+              </div>
+              <div class="su-item">
+                <label class="su-line">🗂 <b>Giữ tối đa</b> <input type="number" class="su-num" data-key="program_keep" min="2" max="20"> <b>đoạn mỗi sản phẩm</b></label>
+              </div>
+              <div class="su-item">
+                <label class="su-line"><input type="checkbox" data-key="auto_ai_rewrite"> ✍️ <b>AI diễn đạt lại câu kịch bản mỗi lần đọc</b></label>
+                <div class="su-sub">Đỡ lặp nhưng tốn thêm phí AI, chậm hơn 1–3 giây; không dùng được với avatar dựng sẵn.</div>
+              </div>
+            </div>
+
+            <div class="su-col">
+              <div class="su-k">TRẢ LỜI BÌNH LUẬN</div>
+              <div class="su-item">
+                <label class="su-line"><input type="checkbox" data-key="ai_enabled"> 💬 <b>AI trả lời bình luận</b>
+                  <select class="su-sel" data-key="reply_mode"><option value="all">mọi bình luận</option><option value="questions">chỉ câu hỏi</option></select></label>
+                <div class="su-sub">Tắt thì chỉ trả lời nhanh theo từ khóa (trang Bình luận).</div>
+              </div>
+              <div class="su-item">
+                <label class="su-line"><input type="checkbox" data-key="read_comment_before_reply"> 🗣 <b>Đọc lại bình luận trước khi trả lời</b></label>
+              </div>
+              <div class="su-item">
+                <label class="su-line su-wide">🚫 <b>Bỏ qua bình luận của</b> <input class="su-txt" data-key="ignore_users" placeholder="nick_shop, tai_khoan_phu"></label>
+                <div class="su-sub" id="suIgnoreInfo">Nick của shop, tài khoản phụ… cách nhau dấu phẩy.</div>
+              </div>
+              <div class="su-item">
+                <label class="su-line">⏱ <b>Nghỉ giữa các câu</b> <input type="number" class="su-num" data-key="cooldown_sec" min="0" max="60"> giây · <b>hàng đợi tối đa</b> <input type="number" class="su-num" data-key="max_queue" min="1" max="100"></label>
+              </div>
+              <div class="su-k" style="margin-top:14px">LIVE ĐÔI — GIỌNG PHỤ</div>
+              <div class="su-sub su-duo" id="suDuoInfo"></div>
+              <div class="su-item">
+                <label class="su-line">👥 <b>Giọng phụ gọi host là</b> <select class="su-sel" data-key="duo_call_host"><option value="chị">chị</option><option value="anh">anh</option><option value="">(không xưng hô)</option></select></label>
+              </div>
+              <div class="su-item" data-plat="tiktok">
+                <label class="su-line"><input type="checkbox" data-key="duo_greets"> 👋 <b>Chào người vào / cảm ơn follow, quà, chốt đơn</b> (đỡ lời host)</label>
+              </div>
+              <div class="su-item">
+                <label class="su-line">💬 <b>Giọng phụ đọc bình luận</b> <select class="su-sel" data-key="duo_read_comments"><option value="alternate">Xen kẽ</option><option value="always">Luôn luôn</option><option value="off">Tắt</option></select></label>
+                <div class="su-sub">Giọng phụ đọc lại câu hỏi của khách, host trả lời.</div>
+              </div>
+              <div class="su-item">
+                <label class="su-line">🤝 <b>Giọng phụ «xin deal» mỗi</b> <select class="su-sel" data-key="duo_deal_min"><option value="0">Tắt</option><option value="5">5 phút</option><option value="8">8 phút</option><option value="10">10 phút</option><option value="15">15 phút</option><option value="20">20 phút</option></select></label>
+              </div>
+              <div class="su-item">
+                <label class="su-line"><input type="checkbox" data-key="duo_real_coupon"> 🎟 <b>Giỏ hàng có mã giảm giá thật</b></label>
+                <div class="su-sub">Host nhắc khách lấy mã; vẫn không tự bịa ưu đãi.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="vc-head"><h2>🗨 Câu chung</h2><button class="btn sm" id="sampleGeneral" type="button">Chèn câu mẫu</button></div>
+          <p class="hint">Đọc chen giữa các câu sản phẩm. Mỗi dòng một câu, <code>{product}</code> = sản phẩm đang ghim. Chen 1 câu chung sau mỗi <input type="number" class="su-num" data-key="general_every" min="0" max="20"> câu sản phẩm (0 = không chen).</p>
+          <textarea id="generalLines" rows="6" placeholder="Bạn nào mới vào live thì thả tim và follow shop nha."></textarea>
+        </div>
+      </div>
+
+      <div class="ptab" data-ptab="su-audio">
+        <div class="av-grid av-grid-prev">
+          <div class="card">
+            <div class="vc-head"><h2>🔊 Đang phát</h2><span class="inline"><button class="btn sm ghost" id="suSkip" type="button">⏭ Bỏ qua câu đang đọc</button><button class="btn sm" data-goto="program" type="button">Mở Kịch bản &amp; Audio</button></span></div>
+            <div class="su-playing" id="suPlaying"><span class="hint">Chưa phát đoạn nào.</span></div>
+            <h3 class="mini-h">Hàng đợi tiếp theo <span id="suQSum"></span></h3>
+            <div class="vc-list" id="suQueue"></div>
+          </div>
+          <div class="card">
+            <div class="vc-head"><h2>📜 Nhật ký</h2><button class="btn sm ghost" id="suLogClear" type="button">Xóa màn hình</button></div>
+            <div class="log su-log" id="log2"></div>
+            <h3 class="mini-h">Tạo kịch bản</h3>
+            <div class="pg-log" id="suEvents"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ptab" data-ptab="su-src">
       <div class="card" data-plat="tiktok">
         <h2><span class="dot-status" data-src-dot="tiktok"></span>TikTok LIVE</h2>
         <p class="hint">Nhập tên tài khoản đang live ở thanh trên cùng màn hình <b>Bảng live</b> rồi bấm Kết nối. Không cần đăng nhập.</p>
@@ -297,6 +423,7 @@
         <div class="inline"><button class="btn" id="pinTeach" type="button">📌 Dạy nút Ghim</button><button class="btn ghost" id="pinTest" type="button">Thử ghim sản phẩm đang chọn</button></div>
         <div class="hint" id="pinTaught"></div>
         <label class="switch-row" style="margin-top:8px;display:flex;gap:8px;align-items:center"><input type="checkbox" data-key="auto_pin_platform"> Tự bấm Ghim trên sàn khi app chuyển sản phẩm</label>
+      </div>
       </div>
     </section>
 
@@ -371,38 +498,6 @@
         </div>
       </div>
 
-      <div class="card">
-        <h2>Live tự động</h2>
-        <div class="form-grid">
-          <label>Im lặng bao lâu thì đọc câu tiếp (giây)<input type="number" data-key="auto_gap_sec" min="1" max="120"></label>
-          <label>🕐 Đọc giờ hiện tại mỗi … phút (0 = tắt)<input type="number" data-key="time_announce_min" min="0" max="240" step="5"></label>
-          <label data-plat="tiktok">🙏 Cảm ơn người mới vào mỗi … phút, gọi tên 2 người (0 = chào từng người)<input type="number" data-key="join_thanks_min" min="0" max="60" step="0.5"></label>
-          <label>Bỏ qua bình luận của nick (cách nhau dấu phẩy, vd nick của shop)<input data-key="ignore_users" placeholder="shop_cua_toi"></label>
-          <label class="switch-row"><input type="checkbox" data-key="product_video_enabled"> 🎬 Chiếu video sản phẩm che avatar (chọn video trong từng sản phẩm; thêm nguồn overlay "Video sản phẩm" lên trên avatar)</label>
-          <label>Chen 1 câu chung sau mỗi … câu sản phẩm<input type="number" data-key="general_every" min="0" max="20"></label>
-          <label class="switch-row"><input type="checkbox" data-key="rotation_enabled"> Tự chuyển sản phẩm ghim theo thời gian</label>
-          <label>Thời gian ghim mặc định (phút)<input type="number" data-key="default_pin_minutes" min="0.5" max="120" step="0.5"></label>
-          <label class="switch-row full"><input type="checkbox" data-key="auto_ai_rewrite"> AI diễn đạt lại câu kịch bản mỗi lần đọc để đỡ lặp (tốn thêm phí AI, chậm hơn 1-3 giây; không dùng được với avatar dựng sẵn)</label>
-          <label class="full"><span class="label-row"><span>Câu chung (mỗi dòng một câu, <code>{product}</code> = sản phẩm đang ghim)</span>
-            <button class="btn sm" id="sampleGeneral" type="button">Chèn câu mẫu</button></span>
-            <textarea id="generalLines" rows="6" placeholder="Bạn nào mới vào live thì thả tim và follow shop nha."></textarea></label>
-        </div>
-      </div>
-
-      <div class="card" id="cardProgram">
-        <h2>🔄 Kịch bản tự làm mới khi live</h2>
-        <p class="hint">Khi live tự động, app phát lần lượt các đoạn trong Hàng đợi audio (mục Kịch bản &amp; Audio) của sản phẩm đang ghim. Bật ô dưới thì khi nội dung mới còn ≤ X phút, AI tự viết + đọc đoạn tiếp (mỗi đoạn một góc nói khác, không lặp). Hết đoạn mới thì phát lại đoạn đã đọc lâu nhất — không bao giờ im lặng. Cần bật AI.</p>
-        <div class="form-grid">
-          <label class="switch-row"><input type="checkbox" data-key="program_enabled"> Tự viết đoạn mới khi sắp hết</label>
-          <label>Viết đoạn mới khi nội dung mới còn ≤ (phút)<input type="number" data-key="program_refresh_min" min="2" max="30" step="0.5"></label>
-          <label>Giữ tối đa bao nhiêu đoạn mỗi sản phẩm<input type="number" data-key="program_keep" min="2" max="20"></label>
-          <label>Người phụ gọi người dẫn là<select data-key="duo_call_host"><option value="chị">chị</option><option value="anh">anh</option><option value="">(không xưng hô)</option></select></label>
-          <label>Người phụ đọc bình luận cho người dẫn trả lời<select data-key="duo_read_comments"><option value="alternate">Xen kẽ</option><option value="always">Luôn luôn</option><option value="off">Tắt</option></select></label>
-          <label>Người phụ "xin deal" mỗi<select data-key="duo_deal_min"><option value="0">Tắt</option><option value="5">5 phút</option><option value="8">8 phút</option><option value="10">10 phút</option><option value="15">15 phút</option><option value="20">20 phút</option></select></label>
-          <label data-plat="tiktok" class="switch-row"><input type="checkbox" data-key="duo_greets"> Người phụ chào người vào / cảm ơn follow, quà, chốt đơn</label>
-          <label class="switch-row"><input type="checkbox" data-key="duo_real_coupon"> Giỏ hàng có mã giảm giá thật (người dẫn nhắc lấy mã; vẫn không tự bịa ưu đãi)</label>
-        </div>
-      </div>
     </section>
 
     <!-- RULES -->

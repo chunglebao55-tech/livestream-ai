@@ -3,7 +3,6 @@
 (function arrangePages() {
   const byH2 = (p) => [...document.querySelectorAll(".card")].find((c) => ((c.querySelector("h2") || {}).textContent || "").trim().startsWith(p));
   const plan = {
-    sources: [() => byH2("Live tự động"), "#cardProgram"],
     ai: ["#cardAI"],
     policy: ["#cardPolicy"],
     license: [() => byH2("Bản quyền")],
@@ -48,13 +47,16 @@ function pushFeed(el, html, cls) {
   if (stick) el.scrollTop = el.scrollHeight;
 }
 function log(message, level = "info", time = now()) {
-  const el = $("#log");
-  const d = document.createElement("div");
-  d.className = level;
-  d.textContent = `[${time}] ${message}`;
-  el.appendChild(d);
-  while (el.children.length > 200) el.firstChild.remove();
-  el.scrollTop = el.scrollHeight;
+  for (const el of [document.getElementById("log"), document.getElementById("log2")]) {
+    if (!el) continue;
+    const d = document.createElement("div");
+    d.className = level;
+    d.textContent = `[${time}] ${message}`;
+    const stick = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    el.appendChild(d);
+    while (el.children.length > 200) el.firstChild.remove();
+    if (stick || el.id === "log") el.scrollTop = el.scrollHeight;
+  }
 }
 
 // ---------- navigation ----------
@@ -333,6 +335,7 @@ let pinDeadline = 0;
 function setAuto(on) {
   autoOn = on;
   tpRender();
+  suRender();
   const b = $("#btnAuto");
   b.classList.toggle("on", on);
   b.textContent = on ? "■ Dừng live tự động" : "▶ Bật live tự động";
@@ -469,6 +472,8 @@ function fillForm() {
   vmNowRender();
   avModeRender();
   tpRender();
+  zeroSync();
+  suRender();
   banRender(settings.banned_terms || []);
   tierRender(settings.ai_tiers || []);
   $("#qaGeneral").value = qaText(settings.qa_general || []);
@@ -1262,6 +1267,9 @@ function renderServices(list) {
   $("#svcSum").className = "ready-sum" + (bad ? "" : " ok");
   $("#svcGrid").innerHTML = list.map((x) => `
     <div class="svc-row svc-${x.state}"><span class="svc-dot"></span><span>${esc(x.name)}</span><span class="svc-text">${esc(x.text)}</span></div>`).join("");
+  const su = document.getElementById("suSvc");
+  if (su) su.innerHTML = list.map((x) => `<span class="su-dot svc-${x.state}" title="${esc(x.text)}"><span class="svc-dot"></span>${esc(x.name)}</span>`).join("")
+    + `<span class="su-dot svc-${autoOn ? "ok" : "off"}"><span class="svc-dot"></span>Bot</span>`;
 }
 async function rdPoll() {
   clearTimeout(rdTimer);
@@ -2599,3 +2607,95 @@ renderReady = function (r) { _renderReady(r); navDots(r); };
     head.forEach((n) => wrap.appendChild(n));
   });
 })();
+
+// ---------- Setup Live: điều khiển, cài đặt buổi live, audio & nhật ký ----------
+// ô tích "bật/tắt" cho cài đặt dạng số (0 = tắt), vd đọc giờ mỗi N phút
+function zeroSync() {
+  document.querySelectorAll("[data-zero-for]").forEach((c) => {
+    const n = document.querySelector(`#page-sources [data-key="${c.dataset.zeroFor}"]`);
+    if (n) c.checked = Number(n.value) > 0;
+  });
+}
+document.addEventListener("change", (e) => {
+  const c = e.target.closest && e.target.closest("[data-zero-for]");
+  if (c) {
+    const k = c.dataset.zeroFor;
+    const nums = document.querySelectorAll(`[data-key="${k}"]`);
+    const cur = Number((nums[0] || {}).value) || 0;
+    if (!c.checked && cur > 0) c.dataset.prev = cur;
+    const v = c.checked ? (cur > 0 ? cur : Number(c.dataset.prev) || Number(c.dataset.default) || 1) : 0;
+    nums.forEach((x) => (x.value = v));
+    return;
+  }
+  const k = e.target.dataset && e.target.dataset.key;
+  if (k && document.querySelector(`[data-zero-for="${k}"]`)) setTimeout(zeroSync, 0);
+});
+const PL_NAME = { tiktok: "TikTok", shopee: "Shopee", facebook: "Facebook" };
+function suRender() {
+  const st = document.getElementById("suState");
+  if (!st) return;
+  st.textContent = autoOn ? "đang chạy" : "đã tắt";
+  st.className = "su-state " + (autoOn ? "on" : "");
+  const b = document.getElementById("suStart");
+  b.textContent = autoOn ? "■ Dừng" : "▶ Bắt đầu";
+  b.classList.toggle("su-stop", autoOn);
+  const pin = (document.getElementById("pinName") || {}).textContent || "—";
+  const pos = (document.getElementById("pinPos") || {}).textContent || "";
+  document.getElementById("suPinInfo").textContent = `Đang ghim: ${pin} ${pos}`.trim();
+  const s2 = settings || {};
+  const duo = s2.program_duo && s2.voice2;
+  const v2 = duo ? ((document.querySelector(`#voice2Select option[value="${CSS.escape(s2.voice2)}"]`) || {}).textContent || s2.voice2) : "";
+  document.getElementById("suDuoInfo").innerHTML = duo
+    ? `Đang bật — giọng phụ <b>${esc(v2)}</b>. Đổi giọng / tắt live đôi ở <a href="#" data-goto="program">Kịch bản &amp; Audio</a>.`
+    : `Đang tắt — bật «Live đôi» và chọn giọng phụ ở <a href="#" data-goto="program">Kịch bản &amp; Audio</a>.`;
+  const nick = typeof loginNick === "function" ? loginNick() : "";
+  document.getElementById("suIgnoreInfo").textContent = (nick ? `Luôn bỏ qua tài khoản đang đăng nhập (@${nick}). ` : "") + "Thêm nick của shop, tài khoản phụ… cách nhau dấu phẩy.";
+}
+document.getElementById("suStart").addEventListener("click", () => document.getElementById("btnAuto").click());
+document.getElementById("suSkip").addEventListener("click", () => document.getElementById("btnSkip").click());
+document.getElementById("suLogClear").addEventListener("click", () => { document.getElementById("log2").innerHTML = ""; });
+document.getElementById("suCheck").addEventListener("click", async () => {
+  const out = document.getElementById("suCheckOut");
+  out.innerHTML = '<p class="hint">Đang kiểm tra…</p>';
+  let r;
+  try { r = await api.readiness(); } catch (e) { out.innerHTML = ""; return; }
+  renderReady(r);
+  const todo = r.items.filter((i) => i.state !== "ok" && (i.required || i.state === "bad"));
+  out.innerHTML = !todo.length
+    ? `<div class="su-check ok">✓ Sẵn sàng live — ${r.done}/${r.total} mục xong. Bấm <b>▶ Bắt đầu</b>.</div>`
+    : `<div class="su-check"><b>Còn ${todo.length} việc cần xử lý:</b>` + todo.map((i) => `
+        <div class="su-ck-row rd-${i.state}"><span><b>${esc(i.label)}</b> — ${esc(i.detail)}</span>
+          <span class="rd-acts">${i.action ? `<button class="btn sm" data-rd-act="${i.action}" type="button">${esc(i.action_label)}</button>` : ""}${i.goto ? `<button class="btn ghost sm" data-goto="${i.goto}" type="button">Mở</button>` : ""}</span></div>`).join("") + "</div>";
+});
+function fmtDur(sec) { sec = Math.round(sec || 0); return sec >= 60 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` : `${sec}s`; }
+async function suPoll() {
+  let st;
+  try { st = await api.program_status(); } catch (e) { return; }
+  if (!st || !st.segments) return;
+  suRender();
+  const cur = st.segments.find((g) => g.current);
+  const prod = (document.getElementById("pinName") || {}).textContent || "";
+  document.getElementById("suNow").innerHTML = `Sản phẩm đang ghim: <b>${esc(prod || "—")}</b> · Đọc kịch bản: <b>${autoOn ? (cur ? "đang đọc" : "chờ đoạn") : "chưa chạy"}</b> · Audio mới còn <b>${fmtDur(st.fresh_sec)}</b>`;
+  document.getElementById("suPlay").innerHTML = cur ? `Đang đọc đoạn: <b>${esc(cur.preview)}</b>… (${cur.lines} câu, ${fmtDur(cur.dur)})` : "";
+  document.getElementById("suPlaying").innerHTML = cur
+    ? `<div class="su-cur"><span class="tagx run">đang phát</span> <b>${esc(cur.product || "Câu chung")}</b><div>${esc(cur.preview)}…</div><div class="hint">${cur.lines} câu · ${fmtDur(cur.dur)} · đã phát ${cur.plays} lần</div></div>`
+    : `<span class="hint">${autoOn ? "Đang chờ đoạn tiếp theo…" : "Chưa phát đoạn nào — bấm ▶ Bắt đầu."}</span>`;
+  const q = st.segments.filter((g) => !g.current && g.plays === 0).reverse();
+  const ready = q.filter((g) => g.status === "ready" || !g.status);
+  document.getElementById("suQSum").textContent = `· ${ready.length} đoạn sẵn · ${fmtDur(ready.reduce((a, g) => a + (g.dur || 0), 0))}`;
+  document.getElementById("suQueue").innerHTML = q.length ? q.slice(0, 8).map((g, i) => `
+    <div class="su-q"><span class="vc-n">${i + 1}</span><div><b>${esc(g.product || "Câu chung")}</b>
+      <div class="hint">${g.preview ? esc(g.preview) + "…" : g.status === "writing" ? "AI đang viết đoạn này…" : "—"}</div></div>
+      <span class="tagx ${g.status === "error" ? "no" : g.status && g.status !== "ready" ? "warn" : g.usable ? "ok" : "src"}">${g.status === "writing" ? "AI đang viết" : g.status === "voice" ? "đang đọc thành audio" : g.status === "render" ? "đang dựng" : g.status === "error" ? "lỗi" : g.usable ? fmtDur(g.dur) : "chờ ghim"}</span></div>`).join("")
+    + (q.length > 8 ? `<p class="hint">… và ${q.length - 8} đoạn nữa.</p>` : "")
+    : `<p class="hint">Hàng đợi trống. ${st.enabled ? "AI sẽ tự viết đoạn mới khi cần." : "Bật «Tự tạo thêm kịch bản» ở tab Setup hoặc tạo ở trang Kịch bản & Audio."}</p>`;
+  document.getElementById("suEvents").innerHTML = (st.events || []).slice(-12).reverse().map((e) => `<div class="${esc(e.level || "")}">[${new Date((e.t || 0) * 1000).toLocaleTimeString("vi-VN", { hour12: false })}] ${esc(e.msg || "")}</div>`).join("") || '<span class="hint">Chưa có.</span>';
+  const plan = st.plan || [];
+  document.getElementById("suPlanInfo").textContent = (st.enabled ? "Đang bật. " : "Đang tắt. ")
+    + (plan.length ? `Kế hoạch còn ${plan.length} đoạn chờ viết. ` : "")
+    + (st.busy ? "AI đang viết/đọc đoạn mới… " : "")
+    + (st.error ? `Lỗi gần nhất: ${st.error}` : "AI tự viết + đọc đoạn mới cho sản phẩm đang ghim; hết đoạn mới thì phát lại đoạn cũ — không im lặng.");
+}
+setInterval(() => { if (api && document.getElementById("page-sources").classList.contains("active")) suPoll(); }, 3000);
+document.querySelectorAll(".nav-item").forEach((b) => b.addEventListener("click", () => { if (b.dataset.page === "sources" && api) { suRender(); zeroSync(); suPoll(); } }));
+setTimeout(() => { try { suRender(); zeroSync(); } catch (e) { /* chưa sẵn sàng */ } }, 1000);
