@@ -36,7 +36,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from .evaluate import avatar_home, find_ffmpeg
+from .evaluate import avatar_home, find_ffmpeg, h264_args
 from .render import Compositor, Renderer, pipeline
 
 FPS = 25
@@ -191,8 +191,8 @@ class AvatarService:
         self.cam = None
         if vcam:
             try:
-                import pyvirtualcam
-                self.cam = pyvirtualcam.Camera(self.w, self.h, FPS, fmt=pyvirtualcam.PixelFormat.BGR)
+                from .vcam import VirtualCamera
+                self.cam = VirtualCamera(self.w, self.h, FPS)
                 log(f"Camera ảo: {self.cam.device} ({self.w}x{self.h})")
             except Exception as e:  # noqa: BLE001
                 log(f"Không mở được camera ảo ({e}). Cài OBS Studio (có sẵn OBS Virtual Camera) rồi chạy lại.")
@@ -308,8 +308,8 @@ class AvatarService:
         tmp = self.cache_path(clip.key).with_suffix(".part.mp4")
         if save:
             writer = subprocess.Popen([find_ffmpeg(), "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24",
-                                       "-s", f"{self.w}x{self.h}", "-r", str(FPS), "-i", "-", "-c:v", "libx264",
-                                       "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", str(tmp)],
+                                       "-s", f"{self.w}x{self.h}", "-r", str(FPS), "-i", "-", *h264_args(17, fast=True),
+                                       "-pix_fmt", "yuv420p", str(tmp)],
                                       stdin=subprocess.PIPE)
         t0 = time.perf_counter()
         batch0 = self.r.batch

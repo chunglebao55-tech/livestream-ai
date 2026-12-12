@@ -27,7 +27,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .evaluate import find_ffmpeg
+from .evaluate import find_ffmpeg, h264_args
 from .render import enter_musetalk, gauss_smooth, musetalk_dir
 
 LAB_DIR = Path(__file__).resolve().parent
@@ -91,7 +91,7 @@ def prepare(video: str | list[str], work: Path, clip_s: float = 10.0, holdout_s:
         parts = []
         for k, v in enumerate(videos):
             part = work / f"part{k:02d}.mp4" if len(videos) > 1 else full
-            ffmpeg("-i", v, "-vf", "fps=25", "-c:v", "libx264", "-crf", "12", "-preset", "slow", "-pix_fmt", "yuv420p",
+            ffmpeg("-i", v, "-vf", "fps=25", *h264_args(12), "-pix_fmt", "yuv420p",
                    "-c:a", "aac", "-b:a", "192k", "-ar", "16000", "-ac", "1", part)
             parts.append(part)
         if len(parts) > 1:
@@ -108,7 +108,7 @@ def prepare(video: str | list[str], work: Path, clip_s: float = 10.0, holdout_s:
     # đoạn giữ lại để chấm (không train)
     hv = work / "holdout.mp4"
     if not hv.exists():
-        ffmpeg("-ss", f"{train_end:.3f}", "-i", full, "-c:v", "libx264", "-crf", "12", "-c:a", "aac", "-ar", "16000",
+        ffmpeg("-ss", f"{train_end:.3f}", "-i", full, *h264_args(12), "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "16000",
                "-ac", "1", hv)
         ffmpeg("-i", hv, "-vn", "-ac", "1", "-ar", "16000", work / "holdout.wav")
     # cắt clip train (cắt chính xác theo khung, mã hóa lại)
@@ -119,7 +119,7 @@ def prepare(video: str | list[str], work: Path, clip_s: float = 10.0, holdout_s:
         name = f"clip{k:03d}"
         mp4 = clips / f"{name}.mp4"
         if not mp4.exists():
-            ffmpeg("-ss", f"{s:.3f}", "-i", full, "-t", f"{e - s:.3f}", "-c:v", "libx264", "-crf", "12",
+            ffmpeg("-ss", f"{s:.3f}", "-i", full, "-t", f"{e - s:.3f}", *h264_args(12), "-pix_fmt", "yuv420p",
                    "-c:a", "aac", "-ar", "16000", "-ac", "1", mp4)
             ffmpeg("-i", mp4, "-vn", "-acodec", "pcm_s16le", "-ar", "16000", "-ac", "1", clips / f"{name}.wav")
         names.append(name)

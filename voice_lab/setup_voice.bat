@@ -9,7 +9,8 @@ if not exist "%ROOT%" if exist "%USERPROFILE%\LivestreamAI-Voice" set "ROOT=%USE
 echo === Cai goi giong offline vao %ROOT% ===
 
 where uv >nul 2>nul || winget install --id astral-sh.uv -e --silent --accept-source-agreements --accept-package-agreements
-where ffmpeg >nul 2>nul || winget install --id Gyan.FFmpeg -e --silent --accept-source-agreements --accept-package-agreements
+rem ffmpeg ban LGPL (khong GPL) - app uu tien ban nay ke ca khi may da co ffmpeg khac
+winget list --id BtbN.FFmpeg.LGPL.Shared.9.0 -e >nul 2>nul || winget install --id BtbN.FFmpeg.LGPL.Shared.9.0 -e --silent --accept-source-agreements --accept-package-agreements
 for /d %%D in ("%LOCALAPPDATA%\Microsoft\WinGet\Packages\astral-sh.uv*") do set "PATH=%%D;%PATH%"
 where uv >nul 2>nul || (echo Khong cai duoc uv. & goto :err)
 

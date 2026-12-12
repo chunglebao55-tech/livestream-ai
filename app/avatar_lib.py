@@ -7,6 +7,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import io
+import os
 import shutil
 import subprocess
 import sys
@@ -56,9 +57,11 @@ _FF: list = []
 
 
 def _ffmpeg() -> str | None:
-    """ffmpeg trên máy (PATH) hoặc của gói Avatar; dò một lần rồi nhớ."""
+    """ffmpeg bản LGPL (cài bởi gói Avatar/giọng qua winget), rồi PATH, rồi của gói Avatar; dò một lần rồi nhớ."""
     if not _FF:
-        exe = shutil.which("ffmpeg")
+        winget = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "Microsoft" / "WinGet" / "Packages"
+        lgpl = sorted(winget.glob("BtbN.FFmpeg.LGPL*/*/bin/ffmpeg.exe"), reverse=True)
+        exe = str(lgpl[0]) if lgpl else shutil.which("ffmpeg")
         if not exe:
             try:
                 from .avatar_tools import _ffmpeg as lab_ff

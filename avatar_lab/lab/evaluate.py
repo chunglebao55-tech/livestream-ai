@@ -50,17 +50,70 @@ CANON = 384  # khung chuẩn: hai khóe mắt ngoài ở (142,150) và (242,150)
 EYE_TPL = np.float32([[142, 150], [242, 150]])
 
 
+_FFMPEG: str | None = None
+
+
 def find_ffmpeg() -> str:
-    exe = shutil.which("ffmpeg")
-    if exe:
-        return exe
-    for p in Path.home().glob("AppData/Local/Microsoft/WinGet/Packages/Gyan.FFmpeg*/*/bin/ffmpeg.exe"):
-        return str(p)
+    """ffmpeg bản LGPL (BtbN, cài qua winget bởi setup) trước; ffmpeg người dùng tự cài chỉ là dự phòng."""
+    global _FFMPEG
+    if _FFMPEG:
+        return _FFMPEG
+    import os
+    cands = [os.environ.get("LIVEMATE_FFMPEG") or ""]
+    winget = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "Microsoft" / "WinGet" / "Packages"
+    cands += [str(p) for p in sorted(winget.glob("BtbN.FFmpeg.LGPL*/*/bin/ffmpeg.exe"), reverse=True)]
+    cands += [shutil.which("ffmpeg") or ""]
+    cands += [str(p) for p in winget.glob("Gyan.FFmpeg*/*/bin/ffmpeg.exe")]
+    for c in cands:
+        if c and Path(c).exists():
+            _FFMPEG = c
+            return c
+    raise SystemExit("Không tìm thấy ffmpeg (chạy lại trình cài gói)")
+
+
+_H264: str | None = None
+
+
+def _pick_h264() -> str:
+    """Bộ mã hóa H.264 dùng được trên máy, ưu tiên loại không GPL: NVENC (card NVIDIA) -> libx264 (chỉ khi ffmpeg
+    người dùng tự cài có sẵn) -> Media Foundation (có sẵn trong Windows) -> OpenH264."""
+    ff = find_ffmpeg()
     try:
-        import imageio_ffmpeg
-        return imageio_ffmpeg.get_ffmpeg_exe()
+        enc = subprocess.run([ff, "-hide_banner", "-encoders"], capture_output=True, text=True, timeout=30).stdout
     except Exception:  # noqa: BLE001
-        raise SystemExit("Không tìm thấy ffmpeg")
+        enc = ""
+    for name in ("h264_nvenc", "libx264", "h264_mf", "libopenh264"):
+        if f" {name} " not in enc:
+            continue
+        test = [ff, "-v", "error", "-f", "lavfi", "-i", "color=c=black:s=256x256:r=25:d=0.2", "-pix_fmt", "yuv420p",
+                *_h264_for(name, 18, True), "-f", "null", "-"]
+        try:
+            if subprocess.run(test, capture_output=True, timeout=60).returncode == 0:
+                return name
+        except Exception:  # noqa: BLE001
+            continue
+    return "mpeg4"
+
+
+def _h264_for(name: str, crf: int, fast: bool) -> list[str]:
+    if name == "h264_nvenc":
+        return ["-c:v", "h264_nvenc", "-preset", "p4" if fast else "p6", "-tune", "hq", "-rc", "vbr", "-cq", str(crf + 1),
+                "-b:v", "0"]
+    if name == "libx264":
+        return ["-c:v", "libx264", "-preset", "veryfast" if fast else "medium", "-crf", str(crf)]
+    if name == "h264_mf":
+        return ["-c:v", "h264_mf", "-rate_control", "quality", "-quality", str(max(50, min(100, 116 - 2 * crf)))]
+    if name == "libopenh264":
+        return ["-c:v", "libopenh264", "-b:v", "12M" if crf <= 14 else "8M"]
+    return ["-c:v", "mpeg4", "-q:v", "2"]
+
+
+def h264_args(crf: int = 16, fast: bool = False) -> list[str]:
+    """Tham số ffmpeg mã hóa video H.264 chất lượng ~crf (nhỏ = đẹp hơn). Dò bộ mã hóa một lần rồi nhớ."""
+    global _H264
+    if _H264 is None:
+        _H264 = _pick_h264()
+    return _h264_for(_H264, crf, fast)
 
 
 def read_audio(path: str, sr: int = 16000) -> np.ndarray:

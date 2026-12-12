@@ -19,9 +19,7 @@ librosa==0.11.0
 einops==0.8.1
 omegaconf
 ffmpeg-python
-imageio[ffmpeg]
 decord==0.6.0
 mediapipe
 scipy
 edge-tts
-pyvirtualcam

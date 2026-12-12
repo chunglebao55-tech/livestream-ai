@@ -258,7 +258,7 @@ class AvatarTools:
 
 
 def _ffmpeg() -> str | None:
-    """ffmpeg mà gói Avatar đang dùng (PATH, winget hoặc imageio-ffmpeg trong môi trường Avatar)."""
+    """ffmpeg mà gói Avatar đang dùng (ưu tiên bản LGPL cài qua winget, rồi PATH)."""
     p = subprocess.run([str(env_python()), "-c", "from lab.evaluate import find_ffmpeg; print(find_ffmpeg())"],
                        cwd=str(lab_dir()), capture_output=True, text=True, timeout=60, creationflags=_flags())
     exe = (p.stdout or "").strip().splitlines()[-1:] or [""]

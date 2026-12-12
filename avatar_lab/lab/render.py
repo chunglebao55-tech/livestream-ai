@@ -25,7 +25,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from .evaluate import avatar_home, find_ffmpeg
+from .evaluate import avatar_home, find_ffmpeg, h264_args
 
 EXTRA_MARGIN = 10  # v1.5: kéo khung xuống thêm để lấy trọn cằm (giống MuseTalk)
 EXPAND = 1.5  # vùng lớn quanh mặt để ghép
@@ -755,7 +755,7 @@ class Renderer:
         h, w = av.shape[:2]
         tmp = out + ".video.mp4"
         enc = subprocess.Popen([find_ffmpeg(), "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}",
-                                "-r", "25", "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "16",
+                                "-r", "25", "-i", "-", *h264_args(16),
                                 "-pix_fmt", "yuv420p", tmp], stdin=subprocess.PIPE)
         t_gen = t_comp = 0.0
         n = 0

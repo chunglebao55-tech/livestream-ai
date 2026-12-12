@@ -21,11 +21,16 @@ HOP = SR // 50  # 20 ms
 
 
 def find_ffmpeg() -> str:
-    exe = shutil.which("ffmpeg")
-    if exe:
-        return exe
-    for p in Path.home().glob("AppData/Local/Microsoft/WinGet/Packages/Gyan.FFmpeg*/*/bin/ffmpeg.exe"):
-        return str(p)
+    """ffmpeg bản LGPL (BtbN, cài qua winget bởi setup_voice.bat) trước; ffmpeg người dùng tự cài chỉ là dự phòng."""
+    import os
+    winget = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "Microsoft" / "WinGet" / "Packages"
+    cands = [os.environ.get("LIVEMATE_FFMPEG") or ""]
+    cands += [str(p) for p in sorted(winget.glob("BtbN.FFmpeg.LGPL*/*/bin/ffmpeg.exe"), reverse=True)]
+    cands += [shutil.which("ffmpeg") or ""]
+    cands += [str(p) for p in winget.glob("Gyan.FFmpeg*/*/bin/ffmpeg.exe")]
+    for c in cands:
+        if c and Path(c).exists():
+            return c
     raise RuntimeError("Không tìm thấy ffmpeg (chạy lại voice_lab\\setup_voice.bat).")
 
 

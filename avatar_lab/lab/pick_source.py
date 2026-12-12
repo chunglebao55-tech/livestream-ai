@@ -16,7 +16,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from .evaluate import CHIN, EYE_L_OUT, EYE_R_OUT, NOSE_TIP, FaceTracker, find_ffmpeg
+from .evaluate import CHIN, EYE_L_OUT, EYE_R_OUT, NOSE_TIP, FaceTracker, find_ffmpeg, h264_args
 
 
 def analyze(video: str, step: int = 3, log=print) -> dict:
@@ -103,7 +103,7 @@ def pick(video: str, out: str, seconds: float = 30.0, log=print) -> dict:
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     tmp = str(Path(out).with_suffix(".part.mp4"))
     subprocess.run([find_ffmpeg(), "-v", "error", "-y", "-ss", f"{t0:.3f}", "-to", f"{t1:.3f}", "-i", video,
-                    "-r", "25", "-c:v", "libx264", "-crf", "12", "-preset", "medium", "-pix_fmt", "yuv420p",
+                    "-r", "25", *h264_args(12), "-pix_fmt", "yuv420p",
                     "-c:a", "aac", "-b:a", "160k", tmp], check=True)
     Path(tmp).replace(out)
     return rep
