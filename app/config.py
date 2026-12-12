@@ -83,7 +83,7 @@ DEFAULT_SETTINGS: dict = {
     "max_reply_chars": 220,
     "reply_language": "vi",  # vi | auto (theo khách) | en | zh | fr | th | id | ko | ja — ngôn ngữ avatar nói
     "ui_theme": "dark",  # dark | light
-    "foreign_voice": "en-US-AvaMultilingualNeural",  # giọng đọc câu không phải tiếng Việt
+    "foreign_voice": "",  # giọng đọc câu không phải tiếng Việt ("" = giọng chính)
     # Khách quen
     "welcome_back": True,
     "welcome_back_template": "Chào {name} quay lại với shop nha, lâu quá không gặp!",
@@ -93,10 +93,10 @@ DEFAULT_SETTINGS: dict = {
     "blocked_words": "",
     # Giọng đọc
     "tts_enabled": True,
-    "voice": "vi-VN-HoaiMyNeural",
+    "voice": "vieneu:Ngọc Huyền",
     "voice2": "",  # giọng người phụ live (Live đôi)
     # Từ thay thế trước khi đọc: [{from, to, note, on}] — sửa cách đọc, né từ bị sàn hạn chế
-    "voice_pitch": 0,  # cao độ giọng chính (Hz, -40..+40) — thiết kế giọng theo giới tính/tuổi (giọng Edge)
+    "voice_pitch": 0,  # cao độ giọng chính (Hz, -40..+40) — thiết kế giọng theo giới tính/tuổi
     "voice2_pitch": 0,  # cao độ giọng người phụ live
     "tts_replacements": [],
     "voice_designs": [],  # giọng tự thiết kế: {name, voice, pitch, rate, gender, age, tone, style}
@@ -251,6 +251,23 @@ def config_dir() -> Path:
     return d
 
 
+# bản cũ dùng giọng Edge online -> đổi sang giọng offline gần nhất (Edge không được dùng để bán hàng)
+EDGE_VOICE_MAP = {"vi-VN-HoaiMyNeural": "vieneu:Ngọc Huyền", "vi-VN-NamMinhNeural": "vieneu:Minh Quân"}
+
+
+def _offline_voices(d: dict) -> None:
+    def conv(v, default):
+        v = str(v or "")
+        return v if (not v or v.startswith("vieneu:")) else EDGE_VOICE_MAP.get(v, default)
+    d["voice"] = conv(d.get("voice"), "vieneu:Ngọc Huyền") or "vieneu:Ngọc Huyền"
+    d["voice2"] = conv(d.get("voice2"), "vieneu:Minh Quân")
+    fv = str(d.get("foreign_voice") or "")
+    d["foreign_voice"] = fv if fv.startswith("vieneu:") else ""
+    for x in d.get("voice_designs") or []:
+        if isinstance(x, dict):
+            x["voice"] = conv(x.get("voice"), "vieneu:Ngọc Huyền")
+
+
 class Settings:
     def __init__(self) -> None:
         self.path = config_dir() / "settings.json"
@@ -269,6 +286,7 @@ class Settings:
             for k, v in saved.items():
                 if k in DEFAULT_SETTINGS:
                     self._data[k] = v
+            _offline_voices(self._data)
             if int(saved.get("settings_rev") or 0) < 1:  # bản cũ tắt kịch bản mặc định -> bật cho mọi máy
                 self._data["program_enabled"] = True
                 self._data["settings_rev"] = 1

@@ -15,7 +15,7 @@ from app.ai import describe_error
 from app.overlay import IMAGE_TYPES, images_dir
 from app.config import Settings
 from app.engine import Engine
-from app.tts import FOREIGN_VOICES, VOICES
+from app.tts import VOICES
 from app import voice_local
 from app import vcam
 
@@ -68,7 +68,7 @@ class Api:
 
     def init(self):
         s = self._settings.all()
-        return {"version": __version__, "settings": s, "voices": self.voices(), "foreign_voices": FOREIGN_VOICES, "stats": self._engine.stats,
+        return {"version": __version__, "settings": s, "voices": self.voices(), "foreign_voices": [{"id": "", "label": "Dùng giọng chính"}] + self.voices(), "stats": self._engine.stats,
                 "sfx": audio.list_sfx(), "devices": audio.output_devices(), "cable": audio.find_cable(),
                 "license": self.license_status()}
 
@@ -172,13 +172,14 @@ class Api:
         h = e.tts_health
         if not s.get("tts_enabled"):
             add("voice", "Giọng đọc", "off", "Đang tắt giọng đọc.", goto="voice#cardVoice", required=False)
-        elif voice.startswith("vieneu:") and not e.voice_local.status().get("installed"):
-            add("voice", "Giọng đọc", "bad", "Chọn giọng offline nhưng chưa cài gói giọng.", goto="voice#cardClone")
+        elif not e.voice_local.status().get("installed"):
+            add("voice", "Giọng đọc", "bad", "Chưa cài gói giọng offline (~1.5GB, không cần card đồ họa).",
+                "voice_install", "Cài gói giọng", goto="voice#cardClone")
         elif h is not None and not h["ok"]:
             add("voice", "Giọng đọc", "bad", f"Lỗi {ago(h)}: {h.get('error', '')[:160]}", "test_voice", "Nghe thử",
                 goto="voice#cardVoice")
         else:
-            kind = "giọng offline (không cần mạng)" if voice.startswith("vieneu:") else "giọng online (cần mạng)"
+            kind = "giọng offline (không cần mạng)"
             add("voice", "Giọng đọc", "ok" if h else "warn",
                 f"{kind}" + (f" · đọc được {ago(h)}" if h else " · chưa đọc thử lần nào"),
                 None if h else "test_voice", "" if h else "Nghe thử")
@@ -257,13 +258,9 @@ class Api:
                                                    "off": "Đang tắt"}.get(ai.get("state"), ""))
         voice = s.get("voice") or ""
         vs = by.get("voice", {}).get("state", "off")
-        if voice.startswith("vieneu:"):
-            vl = e.voice_local.status()
-            row("Giọng offline (VieNeu)", vs if vl.get("installed") else "bad",
-                "Đang chạy" if vl.get("running") else "Tự bật khi cần đọc" if vl.get("installed") else "Chưa cài gói giọng")
-        else:
-            row("Giọng online (Edge)", vs, {"ok": "Đọc được", "warn": "Chưa đọc thử", "bad": "Lỗi",
-                                            "off": "Đang tắt"}.get(vs, ""))
+        vl = e.voice_local.status()
+        row("Giọng offline (VieNeu)", vs if vl.get("installed") else "bad",
+            "Đang chạy" if vl.get("running") else "Tự bật khi cần đọc" if vl.get("installed") else "Chưa cài gói giọng")
         if s.get("avatar_real_enabled"):
             st = e.avatar_real.status()
             up = st.get("running") and not st.get("error")
@@ -554,8 +551,8 @@ class Api:
 
     # ---------- giọng offline / nhân bản giọng ----------
     def voices(self):
-        """Giọng Edge (online) + giọng VieNeu offline (giọng nhân bản của khách + giọng có sẵn) nếu đã cài gói giọng."""
-        return [dict(v, group="edge") for v in VOICES] + voice_local.voice_options()
+        """Giọng offline VieNeu: giọng nhân bản của khách + giọng có sẵn (chưa cài gói giọng vẫn hiện danh sách có sẵn)."""
+        return voice_local.voice_options() or [dict(v, group="vieneu") for v in VOICES]
 
     def voice_status(self):
         return {**self._engine.voice_local.status(), "voices": self.voices()}

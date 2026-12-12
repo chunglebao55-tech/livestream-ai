@@ -77,7 +77,7 @@ const PLAT_FULL = { tiktok: "TikTok Shop", shopee: "Shopee", facebook: "Facebook
 function tpVoiceName() {
   const o = ($("#voiceSelect") || {}).selectedOptions;
   const t = o && o[0] ? o[0].textContent : "";
-  return t.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, "").replace(/\(.*?\)/g, "").trim();
+  return t.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, "").replace(/\(.*?\)/g, "").split(" — ")[0].trim();
 }
 function tpRender() {
   const set = (id, cls, txt) => { const el = $("#" + id); if (!el) return; el.className = "tpill " + cls; const b = el.querySelector("b"); if (b) b.textContent = txt; else el.textContent = txt; };
@@ -969,15 +969,15 @@ async function hwShow() {
 }
 
 
-// ---------- giọng đọc: Edge / offline / nhân bản ----------
+// ---------- giọng đọc: offline có sẵn / nhân bản ----------
 let voicesKey = "";
 function renderVoices(list) {
   const key = JSON.stringify(list);
   if (key === voicesKey) return;  // không đổi -> không vẽ lại (tránh đóng ô chọn đang mở)
   voicesKey = key;
-  const groups = { custom: "Giọng nhân bản của bạn", vieneu: "Giọng offline có sẵn (dùng bán hàng được)", edge: "Giọng Edge (online, chỉ để thử)" };
-  const html = ["custom", "vieneu", "edge"].map((g) => {
-    const items = list.filter((v) => (v.group || "edge") === g);
+  const groups = { custom: "Giọng nhân bản của bạn", vieneu: "Giọng offline có sẵn (dùng bán hàng được)" };
+  const html = ["custom", "vieneu"].map((g) => {
+    const items = list.filter((v) => (v.group || "vieneu") === g);
     return items.length ? `<optgroup label="${esc(groups[g])}">` + items.map((v) => `<option value="${esc(v.id)}">${esc(v.label)}</option>`).join("") + "</optgroup>" : "";
   }).join("");
   const sel = $("#voiceSelect");
@@ -995,11 +995,10 @@ function vmNowRender() {
   const sel = $("#voiceSelect"), box = $("#vmNow");
   if (!sel || !box) return;
   const o = sel.selectedOptions[0];
-  const edge = !String(sel.value).startsWith("vieneu:");
   const p = Number($("[data-key=voice_pitch]").value) || 0, r = Number($("[data-key=rate]").value) || 0;
   const d = (settings.voice_designs || []).find((x) => x.voice === sel.value && x.pitch === p && x.rate === r);
   box.innerHTML = o ? `<span class="ok">✓ Đang dùng:</span> <b>${esc(d ? d.name : o.textContent)}</b>`
-    + (edge ? ` <span class="hint">· cao độ ${p > 0 ? "+" : ""}${p} Hz · tốc độ ${r > 0 ? "+" : ""}${r}% · cần mạng</span>` : ` <span class="hint">· chạy trên máy</span>`) : "";
+    + ` <span class="hint">${p || r ? `· cao độ ${p > 0 ? "+" : ""}${p} Hz · tốc độ ${r > 0 ? "+" : ""}${r}% ` : ""}· chạy trên máy</span>` : "";
 }
 document.addEventListener("change", (e) => { if (e.target.closest && e.target.closest("#page-voice")) setTimeout(vmNowRender, 0); });
 function vcRender(st) {
@@ -1225,6 +1224,7 @@ const RD_ACT = {
   auto_on: () => $("#btnAuto").click(),
   use_cable: () => $("#useCable").click(),
   vcam_fix: () => vcamFix(),
+  voice_install: async () => { const r = await api.voice_install(); toast(r && r.ok ? "Đã mở trình cài gói giọng offline (~1.5GB). Cài xong mở lại app." : (r && r.error) || "Lỗi"); },
 };
 // camera ảo: trạng thái đăng ký với Windows + nút đăng ký lại (hỏi quyền quản trị)
 function vcamShow(v) {
@@ -2404,7 +2404,7 @@ $$(".nav-item").forEach((b) => b.addEventListener("click", () => { if (b.dataset
 setTimeout(() => { try { renderAccounts(); renderBoxTaught(); } catch (e) { /* trang chưa sẵn sàng */ } }, 800);
 
 // ---------- thiết kế giọng ----------
-// đặc điểm -> giọng gốc Edge + cao độ (Hz) + tốc độ (%)
+// đặc điểm -> giọng gốc offline + cao độ (Hz) + tốc độ (%)
 const VD_OPTS = {
   gender: [["female", "Nữ"], ["male", "Nam"]],
   age: [["kid", "Trẻ em"], ["teen", "Thiếu niên"], ["young", "Thanh niên"], ["middle", "Trung niên"], ["old", "Cao tuổi"]],
@@ -2414,8 +2414,8 @@ const VD_OPTS = {
 const VD_AGE = { kid: [18, 5], teen: [8, 5], young: [0, 0], middle: [-6, -5], old: [-14, -12] };
 const VD_TONE = { vlow: -12, low: -6, mid: 0, high: 6, vhigh: 12 };
 const VD_STYLE = { slow: -12, normal: 0, lively: 12 };
-const VD_BASE = { female: "vi-VN-HoaiMyNeural", male: "vi-VN-NamMinhNeural" };
-const VD_BASE_NAME = { "vi-VN-HoaiMyNeural": "Hoài My (nữ)", "vi-VN-NamMinhNeural": "Nam Minh (nam)" };
+const VD_BASE = { female: "vieneu:Ngọc Huyền", male: "vieneu:Minh Quân" };
+const VD_BASE_NAME = { "vieneu:Ngọc Huyền": "Ngọc Huyền (nữ)", "vieneu:Minh Quân": "Minh Quân (nam)" };
 let vdPick = { gender: "female", age: "young", tone: "mid", style: "normal" };
 let vdList = [];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2447,7 +2447,7 @@ document.addEventListener("click", (e) => {
 $("#vdPlay").addEventListener("click", async () => {
   const c = vdCalc(vdPick);
   const r = await api.voice_design_test($("#vdText").value.trim(), c.voice, c.pitch, c.rate);
-  toast(r && r.ok ? "Đang đọc thử (cần mạng)…" : (r && r.error) || "Lỗi");
+  toast(r && r.ok ? "Đang đọc thử… (lần đầu chờ ~15 giây để bật giọng offline)" : (r && r.error) || "Lỗi");
 });
 $("#vdSave").addEventListener("click", async () => {
   const c = vdCalc(vdPick);

@@ -1,19 +1,27 @@
-"""Đọc tiếng Việt: giọng Edge (online) hoặc VieNeu offline (giọng có sẵn + giọng nhân bản, xem app/voice_local.py)."""
+"""Đọc tiếng Việt bằng giọng offline VieNeu (giọng có sẵn + giọng nhân bản, xem app/voice_local.py).
+
+Không còn dùng giọng Edge online (dịch vụ không chính thức, không được dùng để bán hàng).
+Giọng Edge đã lưu từ bản cũ tự đổi sang giọng offline gần nhất (offline_voice).
+"""
 from __future__ import annotations
 
 import asyncio
-import edge_tts
 
-VOICES = [
-    {"id": "vi-VN-HoaiMyNeural", "label": "Hoài My (nữ)"},
-    {"id": "vi-VN-NamMinhNeural", "label": "Nam Minh (nam)"},
-]
-FOREIGN_VOICES = [
-    {"id": "en-US-AvaMultilingualNeural", "label": "Ava (nữ, đa ngôn ngữ)"},
-    {"id": "en-US-EmmaMultilingualNeural", "label": "Emma (nữ, đa ngôn ngữ)"},
-    {"id": "en-US-AndrewMultilingualNeural", "label": "Andrew (nam, đa ngôn ngữ)"},
-    {"id": "en-US-BrianMultilingualNeural", "label": "Brian (nam, đa ngôn ngữ)"},
-]
+from .voice_local import PREFIX, PRESETS
+
+DEFAULT_VOICE = PREFIX + "Ngọc Huyền"
+VOICES = [{"id": PREFIX + n, "label": f"{n} — {d}"} for n, d in PRESETS]
+EDGE_MAP = {"vi-VN-HoaiMyNeural": PREFIX + "Ngọc Huyền", "vi-VN-NamMinhNeural": PREFIX + "Minh Quân"}
+
+
+def offline_voice(voice: str | None, default: str = DEFAULT_VOICE) -> str:
+    """Giọng dùng được: giữ giọng offline, đổi giọng Edge cũ sang giọng offline tương ứng."""
+    v = str(voice or "").strip()
+    if v.startswith(PREFIX):
+        return v
+    return EDGE_MAP.get(v, default)
+
+
 _VI_CHARS = set("ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ")
 
 
@@ -86,41 +94,23 @@ def set_local(v) -> None:
     _local = v
 
 
-async def synthesize(text: str, voice: str, rate: int = 0, volume: int = 100, retries: int = 3,
+async def synthesize(text: str, voice: str, rate: int = 0, volume: int = 100, retries: int = 2,
                      pitch: int | None = None) -> bytes:
-    """Đọc câu -> bytes âm thanh (mp3 với Edge, wav với VieNeu).
+    """Đọc câu -> bytes WAV 48 kHz bằng giọng offline. Trước khi đọc: thay từ theo bảng "Từ thay thế".
 
-    Giọng "vieneu:..." đọc offline qua dịch vụ giọng; lỗi thì đọc tạm bằng giọng Edge để live không bị câm.
-    Edge đôi khi đóng kết nối tạm thời (gọi dồn nhiều câu) -> thử lại có giãn cách.
-    Trước khi đọc: thay từ theo bảng "Từ thay thế".
+    Dịch vụ giọng lỗi tạm thời (vừa khởi động lại...) -> thử lại một lần; vẫn lỗi thì báo lỗi lên trên.
     """
     text = apply_replacements(text)
-    if voice and voice.startswith("vieneu:"):
-        if _local is not None:
-            try:
-                return await asyncio.to_thread(_local.tts, text, voice[7:], volume)
-            except Exception as exc:  # noqa: BLE001
-                _local.log(f"Giọng offline lỗi ({exc}) — đọc tạm bằng giọng Edge.", "error")
-        voice = VOICES[0]["id"]
-    rate = max(-50, min(50, int(rate)))
-    vol = max(-100, min(100, int(volume) - 100))
+    voice = offline_voice(voice)
+    if _local is None:
+        raise RuntimeError("Giọng đọc offline chưa sẵn sàng.")
+    rate = max(-50, min(50, int(rate or 0)))
     pitch = pitch_for(voice) if pitch is None else max(-40, min(40, int(pitch)))
     for attempt in range(retries):
         try:
-            communicate = edge_tts.Communicate(
-                text,
-                voice or VOICES[0]["id"],
-                rate=f"{rate:+d}%",
-                volume=f"{vol:+d}%",
-                pitch=f"{pitch:+d}Hz",
-            )
-            audio = bytearray()
-            async for chunk in communicate.stream():
-                if chunk["type"] == "audio":
-                    audio.extend(chunk["data"])
-            return bytes(audio)
-        except Exception:  # noqa: BLE001 - lỗi mạng/dịch vụ tạm thời
+            return await asyncio.to_thread(_local.tts, text, voice[len(PREFIX):], volume, rate, pitch)
+        except Exception:  # noqa: BLE001
             if attempt == retries - 1:
                 raise
-            await asyncio.sleep(0.8 * (attempt + 1) ** 2)
+            await asyncio.sleep(1.0)
     return b""

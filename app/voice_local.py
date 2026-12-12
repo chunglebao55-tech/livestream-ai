@@ -177,10 +177,11 @@ class VoiceLocal:
                 msg = str(e)
             raise RuntimeError(msg) from None
 
-    def tts(self, text: str, voice: str, volume: int = 100) -> bytes:
-        """voice = phần sau 'vieneu:'. Trả về WAV 48 kHz."""
+    def tts(self, text: str, voice: str, volume: int = 100, rate: int = 0, pitch: int = 0) -> bytes:
+        """voice = phần sau 'vieneu:'. rate % (-50..50), pitch Hz (-40..40). Trả về WAV 48 kHz."""
         self.ensure()
-        return self._post("/tts", {"text": text, "voice": voice, "volume": volume}, timeout=180)
+        return self._post("/tts", {"text": text, "voice": voice, "volume": volume, "rate": int(rate or 0),
+                                   "pitch": int(pitch or 0)}, timeout=180)
 
     def enroll(self, name: str, source: str, agree: bool, source_kind: str = "file") -> dict:
         self.ensure()

@@ -10,7 +10,7 @@ Giọng nhân bản lưu ở <home>/voices/<id>/ (voice.npz = đặc trưng gi�
 
 API:
   GET  /status                      -> {ready, voices:[{id,label,kind}], ...}
-  POST /tts     {text, voice, volume} -> audio/wav 48 kHz
+  POST /tts     {text, voice, volume, rate?, pitch?} -> audio/wav 48 kHz (rate %: -50..50, pitch Hz: -40..40)
   POST /enroll  {name, source, consent:{agree, statement}} -> báo cáo (độ giống, vấn đề cần sửa)
   POST /delete  {id}
   POST /quit
@@ -126,7 +126,26 @@ class VoiceService:
             raise ValueError(f"Không có giọng '{voice}'.")
         return voice
 
-    def synth(self, text: str, voice: str, volume: int = 100) -> bytes:
+    @staticmethod
+    def shape(a: np.ndarray, rate: int = 0, pitch: int = 0) -> np.ndarray:
+        """Tốc độ (% , giữ cao độ) và cao độ (Hz quanh giọng ~200 Hz, giữ độ dài) bằng ffmpeg (bản LGPL)."""
+        rate, pitch = max(-50, min(50, int(rate or 0))), max(-40, min(40, int(pitch or 0)))
+        if not rate and not pitch:
+            return a
+        import subprocess
+        p = (200 + pitch) / 200  # đổi cao độ: phát nhanh/chậm hơn rồi kéo lại độ dài
+        tempo = (1 + rate / 100) / p
+        tempos = [tempo] if tempo >= 0.5 else [tempo ** 0.5, tempo ** 0.5]
+        af = ([f"asetrate={int(SR * p)}", f"aresample={SR}"] if pitch else []) + [f"atempo={x:.5f}" for x in tempos]
+        r = subprocess.run([refpick.find_ffmpeg(), "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-",
+                            "-af", ",".join(af), "-f", "f32le", "-ar", str(SR), "-ac", "1", "-"],
+                           input=a.astype(np.float32).tobytes(), capture_output=True, timeout=60,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if r.returncode != 0 or not r.stdout:
+            return a  # lỗi chỉnh giọng -> vẫn đọc giọng gốc, không để live câm
+        return np.frombuffer(r.stdout, np.float32)
+
+    def synth(self, text: str, voice: str, volume: int = 100, rate: int = 0, pitch: int = 0) -> bytes:
         v = self._resolve(voice)
         t = time.time()
         with self.lock:
@@ -135,7 +154,7 @@ class VoiceService:
         self.stats["n"] += 1
         self.stats["audio_s"] += len(a) / SR
         self.stats["gen_s"] += dt
-        a = a * (max(10, min(200, int(volume))) / 100)
+        a = self.shape(a, rate, pitch) * (max(10, min(200, int(volume))) / 100)
         return wav_bytes(a)
 
     # ---------- nhân bản ----------
@@ -250,7 +269,8 @@ class VoiceService:
                     if not svc.ready.wait(300):
                         return self._json({"error": "Giọng đọc chưa sẵn sàng"}, 503)
                     if self.path == "/tts":
-                        return self._send(200, svc.synth(body["text"], body["voice"], body.get("volume", 100)),
+                        return self._send(200, svc.synth(body["text"], body["voice"], body.get("volume", 100),
+                                                           body.get("rate", 0), body.get("pitch", 0)),
                                           "audio/wav")
                     if self.path == "/enroll":
                         return self._json(svc.enroll(body.get("name"), body.get("source"), body.get("consent") or {},

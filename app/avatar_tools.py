@@ -108,11 +108,20 @@ class AvatarTools:
         ts = time.strftime("%Y%m%d_%H%M%S")
         d = avatar_home() / "reports" / f"cham_{ts}"
         d.mkdir(parents=True, exist_ok=True)
-        self.job["step"] = "Đọc câu thử (có nhiều âm b/p/m)..."
-        self._lab("lab.tts_words", "--text", SELFTEST_TEXT, "--out", str(d / "cau_thu"), timeout=120)
+        self.job["step"] = "Đọc câu thử bằng giọng offline (có nhiều âm b/p/m)..."
         wav, words = d / "cau_thu.wav", d / "cau_thu.words.json"
-        if not wav.exists():
-            raise RuntimeError("Không tạo được câu thử (cần mạng để đọc câu thử).")
+        import asyncio
+        from .tts import synthesize
+        s = self.settings.all()
+        try:
+            data = asyncio.run(synthesize(SELFTEST_TEXT, s.get("voice") or "", 0, 100))
+        except Exception as exc:  # noqa: BLE001
+            raise RuntimeError(f"Không đọc được câu thử bằng giọng offline: {exc}") from None
+        wav.write_bytes(data)
+        self.job["step"] = "Ước lượng mốc thời gian từng chữ..."
+        self._lab("lab.words_align", "--audio", str(wav), "--text", SELFTEST_TEXT, "--out", str(words), timeout=120)
+        if not words.exists():
+            raise RuntimeError("Không ước lượng được mốc thời gian từng chữ của câu thử.")
         key = "selftest_" + hashlib.sha1(ts.encode()).hexdigest()[:12]
         self.job["step"] = "Avatar đang dựng câu thử..."
         self.avatar_real.prerender([{"audio": str(wav), "key": key}])

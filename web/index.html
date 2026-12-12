@@ -670,7 +670,7 @@
       <div class="ptab" data-ptab="vc-manage">
         <div class="card" id="cardVoice">
           <h2>🎙️ Giọng đang dùng</h2>
-          <p class="hint">Giọng đọc trả lời bình luận, kịch bản và đọc tay. Giọng <b>Edge</b> cần mạng, chỉ nên dùng thử. Giọng <b>offline</b> (VieNeu) và giọng nhân bản chạy ngay trên máy, không cần card đồ họa, được phép dùng bán hàng.</p>
+          <p class="hint">Giọng đọc trả lời bình luận, kịch bản và đọc tay. Tất cả giọng đều là giọng <b>offline</b> (VieNeu) hoặc giọng nhân bản: chạy ngay trên máy, không cần mạng hay card đồ họa, được phép dùng bán hàng. Cần cài gói giọng offline một lần (~1.5GB).</p>
           <div class="vm-bar">
             <label>Giọng chính<select data-key="voice" id="voiceSelect"></select></label>
             <label>Giọng người phụ live<select data-key="voice2" id="vmVoice2"></select></label>
@@ -706,7 +706,7 @@
                   <label>Cao độ giọng chính (<span id="pitchVal">0</span> Hz)<input type="range" data-key="voice_pitch" min="-40" max="40" step="2"></label>
                   <label>Cao độ giọng người phụ (<span id="pitch2Val">0</span> Hz)<input type="range" data-key="voice2_pitch" min="-40" max="40" step="2"></label>
                 </div>
-                <p class="hint">Tốc độ và cao độ chỉ áp dụng cho giọng Edge; giọng offline/nhân bản giữ nguyên giọng thật.</p>
+                <p class="hint">Tốc độ và cao độ áp dụng cho mọi giọng (để 0 là giữ nguyên giọng gốc).</p>
               </details>
               <button class="btn primary wide" id="testVoice" type="button">🎧 Nghe thử giọng chính</button>
             </div>
@@ -721,7 +721,7 @@
       <div class="ptab" data-ptab="vc-design">
         <div class="card" id="cardDesign">
           <h2>🪄 Phối giọng</h2>
-          <p class="hint">Chọn đặc điểm rồi bấm «Nghe thử». Ưng thì đặt tên và lưu, sau đó bấm «Giọng chính» hoặc «Người phụ» để dùng. Giọng thiết kế dựa trên giọng Edge (đổi giọng gốc, cao độ, tốc độ) nên cần mạng và chỉ nên dùng thử; giọng nhân bản/offline giữ nguyên giọng thật.</p>
+          <p class="hint">Chọn đặc điểm rồi bấm «Nghe thử». Ưng thì đặt tên và lưu, sau đó bấm «Giọng chính» hoặc «Người phụ» để dùng. Giọng thiết kế dựa trên giọng offline có sẵn (Ngọc Huyền / Minh Quân) và chỉnh cao độ, tốc độ; chạy ngay trên máy, dùng bán hàng được.</p>
           <div class="vd-row"><span>Giới tính</span><div class="vd-chips" data-vd-k="gender"></div></div>
           <div class="vd-row"><span>Độ tuổi</span><div class="vd-chips" data-vd-k="age"></div></div>
           <div class="vd-row"><span>Âm điệu</span><div class="vd-chips" data-vd-k="tone"></div></div>

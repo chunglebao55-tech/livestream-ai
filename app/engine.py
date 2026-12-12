@@ -199,11 +199,12 @@ class Engine:
         self.loop.run_forever()
 
     async def _warmup(self) -> None:
-        """Open the TTS connection once at startup so the first real sentence isn't slow."""
+        """Bật sẵn dịch vụ giọng offline lúc mở app để câu đầu tiên không phải chờ ~15 giây."""
         try:
             s = self.settings.all()
-            await synthesize("xin chào", s["voice"])
-        except Exception:  # noqa: BLE001 - offline at startup is fine
+            if s.get("tts_enabled", True) and self.voice_local.status().get("installed"):
+                await synthesize("xin chào", s["voice"])
+        except Exception:  # noqa: BLE001 - chưa cài gói giọng / lỗi lúc mở app: báo ở mục kiểm tra trước live
             pass
 
     def call(self, coro):
@@ -918,11 +919,12 @@ class Engine:
         if cohost:
             voice = s["voice2"]
         elif (s.get("reply_language") or "vi") != "vi" and not is_vietnamese(text):
-            voice = s.get("foreign_voice") or "en-US-AvaMultilingualNeural"
-        self._pipe("voice", "run", "giọng offline" if voice.startswith("vieneu:") else "giọng online")
+            fv = s.get("foreign_voice") or ""
+            voice = fv if fv.startswith("vieneu:") else voice  # câu tiếng nước ngoài: giọng riêng nếu đã chọn
+        self._pipe("voice", "run", "giọng offline")
         mp3 = await synthesize(text, voice, s["rate"], s["volume"])
         if not mp3:
-            self.tts_health = {"ok": False, "at": time.time(), "error": "Không đọc được câu (kiểm tra mạng / giọng)."}
+            self.tts_health = {"ok": False, "at": time.time(), "error": "Không đọc được câu (kiểm tra gói giọng offline)."}
             self._pipe("voice", "error", "không đọc được câu")
             return
         self.tts_health = {"ok": True, "at": time.time()}
@@ -1025,7 +1027,7 @@ class Engine:
                     await asyncio.sleep(0.3)  # đừng gọi dồn dịch vụ giọng đọc
                 items.append({"audio": str(wav), "key": key})
             if failed:
-                self.log(f"{failed} câu chưa đọc được (lỗi mạng giọng đọc) — bấm Dựng sẵn lần nữa sau.", "error")
+                self.log(f"{failed} câu chưa đọc được (lỗi giọng đọc offline) — bấm Dựng sẵn lần nữa sau.", "error")
             r = await asyncio.to_thread(self.avatar_real.prerender, items)
             self.log(f"Đã gửi {len(items)} câu kịch bản cho avatar dựng sẵn (hàng chờ {r.get('queue')}).", "success")
 

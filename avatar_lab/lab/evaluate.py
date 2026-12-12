@@ -8,7 +8,7 @@ Cách dùng:
   --ref     video THẬT của cùng người (vd. đoạn giữ lại không dùng để train) -> làm mốc "tự nhiên" để so tỉ lệ.
   --source  video gốc mà mô hình đã dán miệng lên (để đo đường ghép, ánh sáng, nhiễu hạt chính xác).
             --source-map: cách khung hình kết quả ứng với khung gốc: same | loop | pingpong (MuseTalk dùng pingpong).
-  --words   lời thoại có mốc thời gian từng chữ [{"word","start","end"}] (lab.tts_words tạo ra) -> kiểm tra b/p/m, o/u, ph/v.
+  --words   lời thoại có mốc thời gian từng chữ [{"word","start","end"}] (lab.words_align ước lượng) -> kiểm tra b/p/m, o/u, ph/v.
 
 Kết quả: <out>.json, <out>.html (bảng đạt/chưa đạt) và <out>_bilabial.png (ảnh miệng tại các âm b/p/m để xem bằng mắt).
 Mọi số đo được chuẩn hóa theo khoảng cách hai khóe mắt ngoài (=100 điểm ảnh chuẩn) nên so được giữa các video.

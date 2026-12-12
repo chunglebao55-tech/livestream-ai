@@ -29,7 +29,6 @@ args = [
     f"--add-data=voice_lab/setup_voice.bat{sep}voice_lab",
     f"--add-data=voice_lab/requirements-voice.txt{sep}voice_lab",
     "--collect-all=TikTokLive",
-    "--collect-all=edge_tts",
     "--collect-submodules=webview",
     "--collect-submodules=google.genai",
 ]

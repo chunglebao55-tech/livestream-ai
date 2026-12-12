@@ -26,7 +26,7 @@ Thay vào đó: fine-tune đúng người + chuyển ánh sáng + bơm lại nhi
 | `lab/train_entry.py` | Chạy `train.py` của MuseTalk với dữ liệu 1 người (không sửa mã gốc; vá lỗi mặt nạ miệng với mặt < 256px) |
 | `lab/render.py` | Dựng video: khung mặt mượt, mặt nạ ghép mềm, chuyển ánh sáng, bơm hạt, làm mượt thời gian, trả khung thật lúc im lặng |
 | `lab/evaluate.py` | **Chấm điểm theo 5 tiêu chí** (khẩu hình, độ nét miệng, ổn định, hòa trộn, cơ mặt) → HTML/JSON |
-| `lab/tts_words.py` | Tạo giọng đọc + mốc thời gian từng chữ để chấm âm b/p/m, o/u, ph/v |
+| `lab/words_align.py` | Ước lượng mốc thời gian từng chữ của câu thử (đọc bằng giọng offline) để chấm âm b/p/m, o/u, ph/v |
 
 ## 1. Quay video mẫu (quan trọng nhất)
 
