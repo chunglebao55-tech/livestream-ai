@@ -1139,7 +1139,140 @@
       <div id="atJob" class="at-job"><p class="hint" id="atStatus"></p><div id="atResult"></div></div>
     </section>
     <section class="page" id="page-ai">
-      <header class="page-head"><h1>Cấu hình AI</h1><button class="btn primary save-btn">Lưu</button></header>
+      <header class="page-head">
+        <div class="head-title"><h1>Cấu hình AI</h1><p class="head-sub">Tầng AI, khóa API &amp; model cho từng việc</p></div>
+        <button class="btn primary save-btn">Lưu</button>
+      </header>
+
+      <div class="ptabs">
+        <button class="ptab-btn on" type="button" data-ptab-go="ai-tier">🧱 Tầng AI &amp; Model</button>
+        <button class="ptab-btn" type="button" data-ptab-go="ai-keys">🔑 Khóa API</button>
+        <button class="ptab-btn" type="button" data-ptab-go="ai-reply">💬 Cách trả lời</button>
+      </div>
+
+      <div class="ptab on" data-ptab="ai-tier">
+        <div class="card" id="cardTiers">
+          <div class="vc-head"><h2>🧱 Bật/tắt từng tầng AI</h2><span class="hint" id="tierOnCount"></span></div>
+          <p class="hint">Tích tầng nào thì dùng tầng đó, lần lượt từ trên xuống, cho cả trả lời bình luận lẫn viết kịch bản. Tầng chưa có khóa thì tự bỏ qua. Tầng lỗi (hết hạn mức, sai khóa, mất mạng...) chỉ bắt chờ một lần: sau đó được bỏ qua <input type="number" class="su-num" data-key="ai_tier_cooldown_min" min="1" max="120"> phút rồi tự thử lại. Đổi thứ tự bằng ▲▼.</p>
+          <div id="tierList" class="tier-list"></div>
+          <div class="cm-row" style="margin-top:10px"><button class="btn sm ghost" id="tierRefresh" type="button">↻ Làm mới trạng thái</button><span class="hint" id="tierNow"></span></div>
+        </div>
+
+        <div class="card" id="cardTaskModel">
+          <h2>🎛 Model cho từng việc</h2>
+          <p class="hint">Để «Tự động» là đi theo thứ tự các tầng đã tích ở trên. Chọn một model cụ thể thì tầng của model đó được gọi trước; các tầng đã tích còn lại đỡ phía sau.</p>
+          <div class="ai-2col">
+            <label class="ai-l">💬 Trả lời bình luận
+              <select data-key="ai_model_reply" class="task-model"></select>
+              <span class="hint">Bình luận cần nhanh — nên chọn model nhỏ, trả lời trong 1–2 giây.</span></label>
+            <label class="ai-l">🎬 Viết kịch bản livestream
+              <select data-key="ai_model_script" class="task-model"></select>
+              <span class="hint">Kịch bản viết trước buổi live nên chờ được — dùng model mạnh hơn cho câu chữ hay hơn.</span></label>
+          </div>
+          <div class="cm-row" style="margin-top:12px"><button class="btn sm" id="taskModelSave" type="button">💾 Lưu model cho từng việc</button><button class="btn sm ghost" id="taskModelLoad" type="button">↻ Tải danh sách model</button><span class="hint" id="taskModelHint"></span></div>
+        </div>
+
+        <div class="card">
+          <h2>🧪 Kiểm tra phản hồi từng tầng AI</h2>
+          <p class="hint">Gửi thử một bình luận thẳng tới tầng được chọn để xem kết nối và thời gian trả lời thật, không đi qua các tầng dự phòng.</p>
+          <div class="ai-test">
+            <label class="ai-l">Chọn tầng AI cần kiểm tra<select id="tierTestSel"></select></label>
+            <label class="ai-l">Nội dung câu hỏi thử<input id="tierQ" value="Shop ơi áo này giá bao nhiêu vậy?"></label>
+            <button class="btn" id="tierTestGo" type="button">🚀 Kiểm tra tầng này</button>
+          </div>
+          <p class="hint ai-res" id="tierTestRes"></p>
+        </div>
+      </div>
+
+      <div class="ptab" data-ptab="ai-keys">
+        <div class="card">
+          <div class="vc-head"><h2>🔑 Khóa API của từng hãng</h2><span class="hint" id="keyReadyCount"></span></div>
+          <p class="hint">Khóa chỉ lưu trên máy này. Hãng nào có khóa thì tầng của hãng đó mới chạy. Bấm <b>Kiểm tra</b> để gửi thử một câu bằng đúng hãng đó.</p>
+          <div class="key-grid">
+            <div class="key-card" data-prov="builtin">
+              <div class="key-h"><b>✨ AI có sẵn của Livestream AI</b><span class="key-st"></span></div>
+              <p class="hint">Không cần đăng ký hay dán khóa. Máy chủ AI do Livestream AI chuẩn bị.</p>
+              <div class="key-foot"><button class="btn sm" data-key-test type="button">Kiểm tra</button><span class="hint key-res"></span></div>
+            </div>
+            <div class="key-card" data-prov="gemini">
+              <div class="key-h"><b>🔷 Gemini (Google)</b><span class="key-st"></span></div>
+              <label class="ai-l">API key<input type="password" data-key="gemini_api_key" placeholder="AIza..."></label>
+              <label class="ai-l">Model<span class="inline"><input data-key="gemini_model" list="ml-gemini" placeholder="Để trống = tự chọn"><button class="btn ghost" data-key-models type="button" title="Tải danh sách model">↻</button></span></label>
+              <datalist id="ml-gemini"></datalist>
+              <span class="hint">Lấy miễn phí tại <code>aistudio.google.com/apikey</code> → Create API key.</span>
+              <div class="key-foot"><button class="btn sm" data-key-test type="button">Kiểm tra</button><span class="hint key-res"></span></div>
+            </div>
+            <div class="key-card" data-prov="openai">
+              <div class="key-h"><b>🟢 ChatGPT (OpenAI)</b><span class="key-st"></span></div>
+              <label class="ai-l">API key<input type="password" data-key="openai_api_key" placeholder="sk-..."></label>
+              <label class="ai-l">Model<span class="inline"><input data-key="openai_model" list="ml-openai" placeholder="Để trống = tự chọn"><button class="btn ghost" data-key-models type="button" title="Tải danh sách model">↻</button></span></label>
+              <datalist id="ml-openai"></datalist>
+              <span class="hint">Tạo tại <code>platform.openai.com/api-keys</code> (cần nạp tiền vào tài khoản API, khác gói ChatGPT Plus).</span>
+              <div class="key-foot"><button class="btn sm" data-key-test type="button">Kiểm tra</button><span class="hint key-res"></span></div>
+            </div>
+            <div class="key-card" data-prov="claude">
+              <div class="key-h"><b>🟠 Claude (Anthropic)</b><span class="key-st"></span></div>
+              <label class="ai-l">API key<input type="password" data-key="anthropic_api_key" placeholder="sk-ant-..."></label>
+              <label class="ai-l">Model<span class="inline"><input data-key="model" list="ml-claude"><button class="btn ghost" data-key-models type="button" title="Tải danh sách model">↻</button></span></label>
+              <datalist id="ml-claude"></datalist>
+              <label class="ai-l">Mức suy nghĩ (chỉ Claude)
+                <select data-key="effort">
+                  <option value="low">Thấp (nhanh, rẻ)</option>
+                  <option value="medium">Trung bình</option>
+                  <option value="high">Cao</option>
+                </select></label>
+              <span class="hint">Tạo tại <code>console.anthropic.com</code> → API Keys.</span>
+              <div class="key-foot"><button class="btn sm" data-key-test type="button">Kiểm tra</button><span class="hint key-res"></span></div>
+            </div>
+            <div class="key-card" data-prov="compat">
+              <div class="key-h"><b>🖥 Tương thích OpenAI — Ollama trên máy / DeepSeek / OpenRouter / Groq</b><span class="key-st"></span></div>
+              <div class="inline" style="gap:6px;flex-wrap:wrap">Chọn nhanh:
+                <button class="btn sm ghost" type="button" data-compat="http://localhost:11434/v1|ollama">Ollama (trên máy, miễn phí)</button>
+                <button class="btn sm ghost" type="button" data-compat="https://api.deepseek.com/v1|deepseek">DeepSeek</button>
+                <button class="btn sm ghost" type="button" data-compat="https://openrouter.ai/api/v1|openrouter">OpenRouter</button>
+                <button class="btn sm ghost" type="button" data-compat="https://api.groq.com/openai/v1|groq">Groq</button></div>
+              <label class="ai-l">Địa chỉ máy chủ (base URL)<input data-key="compat_base_url" placeholder="http://localhost:11434/v1"></label>
+              <label class="ai-l">API key<input type="password" data-key="compat_api_key" placeholder="Ollama trên máy: để trống"></label>
+              <label class="ai-l">Model<span class="inline"><input data-key="compat_model" list="ml-compat" placeholder="Để trống = tự chọn"><button class="btn ghost" data-key-models type="button" title="Tải danh sách model">↻</button></span></label>
+              <datalist id="ml-compat"></datalist>
+              <span class="hint" id="compatHint">Ollama: cài từ <code>ollama.com</code>, mở cmd gõ <code>ollama pull qwen2.5:3b</code> — chạy trên máy, không cần khóa, không tốn tiền (máy yếu sẽ trả lời chậm). DeepSeek/OpenRouter/Groq: đăng ký trên trang của hãng, tạo API key rồi dán vào đây.</span>
+              <div class="key-foot"><button class="btn sm" data-key-test type="button">Kiểm tra</button><span class="hint key-res"></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ptab" data-ptab="ai-reply">
+        <div class="card" id="cardAI">
+          <h2>💬 Cách AI trả lời bình luận</h2>
+          <div class="form-grid">
+            <label class="switch-row"><input type="checkbox" data-key="ai_enabled"> Bật AI trả lời bình luận</label>
+            <label>Chế độ trả lời
+              <select data-key="reply_mode">
+                <option value="all">Trả lời mọi bình luận</option>
+                <option value="questions">Chỉ trả lời câu hỏi</option>
+              </select></label>
+            <label>Độ dài trả lời tối đa (ký tự)<input type="number" data-key="max_reply_chars" min="60" max="600"></label>
+            <label>Ngôn ngữ trả lời
+              <select data-key="reply_language">
+                <option value="vi">Luôn tiếng Việt</option>
+                <option value="auto">Theo ngôn ngữ của khách (khách nước ngoài)</option>
+                <option value="en">Live tiếng Anh</option>
+                <option value="zh">Live tiếng Trung</option>
+                <option value="fr">Live tiếng Pháp</option>
+                <option value="th">Live tiếng Thái</option>
+                <option value="id">Live tiếng Indonesia</option>
+                <option value="ko">Live tiếng Hàn</option>
+                <option value="ja">Live tiếng Nhật</option>
+              </select></label>
+            <label>Giọng đọc câu tiếng nước ngoài<select data-key="foreign_voice" id="foreignVoice"></select></label>
+            <label class="switch-row"><input type="checkbox" data-key="welcome_back"> Chào khách quen quay lại (đã bình luận ở buổi trước)</label>
+            <label>Câu chào khách quen<input data-key="welcome_back_template"></label>
+            <label>Từ cấm (cách nhau dấu phẩy)<input data-key="blocked_words" placeholder="VD: lừa đảo, spam"></label>
+          </div>
+          <p class="hint">Luật nội dung, bảng từ cấm chi tiết ở trang <a href="#" data-goto="policy">Quy định</a>. Câu trả lời có sẵn (Q&amp;A, từ khóa) ở trang <a href="#" data-goto="rules">Bình luận</a>.</p>
+        </div>
+      </div>
     </section>
     <section class="page" id="page-policy">
       <header class="page-head"><h1>Quy định</h1><button class="btn primary save-btn">Lưu</button></header>
@@ -1166,90 +1299,6 @@
         <div class="update-row">
           <div>Phiên bản hiện tại: <b id="curVersion"></b><div class="hint" id="updateMsg">App tự kiểm tra bản mới mỗi khi mở.</div></div>
           <button class="btn" id="btnCheckUpdate" type="button">Kiểm tra cập nhật</button>
-        </div>
-      </div>
-
-      <div class="card" id="cardAI">
-        <h2>AI</h2>
-        <div class="form-grid">
-          <label class="switch-row"><input type="checkbox" data-key="ai_enabled"> Bật AI trả lời bình luận</label>
-          <label>Chế độ trả lời
-            <select data-key="reply_mode">
-              <option value="all">Trả lời mọi bình luận</option>
-              <option value="questions">Chỉ trả lời câu hỏi</option>
-            </select></label>
-          <label class="full">Nhà cung cấp AI
-            <select data-key="ai_provider" id="aiProvider">
-              <option value="builtin">AI có sẵn của Livestream AI — không cần khóa (khuyên dùng)</option>
-              <option value="gemini">Gemini (Google) — dùng khóa riêng của bạn</option>
-              <option value="openai">ChatGPT (OpenAI)</option>
-              <option value="claude">Claude (Anthropic)</option>
-              <option value="compat">Tương thích OpenAI — Ollama trên máy / DeepSeek / OpenRouter / Groq…</option>
-            </select></label>
-
-          <label class="full prov prov-builtin"><span class="hint">AI đã được Livestream AI chuẩn bị sẵn — bạn không cần đăng ký hay dán khóa gì. Bấm <b>Kiểm tra</b> để thử kết nối.</span>
-            <div class="inline"><button class="btn testAi" type="button">Kiểm tra</button></div></label>
-          <label class="full prov prov-gemini">Gemini API key
-            <div class="inline"><input type="password" data-key="gemini_api_key" placeholder="AIza..."><button class="btn testAi" type="button">Kiểm tra</button></div>
-            <span class="hint">Lấy miễn phí tại <code>aistudio.google.com/apikey</code> → Create API key (đăng nhập Gmail).</span></label>
-          <label class="full prov prov-openai">OpenAI API key
-            <div class="inline"><input type="password" data-key="openai_api_key" placeholder="sk-..."><button class="btn testAi" type="button">Kiểm tra</button></div>
-            <span class="hint">Tạo tại <code>platform.openai.com/api-keys</code> (cần nạp tiền vào tài khoản API, khác với gói ChatGPT Plus).</span></label>
-          <label class="full prov prov-claude">Claude API key
-            <div class="inline"><input type="password" data-key="anthropic_api_key" placeholder="sk-ant-..."><button class="btn testAi" type="button">Kiểm tra</button></div>
-            <span class="hint">Tạo tại <code>console.anthropic.com</code> → API Keys.</span></label>
-
-          <div class="full prov prov-compat compat-box">
-            <div class="inline" style="gap:6px;flex-wrap:wrap">Chọn nhanh:
-              <button class="btn sm ghost" type="button" data-compat="http://localhost:11434/v1|ollama">Ollama (trên máy, miễn phí)</button>
-              <button class="btn sm ghost" type="button" data-compat="https://api.deepseek.com/v1|deepseek">DeepSeek</button>
-              <button class="btn sm ghost" type="button" data-compat="https://openrouter.ai/api/v1|openrouter">OpenRouter</button>
-              <button class="btn sm ghost" type="button" data-compat="https://api.groq.com/openai/v1|groq">Groq</button></div>
-            <label>Địa chỉ máy chủ (base URL)<input data-key="compat_base_url" placeholder="http://localhost:11434/v1"></label>
-            <label>API key<div class="inline"><input type="password" data-key="compat_api_key" placeholder="Ollama trên máy: để trống"><button class="btn testAi" type="button">Kiểm tra</button></div></label>
-            <span class="hint" id="compatHint">Ollama: cài từ <code>ollama.com</code>, mở cmd gõ <code>ollama pull qwen2.5:3b</code> — chạy trên máy, không cần khóa, không tốn tiền (máy yếu sẽ trả lời chậm). DeepSeek/OpenRouter/Groq: đăng ký trên trang của hãng, tạo API key rồi dán vào đây.</span>
-          </div>
-          <label class="prov prov-compat">Model<span class="inline"><input data-key="compat_model" list="modelList" placeholder="Để trống = tự chọn"><button class="btn ghost loadModels" type="button" title="Tải danh sách model">↻</button></span></label>
-          <label class="prov prov-gemini">Model Gemini<span class="inline"><input data-key="gemini_model" list="modelList" placeholder="Để trống = tự chọn"><button class="btn ghost loadModels" type="button" title="Tải danh sách model">↻</button></span></label>
-          <label class="prov prov-openai">Model ChatGPT<span class="inline"><input data-key="openai_model" list="modelList" placeholder="Để trống = tự chọn"><button class="btn ghost loadModels" type="button" title="Tải danh sách model">↻</button></span></label>
-          <label class="prov prov-claude">Model Claude<span class="inline"><input data-key="model" list="modelList"><button class="btn ghost loadModels" type="button" title="Tải danh sách model">↻</button></span></label>
-          <datalist id="modelList"></datalist>
-          <div class="full tier-box">
-            <h3 class="sub-h">🧱 AI dự phòng nhiều tầng</h3>
-            <label class="switch-row"><input type="checkbox" data-key="ai_fallback"> Bật dự phòng: thử lần lượt các tầng đang tích (cho cả trả lời bình luận và viết kịch bản); tầng lỗi tạm bỏ qua rồi tự thử lại</label>
-            <p class="hint">Tầng chỉ chạy khi đã có khóa của hãng đó (AI có sẵn thì không cần khóa). Kéo thứ tự bằng ▲▼.</p>
-            <div id="tierList" class="tier-list"></div>
-            <div class="form-grid" style="margin-top:8px">
-              <label>Tầng lỗi tạm bỏ qua (phút)<input type="number" data-key="ai_tier_cooldown_min" min="1" max="120"></label>
-              <label>Model cho trả lời bình luận<input data-key="ai_model_reply" list="modelList" placeholder="trống = theo từng tầng"></label>
-              <label>Model cho viết kịch bản<input data-key="ai_model_script" list="modelList" placeholder="trống = theo từng tầng"></label>
-              <label>Câu hỏi để thử từng tầng<input id="tierQ" value="Shop ơi áo này giá bao nhiêu vậy?"></label>
-            </div>
-            <p class="hint">Model riêng chỉ áp cho tầng cùng hãng (vd <code>gemini-…</code> cho tầng Gemini, <code>gpt-…</code> cho ChatGPT, <code>claude-…</code> cho Claude).</p>
-          </div>
-          <label>Mức suy nghĩ (effort)
-            <select data-key="effort">
-              <option value="low">Thấp (nhanh, rẻ)</option>
-              <option value="medium">Trung bình</option>
-              <option value="high">Cao</option>
-            </select></label>
-          <label>Độ dài trả lời tối đa (ký tự)<input type="number" data-key="max_reply_chars" min="60" max="600"></label>
-          <label>Ngôn ngữ trả lời
-            <select data-key="reply_language">
-              <option value="vi">Luôn tiếng Việt</option>
-              <option value="auto">Theo ngôn ngữ của khách (khách nước ngoài)</option>
-              <option value="en">Live tiếng Anh</option>
-              <option value="zh">Live tiếng Trung</option>
-              <option value="fr">Live tiếng Pháp</option>
-              <option value="th">Live tiếng Thái</option>
-              <option value="id">Live tiếng Indonesia</option>
-              <option value="ko">Live tiếng Hàn</option>
-              <option value="ja">Live tiếng Nhật</option>
-            </select></label>
-          <label>Giọng đọc câu tiếng nước ngoài<select data-key="foreign_voice" id="foreignVoice"></select></label>
-          <label class="switch-row"><input type="checkbox" data-key="welcome_back"> Chào khách quen quay lại (đã bình luận ở buổi trước)</label>
-          <label>Câu chào khách quen<input data-key="welcome_back_template"></label>
-          <label>Từ cấm (cách nhau dấu phẩy)<input data-key="blocked_words" placeholder="VD: lừa đảo, spam"></label>
         </div>
       </div>
 

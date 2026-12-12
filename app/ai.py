@@ -240,6 +240,13 @@ class AIResponder:
             return {PROVIDERS[provider]["model"]: m}
         return {}
 
+    def _task_tier(self, s: dict, task: str, tiers: list[str]) -> str:
+        """Tầng (trong các tầng đang dùng) ứng với model riêng đã chọn cho việc này; '' nếu Tự động / không khớp."""
+        for p in tiers:
+            if self._task_model(s, p, task):
+                return p
+        return ""
+
     async def _complete(self, s: dict, system: str, prompt: str, schema: dict | None = None,
                         effort: str = "low", task: str = "script") -> str | None:
         import time as _t
@@ -248,6 +255,9 @@ class AIResponder:
             self.tier_errors: dict[str, str] = {}
             self.last_tier = ""
         tiers = self.tiers(s)
+        first = self._task_tier(s, task, tiers)
+        if first:  # đã chọn model riêng cho việc này: gọi tầng của model đó trước, các tầng khác đỡ phía sau
+            tiers = [first] + [p for p in tiers if p != first]
         now = _t.monotonic()
         live = [p for p in tiers if self._down.get(p, 0) <= now] or tiers
         last = None

@@ -144,22 +144,28 @@ class Api:
             else "Chưa kết nối — live tự động vẫn chạy kịch bản nhưng chưa trả lời bình luận.", goto="sources",
             required=False)
 
+        from app.ai import provider_ready
         prov = s.get("ai_provider") or "builtin"
         key_name = {"gemini": "gemini_api_key", "openai": "openai_api_key", "claude": "anthropic_api_key",
                     "compat": "compat_base_url"}.get(prov)
+        any_tier = any((t or {}).get("on") and provider_ready(s, (t or {}).get("p")) for t in s.get("ai_tiers") or []
+                       if (t or {}).get("p") in ("builtin", "gemini", "openai", "claude", "compat"))
         h = e.ai_health
         if not s.get("ai_enabled"):
-            add("ai", "AI trả lời bình luận", "off", "Đang tắt — chỉ trả lời nhanh theo từ khóa.", goto="settings#cardAI",
+            add("ai", "AI trả lời bình luận", "off", "Đang tắt — chỉ trả lời nhanh theo từ khóa.", goto="ai#cardAI",
                 required=False)
+        elif s.get("ai_fallback") and not any_tier:
+            add("ai", "AI trả lời bình luận", "bad", "Chưa có tầng AI nào dùng được — nhập khóa ở Cấu hình AI → Khóa API.",
+                goto="ai#cardTiers")
         elif key_name and not s.get(key_name) and not s.get("ai_fallback"):
-            add("ai", "AI trả lời bình luận", "bad", "Chưa nhập khóa AI.", goto="settings#cardAI")
+            add("ai", "AI trả lời bình luận", "bad", "Chưa nhập khóa AI.", goto="ai#cardTiers")
         elif h is None:
             add("ai", "AI trả lời bình luận", "warn", "Chưa thử kết nối AI trong lần mở app này.", "test_ai", "Thử AI")
         elif h["ok"]:
             add("ai", "AI trả lời bình luận", "ok", f"Trả lời được ({ago(h)}).")
         else:
             add("ai", "AI trả lời bình luận", "bad", f"Lỗi {ago(h)}: {h.get('error', '')[:160]}", "test_ai", "Thử lại",
-                goto="settings#cardAI")
+                goto="ai#cardAI")
 
         voice = s.get("voice") or ""
         h = e.tts_health
@@ -747,6 +753,16 @@ class Api:
         s = self._settings.all()
         q = (question or "").strip() or "Shop ơi áo này giá bao nhiêu vậy?"
         return self._engine.call(self._engine.ai.test_tier(s, provider, q)).result(timeout=90)
+
+    def ai_tier_info(self):
+        """Trạng thái từng nhà cung cấp cho trang Cấu hình AI: có dùng được không, lỗi gần nhất, còn bị bỏ qua bao lâu."""
+        import time as _t
+        from app.ai import PROVIDERS, provider_ready
+        s = self._settings.all()
+        ai = self._engine.ai
+        now = _t.monotonic()
+        return {p: {"ready": provider_ready(s, p), "error": getattr(ai, "tier_errors", {}).get(p, ""),
+                    "skipped_sec": max(0, int(getattr(ai, "_down", {}).get(p, 0) - now))} for p in PROVIDERS}
 
     def ai_tier_status(self):
         return self._engine.ai.tier_status(self._settings.all())

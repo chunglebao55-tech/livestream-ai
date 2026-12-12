@@ -3,7 +3,6 @@
 (function arrangePages() {
   const byH2 = (p) => [...document.querySelectorAll(".card")].find((c) => ((c.querySelector("h2") || {}).textContent || "").trim().startsWith(p));
   const plan = {
-    ai: ["#cardAI"],
     policy: ["#cardPolicy"],
     license: [() => byH2("Bản quyền")],
   };
@@ -498,6 +497,9 @@ function readForm() {
   out.voice_designs = vdList;
   out.banned_terms = banRead();
   out.ai_tiers = tierRead();
+  out.ai_fallback = true;  // các tầng đã tích là nguồn duy nhất; tầng đầu tiên dùng được = nhà cung cấp chính
+  const firstOn = out.ai_tiers.find((t) => t.on && (tierInfo[t.p] || {}).ready) || out.ai_tiers.find((t) => t.on);
+  out.ai_provider = firstOn ? firstOn.p : "builtin";
   out.qa_general = qaGenRead();
   out.general_lines = $("#generalLines").value.split("\n").map((s) => s.trim()).filter(Boolean);
   out.rules = [...$$("#ruleList .row")].map((r) => ({
@@ -545,25 +547,6 @@ document.addEventListener("click", (e) => {
   if (kind === "ollama") $('[data-key="compat_api_key"]').value = "";
   toast(kind === "ollama" ? "Đã điền Ollama — nhớ cài Ollama và tải model qwen2.5:3b" : "Đã điền địa chỉ — dán API key của hãng rồi bấm Kiểm tra");
 });
-function showProvider() {
-  const p = $("#aiProvider").value;
-  $$(".prov").forEach((el) => el.classList.toggle("show", el.classList.contains("prov-" + p)));
-  $("#modelList").innerHTML = "";
-}
-$("#aiProvider").addEventListener("change", showProvider);
-$$(".testAi").forEach((b) => b.addEventListener("click", async () => {
-  await save();
-  log(`Đang kiểm tra kết nối ${PROVIDER_NAME[$("#aiProvider").value]}...`);
-  api.test_ai();
-}));
-$$(".loadModels").forEach((b) => b.addEventListener("click", async () => {
-  await save();
-  const r = await api.list_models($("#aiProvider").value);
-  if (!r.ok) { toast(r.error); return; }
-  $("#modelList").innerHTML = r.models.map((m) => `<option value="${esc(m)}">`).join("");
-  toast(`Có ${r.models.length} model. Bấm vào ô Model để chọn (để trống = ${r.models[0] || "tự chọn"}).`);
-}));
-
 function emptyRow(list, text) {
   if (!list.children.length) list.innerHTML = `<div class="empty">${text}</div>`;
 }
@@ -846,8 +829,8 @@ window.addEventListener("pywebviewready", async () => {
   renderTaught();
   renderPinTaught();
   fillForm();
-  showProvider();
   renderLicense(init.license);
+  tierInfoLoad();
   renderOverlay(await api.overlay_info());
   renderDevices(init.devices, init.cable);
   renderStats(init.stats);
@@ -2038,33 +2021,159 @@ document.addEventListener("click", async (e) => {
 
 // ---------- AI nhiều tầng ----------
 const TIER_LABEL = { builtin: "AI có sẵn của Livestream AI", gemini: "Gemini (Google)", openai: "ChatGPT (OpenAI)", claude: "Claude (Anthropic)", compat: "Tương thích OpenAI (Ollama/DeepSeek/…)" };
+const TIER_DESC = {
+  builtin: "Máy chủ AI của Livestream AI — không cần khóa.",
+  gemini: "Dùng khóa Gemini API của bạn (có gói miễn phí theo hạn mức của Google).",
+  openai: "Dùng khóa OpenAI API của bạn (trả theo lượng dùng).",
+  claude: "Dùng khóa Anthropic API của bạn (trả theo lượng dùng).",
+  compat: "Ollama chạy trên máy (miễn phí) hoặc DeepSeek / OpenRouter / Groq bằng khóa của bạn.",
+};
+let tierInfo = {};  // {p: {ready, error, skipped_sec}}
+async function tierInfoLoad() {
+  try { tierInfo = await api.ai_tier_info(); } catch (e) { return; }
+  tierRender(tierRead().length ? tierRead() : (settings.ai_tiers || []));
+  keyRender();
+}
 function tierRender(list) {
+  list = list.map((t) => ({ ...t }));
   const seen = new Set(list.map((t) => t.p));
   Object.keys(TIER_LABEL).forEach((p) => { if (!seen.has(p)) list.push({ p, on: false }); });
-  $("#tierList").innerHTML = list.map((t, i) => `
-    <div class="tier-row" data-p="${esc(t.p)}">
-      <span class="tier-n">Tầng ${i + 1}</span>
-      <label class="inline" style="gap:6px"><input type="checkbox" class="tier-on" ${t.on ? "checked" : ""}> ${esc(TIER_LABEL[t.p] || t.p)}</label>
-      <span class="tier-res hint"></span>
-      <span class="tier-acts"><button class="btn sm ghost" data-tier-up type="button">▲</button><button class="btn sm ghost" data-tier-down type="button">▼</button><button class="btn sm" data-tier-test type="button">🚀 Thử tầng này</button></span>
-    </div>`).join("");
+  if (!settings.ai_fallback && settings.ai_provider && !tierRender._mig) {  // bản cũ chỉ dùng 1 nhà cung cấp: đưa nó lên đầu
+    tierRender._mig = true;
+    const i = list.findIndex((t) => t.p === settings.ai_provider);
+    if (i > 0) list.unshift(...list.splice(i, 1));
+    if (i >= 0) list[0].on = true;
+  }
+  $("#tierList").innerHTML = list.map((t, i) => {
+    const inf = tierInfo[t.p] || {};
+    let st = "";
+    if (t.on && inf.ready === false) st = `<span class="tg no">${t.p === "builtin" ? "máy chủ chưa mở — tự bỏ qua" : "chưa có khóa — tự bỏ qua"}</span>`;
+    else if (inf.skipped_sec > 0) st = `<span class="tg warn">đang tạm bỏ qua ${Math.ceil(inf.skipped_sec / 60)} phút</span>`;
+    else if (t.on && inf.ready) st = `<span class="tg ok">sẵn sàng</span>`;
+    const err = inf.error ? `<div class="tier-err">Lỗi gần nhất: ${esc(inf.error)}</div>` : "";
+    return `
+    <div class="tier-row ${t.on ? "" : "off"}" data-p="${esc(t.p)}">
+      <label class="tier-main"><input type="checkbox" class="tier-on" ${t.on ? "checked" : ""}>
+        <span><b>Tầng ${i + 1} — ${esc(TIER_LABEL[t.p] || t.p)}</b> ${st}<span class="tier-desc">${esc(TIER_DESC[t.p] || "")}</span>${err}</span></label>
+      <span class="tier-acts"><button class="btn sm ghost" data-tier-up type="button" title="Lên">▲</button><button class="btn sm ghost" data-tier-down type="button" title="Xuống">▼</button></span>
+    </div>`;
+  }).join("");
+  const on = list.filter((t) => t.on).length;
+  $("#tierOnCount").textContent = `${on}/${list.length} đang bật`;
+  $("#tierNow").textContent = (() => {
+    const use = list.filter((t) => t.on && (tierInfo[t.p] || {}).ready !== false);
+    return use.length ? `Đang dùng theo thứ tự: ${use.map((t) => PROVIDER_NAME[t.p] || t.p).join(" → ")}` : "⚠ Chưa có tầng nào dùng được — nhập khóa ở tab Khóa API.";
+  })();
+  tierTestFill(list);
+  taskModelFill();
 }
 function tierRead() {
   return [...$$("#tierList .tier-row")].map((r) => ({ p: r.dataset.p, on: r.querySelector(".tier-on").checked }));
 }
-$("#tierList").addEventListener("click", async (e) => {
+$("#tierList").addEventListener("click", (e) => {
   const row = e.target.closest(".tier-row");
   if (!row) return;
   if (e.target.closest("[data-tier-up]") && row.previousElementSibling) { row.parentNode.insertBefore(row, row.previousElementSibling); tierRender(tierRead()); }
   if (e.target.closest("[data-tier-down]") && row.nextElementSibling) { row.parentNode.insertBefore(row.nextElementSibling, row); tierRender(tierRead()); }
-  if (e.target.closest("[data-tier-test]")) {
+});
+$("#tierList").addEventListener("change", (e) => { if (e.target.matches(".tier-on")) tierRender(tierRead()); });
+$("#tierRefresh").addEventListener("click", tierInfoLoad);
+
+// kiểm tra từng tầng
+function tierTestFill(list) {
+  const sel = $("#tierTestSel"), keep = sel.value;
+  sel.innerHTML = list.map((t, i) => `<option value="${esc(t.p)}">Tầng ${i + 1} — ${esc(TIER_LABEL[t.p] || t.p)}${t.on ? "" : " (đang tắt)"}</option>`).join("");
+  if (keep) sel.value = keep;
+}
+$("#tierTestGo").addEventListener("click", async () => {
+  const b = $("#tierTestGo"), res = $("#tierTestRes"), p = $("#tierTestSel").value;
+  await save();
+  b.disabled = true;
+  res.className = "hint ai-res";
+  res.textContent = `Đang gửi thử tới ${PROVIDER_NAME[p] || p}...`;
+  const r = await api.ai_test_tier(p, $("#tierQ").value);
+  b.disabled = false;
+  res.className = "hint ai-res " + (r.ok ? "ok" : "bad");
+  res.textContent = r.ok ? `✅ ${PROVIDER_NAME[p]} trả lời sau ${(r.ms / 1000).toFixed(1)} giây: ${r.text}` : `❌ ${PROVIDER_NAME[p]} lỗi (${(r.ms / 1000).toFixed(1)} giây): ${r.error}`;
+  tierInfoLoad();
+});
+
+// model cho từng việc
+const taskModels = {};  // {p: [model...]}
+function taskModelFill() {
+  const on = tierRead().filter((t) => t.on);
+  $$(".task-model").forEach((sel) => {
+    const cur = sel.value || settings[sel.dataset.key] || "";
+    let html = `<option value="">Tự động (theo các tầng đã tích)</option>`;
+    let found = !cur;
+    on.forEach((t) => {
+      const ms = taskModels[t.p] || [];
+      if (!ms.length || t.p === "builtin") return;
+      html += `<optgroup label="${esc(TIER_LABEL[t.p])}">` + ms.map((m) => { if (m === cur) found = true; return `<option value="${esc(m)}">${esc(m)}</option>`; }).join("") + "</optgroup>";
+    });
+    if (!found) html += `<option value="${esc(cur)}">${esc(cur)}</option>`;
+    sel.innerHTML = html;
+    sel.value = cur;
+  });
+}
+$("#taskModelLoad").addEventListener("click", async () => {
+  await save();
+  const hint = $("#taskModelHint");
+  const on = tierRead().filter((t) => t.on && t.p !== "builtin" && (tierInfo[t.p] || {}).ready);
+  if (!on.length) { hint.textContent = "Chưa có tầng nào có khóa để tải model."; return; }
+  hint.textContent = "Đang tải danh sách model...";
+  const errs = [];
+  for (const t of on) {
+    const r = await api.list_models(t.p);
+    if (r.ok) taskModels[t.p] = r.models; else errs.push(`${PROVIDER_NAME[t.p]}: ${r.error}`);
+  }
+  taskModelFill();
+  hint.textContent = errs.length ? `⚠ ${errs.join(" · ")}` : "Đã tải — chọn model trong 2 ô trên.";
+});
+$("#taskModelSave").addEventListener("click", () => save());
+
+// khóa API từng hãng
+function keyHas(p) {
+  if (p === "builtin") return (tierInfo.builtin || {}).ready;
+  if (p === "compat") return !!$('#page-ai [data-key="compat_base_url"]').value.trim();
+  const k = { gemini: "gemini_api_key", openai: "openai_api_key", claude: "anthropic_api_key" }[p];
+  return !!$(`#page-ai [data-key="${k}"]`).value.trim();
+}
+function keyRender() {
+  let n = 0;
+  $$(".key-card").forEach((c) => {
+    const p = c.dataset.prov, has = keyHas(p), st = c.querySelector(".key-st");
+    if (has) n++;
+    st.className = "key-st tg " + (has ? "ok" : "no");
+    st.textContent = p === "builtin" ? (has ? "sẵn sàng" : "máy chủ chưa mở") : p === "compat" ? (has ? "đã có địa chỉ" : "chưa có địa chỉ") : (has ? "đã có khóa" : "chưa có khóa");
+  });
+  $("#keyReadyCount").textContent = `${n}/5 dùng được`;
+}
+$("#page-ai").addEventListener("input", (e) => { if (e.target.closest(".key-card")) keyRender(); });
+$("#page-ai").addEventListener("click", async (e) => {
+  const c = e.target.closest(".key-card");
+  if (!c) return;
+  const p = c.dataset.prov;
+  if (e.target.closest("[data-key-test]")) {
+    const res = c.querySelector(".key-res");
     await save();
-    const res = row.querySelector(".tier-res");
+    res.className = "hint key-res";
     res.textContent = "Đang thử...";
-    const r = await api.ai_test_tier(row.dataset.p, $("#tierQ").value);
-    res.textContent = r.ok ? `✅ ${r.ms} ms — ${r.text}` : `❌ ${r.error}`;
+    const r = await api.ai_test_tier(p, $("#tierQ").value);
+    res.className = "hint key-res " + (r.ok ? "ok" : "bad");
+    res.textContent = r.ok ? `✅ ${(r.ms / 1000).toFixed(1)} giây — ${r.text}` : `❌ ${r.error}`;
+    tierInfoLoad();
+  } else if (e.target.closest("[data-key-models]")) {
+    await save();
+    const r = await api.list_models(p);
+    if (!r.ok) { toast(r.error); return; }
+    taskModels[p] = r.models;
+    $("#ml-" + p).innerHTML = r.models.map((m) => `<option value="${esc(m)}">`).join("");
+    taskModelFill();
+    toast(`Có ${r.models.length} model. Bấm vào ô Model để chọn (để trống = ${r.models[0] || "tự chọn"}).`);
   }
 });
+$$('[data-page="ai"]').forEach((b) => b.addEventListener("click", tierInfoLoad));
 
 // ---------- câu trả lời đã lưu ----------
 let rcData = { items: [], misses: [] };
