@@ -4,7 +4,7 @@
   const byH2 = (p) => [...document.querySelectorAll(".card")].find((c) => ((c.querySelector("h2") || {}).textContent || "").trim().startsWith(p));
   const plan = {
     policy: ["#cardPolicy"],
-    license: [() => byH2("Bản quyền")],
+    license: [() => byH2("Giấy phép")],
   };
   for (const [pg, items] of Object.entries(plan)) {
     const sec = document.getElementById("page-" + pg);
@@ -66,6 +66,7 @@ function goPage(name) {
 }
 // ---------- dải trạng thái đầu trang (hiện ở mọi trang) ----------
 function tpPlace() {
+  return;  // dải trạng thái nằm cố định ở thanh bên
   const head = $(".page.active .page-head"), box = $("#topPills");
   if (!head || !box) return;
   const save = head.querySelector(".save-btn");
@@ -80,16 +81,16 @@ function tpVoiceName() {
 }
 function tpRender() {
   const set = (id, cls, txt) => { const el = $("#" + id); if (!el) return; el.className = "tpill " + cls; const b = el.querySelector("b"); if (b) b.textContent = txt; else el.textContent = txt; };
-  set("tpPlat", "t-plat", `Kênh: ${PLAT_FULL[(settings && settings.live_platform) || "tiktok"] || "—"}`);
+  set("tpPlat", "t-plat", `Sàn: ${PLAT_FULL[(settings && settings.live_platform) || "tiktok"] || "—"}`);
   const L = TP.lic;
   if (L) set("tpLic", L.state === "locked" ? "t-bad" : (!L.forever && L.days_left <= 7) ? "t-warn" : "t-plain",
-    L.state === "locked" ? "Chưa kích hoạt" : L.state === "trial" ? `Dùng thử: ${L.days_left} ngày` : L.forever ? "Bản quyền: vĩnh viễn" : `Bản quyền: ${L.days_left} ngày`);
+    L.state === "locked" ? "Giấy phép: chưa kích hoạt" : L.state === "trial" ? `Dùng thử: còn ${L.days_left} ngày` : L.forever ? "Giấy phép: vĩnh viễn" : `Giấy phép: còn ${L.days_left} ngày`);
   const av = TP.items.avatar, vn = tpVoiceName();
   const real = settings && settings.avatar_real_enabled;
-  const avTxt = !real ? "Avatar 2D" : !av ? "Avatar —" : av.state === "ok" ? "Avatar OK" : av.state === "run" ? "Avatar đang bật" : av.state === "warn" ? "Avatar thiếu camera ảo" : "Avatar chưa chạy";
+  const avTxt = !real ? "Người dẫn 2D" : !av ? "Người dẫn: —" : av.state === "ok" ? "Người dẫn: sẵn sàng" : av.state === "run" ? "Người dẫn: đang mở" : av.state === "warn" ? "Người dẫn: thiếu camera ảo" : "Người dẫn: chưa mở";
   const avCls = !real ? "t-ok" : !av ? "t-plain" : av.state === "ok" ? "t-ok" : av.state === "run" || av.state === "warn" ? "t-warn" : "t-bad";
   set("tpAvatar", avCls, avTxt + (vn ? ` · giọng ${vn}` : ""));
-  set("tpBot", autoOn ? "t-ok" : "t-off", autoOn ? "Bot đang chạy" : "Chưa bật bot");
+  set("tpBot", autoOn ? "t-ok" : "t-off", autoOn ? "Bot: đang chạy" : "Bot: đang tắt");
 }
 $$(".nav-item").forEach((b) => b.addEventListener("click", () => goPage(b.dataset.page)));
 function goTarget(t) {
@@ -386,7 +387,7 @@ function renderLicense(st) {
   const pill = $("#trialPill");
   const soon = st.state === "active" && !st.forever && st.days_left <= 7;
   pill.classList.toggle("hidden", !(st.state === "trial" || soon));
-  pill.textContent = st.state === "trial" ? `Dùng thử: còn ${st.days_left} ngày` : `Bản quyền còn ${st.days_left} ngày`;
+  pill.textContent = st.state === "trial" ? `Dùng thử: còn ${st.days_left} ngày` : `Giấy phép còn ${st.days_left} ngày`;
   $("#lockScreen").classList.toggle("hidden", st.state !== "locked");
   if (st.state === "locked" && st.error) $("#lockReason").textContent = st.error;
 }
@@ -1360,7 +1361,7 @@ function psNickRender() {
   const box = $("#psNickInfo"); if (!box) return;
   const i = ((settings && settings.login_info) || {})[curPlat()], nick = loginNick(), set = psSets[psIdx] || {};
   const pl = ({ tiktok: "TikTok", shopee: "Shopee", facebook: "Facebook" })[curPlat()] || "";
-  let s = !i ? `Chưa kiểm tra đăng nhập ${pl} — vào mục Đăng nhập.`
+  let s = !i ? `Chưa kiểm tra đăng nhập ${pl} — vào trang Tài khoản sàn.`
     : !i.logged ? `${pl}: chưa đăng nhập.`
     : nick ? `Nick ${pl} đang đăng nhập: <b>${esc(nick)}</b>.` : `${pl} đã đăng nhập (app chưa đọc được tên nick).`;
   s += set.nick ? (nick && set.nick.toLowerCase() === nick.toLowerCase() ? " Bộ này đã gắn với nick này." : ` Bộ này gắn với nick <b>${esc(set.nick)}</b>.`) : " Bộ này chưa gắn nick nào.";
@@ -1368,7 +1369,7 @@ function psNickRender() {
   $("#psBind").disabled = !nick || (set.nick || "").toLowerCase() === nick.toLowerCase();
 }
 $("#psBind").addEventListener("click", async () => {
-  const nick = loginNick(); if (!nick) return toast("Chưa có nick đang đăng nhập — vào mục Đăng nhập, bấm Kiểm tra.");
+  const nick = loginNick(); if (!nick) return toast("Chưa có nick đang đăng nhập — vào trang Tài khoản sàn, bấm Kiểm tra.");
   psEnsure();
   psSets.forEach((s, i) => { if (i !== psIdx && (s.nick || "").toLowerCase() === nick.toLowerCase()) delete s.nick; });  // mỗi nick chỉ một bộ
   psSets[psIdx].nick = nick;
@@ -1414,7 +1415,7 @@ $("#prKitAll").addEventListener("click", async () => {
     }
     if (ok) { await save(); toast(`AI đã viết thông tin & hỏi–đáp cho ${ok} sản phẩm (đã lưu). Bấm Sửa để xem lại.`); }
   } finally {
-    b.disabled = false; b.innerHTML = '🤖 AI viết thông tin &amp; Q&amp;A <span class="pill-n" id="prKitN">0</span>'; prRenumber();
+    b.disabled = false; b.innerHTML = '🤖 AI viết thông tin &amp; hỏi đáp <span class="pill-n" id="prKitN">0</span>'; prRenumber();
   }
 });
 
@@ -1486,7 +1487,7 @@ document.addEventListener("click", async (e) => {
     pick.forEach((c) => addProductRow(cartToProduct(c)));
     $("#cartPreview").innerHTML = "";
     await save(); psRender();
-    toast(`Đã thêm ${pick.length} sản phẩm. Bấm «AI viết thông tin & Q&A» để AI viết thông tin + hỏi–đáp.`);
+    toast(`Đã thêm ${pick.length} sản phẩm. Bấm «AI viết thông tin & hỏi đáp» để AI viết thông tin + hỏi–đáp.`);
     return;
   }
   if (e.target.closest("#cartReplace")) {
@@ -1974,7 +1975,7 @@ function pgRender(st) {
   // trạng thái + nhật ký
   let line = st.busy ? "⏳ Đang tạo đoạn mới…" : (st.plan && st.plan.length ? "⏳ Chờ tạo đoạn tiếp…" : "");
   if (st.error) line += (line ? " · " : "") + "Lỗi gần nhất: " + st.error;
-  if (!st.enabled && !(st.plan || []).length) line += (line ? " · " : "") + "Tự viết đoạn mới khi live đang tắt (bật ở mục Setup Live).";
+  if (!st.enabled && !(st.plan || []).length) line += (line ? " · " : "") + "Đang tắt tự viết đoạn mới (bật ở Điều khiển live).";
   $("#pgStatus").textContent = line;
   const ev = st.events || [];
   pgSet("#pgLog", ev.length + ":" + (ev.length ? ev[ev.length - 1].t : 0), ev.length
@@ -2054,7 +2055,7 @@ function tierRender(list) {
     return `
     <div class="tier-row ${t.on ? "" : "off"}" data-p="${esc(t.p)}">
       <label class="tier-main"><input type="checkbox" class="tier-on" ${t.on ? "checked" : ""}>
-        <span><b>Tầng ${i + 1} — ${esc(TIER_LABEL[t.p] || t.p)}</b> ${st}<span class="tier-desc">${esc(TIER_DESC[t.p] || "")}</span>${err}</span></label>
+        <span><b>#${i + 1} · ${esc(TIER_LABEL[t.p] || t.p)}</b> ${st}<span class="tier-desc">${esc(TIER_DESC[t.p] || "")}</span>${err}</span></label>
       <span class="tier-acts"><button class="btn sm ghost" data-tier-up type="button" title="Lên">▲</button><button class="btn sm ghost" data-tier-down type="button" title="Xuống">▼</button></span>
     </div>`;
   }).join("");
@@ -2062,7 +2063,7 @@ function tierRender(list) {
   $("#tierOnCount").textContent = `${on}/${list.length} đang bật`;
   $("#tierNow").textContent = (() => {
     const use = list.filter((t) => t.on && (tierInfo[t.p] || {}).ready !== false);
-    return use.length ? `Đang dùng theo thứ tự: ${use.map((t) => PROVIDER_NAME[t.p] || t.p).join(" → ")}` : "⚠ Chưa có tầng nào dùng được — nhập khóa ở tab Khóa API.";
+    return use.length ? `Đang dùng theo thứ tự: ${use.map((t) => PROVIDER_NAME[t.p] || t.p).join(" → ")}` : "⚠ Chưa có nguồn AI nào chạy được — nhập khóa ở tab Khóa API.";
   })();
   tierTestFill(list);
   taskModelFill();
@@ -2082,7 +2083,7 @@ $("#tierRefresh").addEventListener("click", tierInfoLoad);
 // kiểm tra từng tầng
 function tierTestFill(list) {
   const sel = $("#tierTestSel"), keep = sel.value;
-  sel.innerHTML = list.map((t, i) => `<option value="${esc(t.p)}">Tầng ${i + 1} — ${esc(TIER_LABEL[t.p] || t.p)}${t.on ? "" : " (đang tắt)"}</option>`).join("");
+  sel.innerHTML = list.map((t, i) => `<option value="${esc(t.p)}">#${i + 1} · ${esc(TIER_LABEL[t.p] || t.p)}${t.on ? "" : " (đang tắt)"}</option>`).join("");
   if (keep) sel.value = keep;
 }
 $("#tierTestGo").addEventListener("click", async () => {
@@ -2104,7 +2105,7 @@ function taskModelFill() {
   const on = tierRead().filter((t) => t.on);
   $$(".task-model").forEach((sel) => {
     const cur = sel.value || settings[sel.dataset.key] || "";
-    let html = `<option value="">Tự động (theo các tầng đã tích)</option>`;
+    let html = `<option value="">Tự động (theo thứ tự ở trên)</option>`;
     let found = !cur;
     on.forEach((t) => {
       const ms = taskModels[t.p] || [];
@@ -2120,7 +2121,7 @@ $("#taskModelLoad").addEventListener("click", async () => {
   await save();
   const hint = $("#taskModelHint");
   const on = tierRead().filter((t) => t.on && t.p !== "builtin" && (tierInfo[t.p] || {}).ready);
-  if (!on.length) { hint.textContent = "Chưa có tầng nào có khóa để tải model."; return; }
+  if (!on.length) { hint.textContent = "Chưa có nguồn nào có khóa để tải model."; return; }
   hint.textContent = "Đang tải danh sách model...";
   const errs = [];
   for (const t of on) {
@@ -2191,10 +2192,10 @@ function rcRender() {
       <textarea class="rc-a" rows="2">${esc(x.a)}</textarea>
       <div class="inline" style="gap:8px"><label class="inline" style="gap:4px"><input type="checkbox" class="rc-keep" ${x.keep ? "checked" : ""}> Giữ</label>
         <button class="btn sm" data-rc-save type="button">💾 Lưu</button><button class="btn sm ghost" data-rc-del type="button">🗑 Xóa</button></div>
-    </div>`).join("") : '<div class="empty">Chưa có câu nào — câu khách hỏi mà Q&A chưa có sẽ tự được lưu khi bot trả lời lần đầu.</div>';
+    </div>`).join("") : '<div class="empty">Chưa có câu nào — khi kho hỏi đáp chưa có câu phù hợp, câu AI trả lời sẽ được nhớ ở đây.</div>';
   $("#rcMiss").innerHTML = rcData.misses.length ? rcData.misses.map((m) => `
     <div class="rc-row miss" data-key="${esc(m.key)}"><div class="rc-q"><b>${esc(m.q)}</b><span class="hint"> · hỏi ${m.n} lần${m.product ? " · " + esc(m.product) : ""}</span></div>
-      <div class="inline" style="gap:8px"><button class="btn sm" data-rc-promote type="button">📋 Chép sang Q&A chung</button><button class="btn sm ghost" data-rc-drop type="button">Bỏ qua</button></div></div>`).join("")
+      <div class="inline" style="gap:8px"><button class="btn sm" data-rc-promote type="button">📋 Chép vào Hỏi đáp chung</button><button class="btn sm ghost" data-rc-drop type="button">Bỏ qua</button></div></div>`).join("")
     : '<div class="empty">Chưa có câu nào.</div>';
   $("#rcMissCount").textContent = rcData.misses.length ? `· ${rcData.misses.length}` : "";
 }
@@ -2212,7 +2213,7 @@ document.addEventListener("click", async (e) => {
     await api.reply_cache_delete(row.dataset.id); rcLoad();
   } else if (e.target.closest("[data-rc-promote]")) {
     const r = await api.reply_cache_promote(row.dataset.key);
-    if (r.ok) { settings = r.settings; qaGenRender(settings.qa_general || []); toast("Đã chép sang Q&A chung (tab Cấu hình comment) — sửa câu trả lời rồi bấm Lưu"); }
+    if (r.ok) { settings = r.settings; qaGenRender(settings.qa_general || []); toast("Đã chép vào Hỏi đáp chung (tab Kho hỏi đáp) — sửa câu trả lời rồi bấm Lưu"); }
     rcLoad();
   } else if (e.target.closest("[data-rc-drop]")) {
     await api.reply_cache_drop_miss(row.dataset.key); rcLoad();
@@ -2537,7 +2538,7 @@ document.addEventListener("click", async (e) => {
   $$("[data-key=avatar_real_enabled]").forEach((x) => (x.checked = b.dataset.avMode === "real"));
   avModeRender();
   await save();
-  toast(b.dataset.avMode === "real" ? "Chế độ avatar người thật — bấm ▶ Khởi động avatar ở tab Preview Studio." : "Chế độ avatar 2D — thêm link «Avatar» của overlay vào phần mềm live.");
+  toast(b.dataset.avMode === "real" ? "Chế độ avatar người thật — bấm ▶ Khởi động avatar ở tab Xem trước & nói thử." : "Chế độ avatar 2D — thêm link «Avatar» của overlay vào phần mềm live.");
 });
 // thư viện
 const avName = (p) => ((avLib.find((a) => a.path === p) || {}).name || (p ? p.split(/[\\/]/).pop() : ""));
@@ -2846,7 +2847,7 @@ renderReady = function (r) { _renderReady(r); navDots(r); };
 // ---------- nhãn có số (vd "Tốc độ (0%)") không bị gãy thành nhiều dòng ----------
 (function joinLabelText() {
   const isField = (n) => n.nodeType === 1 && (n.matches("input,select,textarea,div,.inline,button") || n.classList.contains("hint"));
-  document.querySelectorAll("label").forEach((lb) => {
+  document.querySelectorAll("label:not(.tp-row)").forEach((lb) => {
     const head = [];
     for (const n of lb.childNodes) { if (isField(n)) break; head.push(n); }
     if (head.length < 2 || !head.some((n) => n.nodeType === 1)) return;
@@ -2895,8 +2896,8 @@ function suRender() {
   const duo = s2.program_duo && s2.voice2;
   const v2 = duo ? ((document.querySelector(`#voice2Select option[value="${CSS.escape(s2.voice2)}"]`) || {}).textContent || s2.voice2) : "";
   document.getElementById("suDuoInfo").innerHTML = duo
-    ? `Đang bật — giọng phụ <b>${esc(v2)}</b>. Đổi giọng / tắt live đôi ở <a href="#" data-goto="program">Kịch bản &amp; Audio</a>.`
-    : `Đang tắt — bật «Live đôi» và chọn giọng phụ ở <a href="#" data-goto="program">Kịch bản &amp; Audio</a>.`;
+    ? `Đang bật — giọng phụ <b>${esc(v2)}</b>. Đổi giọng / tắt live đôi ở <a href="#" data-goto="program">Kịch bản đọc</a>.`
+    : `Đang tắt — bật «Live đôi» và chọn giọng phụ ở <a href="#" data-goto="program">Kịch bản đọc</a>.`;
   const nick = typeof loginNick === "function" ? loginNick() : "";
   document.getElementById("suIgnoreInfo").textContent = (nick ? `Luôn bỏ qua tài khoản đang đăng nhập (@${nick}). ` : "") + "Thêm nick của shop, tài khoản phụ… cách nhau dấu phẩy.";
 }
@@ -2937,13 +2938,13 @@ async function suPoll() {
       <div class="hint">${g.preview ? esc(g.preview) + "…" : g.status === "writing" ? "AI đang viết đoạn này…" : "—"}</div></div>
       <span class="tagx ${g.status === "error" ? "no" : g.status && g.status !== "ready" ? "warn" : g.usable ? "ok" : "src"}">${g.status === "writing" ? "AI đang viết" : g.status === "voice" ? "đang đọc thành audio" : g.status === "render" ? "đang dựng" : g.status === "error" ? "lỗi" : g.usable ? fmtDur(g.dur) : "chờ ghim"}</span></div>`).join("")
     + (q.length > 8 ? `<p class="hint">… và ${q.length - 8} đoạn nữa.</p>` : "")
-    : `<p class="hint">Hàng đợi trống. ${st.enabled ? "AI sẽ tự viết đoạn mới khi cần." : "Bật «Tự tạo thêm kịch bản» ở tab Setup hoặc tạo ở trang Kịch bản & Audio."}</p>`;
+    : `<p class="hint">Hàng đợi trống. ${st.enabled ? "AI sẽ tự viết đoạn mới khi cần." : "Bật «Tự viết thêm khi sắp hết» ở tab Thiết lập buổi live hoặc tạo ở trang Kịch bản đọc."}</p>`;
   document.getElementById("suEvents").innerHTML = (st.events || []).slice(-12).reverse().map((e) => `<div class="${esc(e.level || "")}">[${new Date((e.t || 0) * 1000).toLocaleTimeString("vi-VN", { hour12: false })}] ${esc(e.msg || "")}</div>`).join("") || '<span class="hint">Chưa có.</span>';
   const plan = st.plan || [];
   document.getElementById("suPlanInfo").textContent = (st.enabled ? "Đang bật. " : "Đang tắt. ")
     + (plan.length ? `Kế hoạch còn ${plan.length} đoạn chờ viết. ` : "")
     + (st.busy ? "AI đang viết/đọc đoạn mới… " : "")
-    + (st.error ? `Lỗi gần nhất: ${st.error}` : "AI tự viết + đọc đoạn mới cho sản phẩm đang ghim; hết đoạn mới thì phát lại đoạn cũ — không im lặng.");
+    + (st.error ? `Lỗi gần nhất: ${st.error}` : "AI viết và đọc đoạn mới cho sản phẩm đang ghim; chưa có đoạn mới thì phát lại đoạn cũ.");
 }
 setInterval(() => { if (api && document.getElementById("page-sources").classList.contains("active")) suPoll(); }, 3000);
 document.querySelectorAll(".nav-item").forEach((b) => b.addEventListener("click", () => { if (b.dataset.page === "sources" && api) { suRender(); zeroSync(); suPoll(); } }));

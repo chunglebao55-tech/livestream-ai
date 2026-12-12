@@ -297,13 +297,13 @@ class Engine:
         async def run():
             res = await self.web.grab_cart(url, account_of(plat))
             if res["login"]:
-                raise RuntimeError("Sàn đòi đăng nhập — đăng nhập trong cửa sổ trình duyệt vừa mở (hoặc ở mục Đăng nhập) rồi bấm lại.")
+                raise RuntimeError("Sàn đòi đăng nhập — đăng nhập trong cửa sổ trình duyệt vừa mở (hoặc ở trang Tài khoản sàn) rồi bấm lại.")
             items, how = res["products"], "data"
             if not items and len(res["page_text"]) > 80:
                 from .ai import provider_ready
                 if not any(provider_ready(s, p) for p in ("builtin", "gemini", "openai", "anthropic", "compat")):
                     raise RuntimeError("Không đọc được dữ liệu giỏ từ trang này. Kiểm tra lại link trang giỏ live, "
-                                       "hoặc bật AI (mục Cấu hình AI) để app đọc chữ trên trang.")
+                                       "hoặc bật AI (trang Nguồn AI) để app đọc chữ trên trang.")
                 items, how = await self.ai.extract_products(s, res["page_text"]), "ai"
             return {"products": items, "url": res["url"], "how": how}
         return self.call(run()).result(timeout=180)
@@ -1003,7 +1003,7 @@ class Engine:
             return {"ok": False, "error": "Avatar người thật chưa chạy."}
         lines = self.script_lines()
         if not lines:
-            return {"ok": False, "error": "Chưa có câu kịch bản nào (thêm sản phẩm/câu chung ở trang Kịch bản)."}
+            return {"ok": False, "error": "Chưa có câu kịch bản nào (thêm sản phẩm hoặc câu nói xen kẽ trước)."}
 
         async def _run():
             s = self.settings.all()

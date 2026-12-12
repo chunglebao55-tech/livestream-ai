@@ -88,7 +88,7 @@ class Api:
 
     def _locked(self) -> dict | None:
         if self.license_status()["state"] == "locked":
-            return {"ok": False, "error": "App chưa được kích hoạt. Vào Cài đặt > Bản quyền để nhập key."}
+            return {"ok": False, "error": "App chưa được kích hoạt. Vào trang Giấy phép để nhập key."}
         return None
 
     def save_settings(self, values: dict):
@@ -155,7 +155,7 @@ class Api:
             add("ai", "AI trả lời bình luận", "off", "Đang tắt — chỉ trả lời nhanh theo từ khóa.", goto="ai#cardAI",
                 required=False)
         elif s.get("ai_fallback") and not any_tier:
-            add("ai", "AI trả lời bình luận", "bad", "Chưa có tầng AI nào dùng được — nhập khóa ở Cấu hình AI → Khóa API.",
+            add("ai", "AI trả lời bình luận", "bad", "Chưa có nguồn AI nào chạy được — nhập khóa ở Nguồn AI → Khóa API.",
                 goto="ai#cardTiers")
         elif key_name and not s.get(key_name) and not s.get("ai_fallback"):
             add("ai", "AI trả lời bình luận", "bad", "Chưa nhập khóa AI.", goto="ai#cardTiers")
@@ -202,7 +202,7 @@ class Api:
             else:
                 add("avatar", "Avatar người thật", "bad", "Chưa khởi động.", "avatar_start", "Khởi động avatar")
         else:
-            add("avatar", "Avatar", "ok", "Avatar 2D trên overlay (đổi chế độ ở Avatar & Studio nếu cần).",
+            add("avatar", "Avatar", "ok", "Avatar 2D trên overlay (đổi chế độ ở trang Người dẫn ảo nếu cần).",
                 goto="avatar#cardAvMode", required=False)
 
         if s.get("program_enabled"):

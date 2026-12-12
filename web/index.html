@@ -18,28 +18,34 @@
     </div>
     <nav class="nav-groups">
       <div class="nav-group">
-        <div class="nav-title">1 · Chuẩn bị</div>
-        <button class="nav-item" data-page="login"><span class="ico">🔑</span><span class="nav-txt">Đăng nhập</span><span class="nav-dot" data-dot="login"></span></button>
+        <div class="nav-title">Trước buổi live</div>
+        <button class="nav-item" data-page="login"><span class="ico">🔑</span><span class="nav-txt">Tài khoản sàn</span><span class="nav-dot" data-dot="login"></span></button>
         <button class="nav-item" data-page="script"><span class="ico">🛍️</span><span class="nav-txt">Sản phẩm</span><span class="nav-dot" data-dot="products"></span></button>
-        <button class="nav-item" data-page="voice"><span class="ico">🎙️</span><span class="nav-txt">Giọng nói</span><span class="nav-dot" data-dot="voice"></span></button>
-        <button class="nav-item" data-page="program"><span class="ico">🎬</span><span class="nav-txt">Kịch bản &amp; Audio</span><span class="nav-dot" data-dot="program"></span></button>
-        <button class="nav-item" data-page="avatar"><span class="ico">🧑‍🎤</span><span class="nav-txt">Avatar &amp; Studio</span><span class="nav-dot" data-dot="avatar"></span></button>
+        <button class="nav-item" data-page="program"><span class="ico">📝</span><span class="nav-txt">Kịch bản đọc</span><span class="nav-dot" data-dot="program"></span></button>
+        <button class="nav-item" data-page="voice"><span class="ico">🎙️</span><span class="nav-txt">Giọng đọc</span><span class="nav-dot" data-dot="voice"></span></button>
+        <button class="nav-item" data-page="avatar"><span class="ico">🧑‍💼</span><span class="nav-txt">Người dẫn ảo</span><span class="nav-dot" data-dot="avatar"></span></button>
       </div>
       <div class="nav-group">
-        <div class="nav-title">2 · Phát live</div>
-        <button class="nav-item active" data-page="live"><span class="ico">📺</span><span class="nav-txt">Bảng live</span><span class="nav-dot" data-dot="live"></span></button>
-        <button class="nav-item" data-page="sources"><span class="ico">📡</span><span class="nav-txt">Setup Live</span><span class="nav-dot" data-dot="source"></span></button>
-        <button class="nav-item" data-page="rules"><span class="ico">💬</span><span class="nav-txt">Bình luận</span></button>
+        <div class="nav-title">Trong buổi live</div>
+        <button class="nav-item active" data-page="live"><span class="ico">📊</span><span class="nav-txt">Tổng quan live</span><span class="nav-dot" data-dot="live"></span></button>
+        <button class="nav-item" data-page="sources"><span class="ico">🕹️</span><span class="nav-txt">Điều khiển live</span><span class="nav-dot" data-dot="source"></span></button>
+        <button class="nav-item" data-page="rules"><span class="ico">💬</span><span class="nav-txt">Hỏi đáp</span></button>
       </div>
       <div class="nav-group">
-        <div class="nav-title">3 · Nâng cao</div>
-        <button class="nav-item" data-page="ai"><span class="ico">🧠</span><span class="nav-txt">Cấu hình AI</span><span class="nav-dot" data-dot="ai"></span></button>
+        <div class="nav-title">Thiết lập</div>
+        <button class="nav-item" data-page="ai"><span class="ico">✨</span><span class="nav-txt">Nguồn AI</span><span class="nav-dot" data-dot="ai"></span></button>
+        <button class="nav-item" data-page="policy"><span class="ico">🛡️</span><span class="nav-txt">Luật nội dung</span></button>
         <button class="nav-item" data-page="settings"><span class="ico">⚙️</span><span class="nav-txt">Cài đặt</span></button>
-        <button class="nav-item" data-page="policy"><span class="ico">📜</span><span class="nav-txt">Quy định</span></button>
-        <button class="nav-item" data-page="license"><span class="ico">🔐</span><span class="nav-txt">Bản quyền</span></button>
+        <button class="nav-item" data-page="license"><span class="ico">🎫</span><span class="nav-txt">Giấy phép</span></button>
       </div>
     </nav>
     <div class="sidebar-foot">
+      <div class="top-pills" id="topPills">
+        <span class="tpill t-plat" id="tpPlat" data-goto="login">Sàn: —</span>
+        <span class="tpill" id="tpLic" data-goto="license">Giấy phép: —</span>
+        <span class="tpill" id="tpAvatar" data-goto="avatar"><i></i><b>Người dẫn: —</b></span>
+        <span class="tpill" id="tpBot" data-goto="live"><i></i><b>Bot: đang tắt</b></span>
+      </div>
       <label class="sb-theme">🎨<select data-key="ui_theme"><option value="dark">Giao diện tối</option><option value="light">Giao diện sáng</option></select></label>
       <div class="trial-pill hidden" id="trialPill" data-goto="settings"></div>
       <div class="status-pill" id="statusPill"><span class="dot"></span><span id="statusText">Chưa kết nối</span></div>
@@ -62,46 +68,16 @@
       <div class="hw-text"><b id="hwTitle"></b> — <span id="hwMsg"></span><div class="hw-spec" id="hwSpec"></div></div>
       <button class="btn ghost sm" id="hwClose" title="Ẩn">✕</button>
     </div>
-    <div class="top-pills" id="topPills">
-      <span class="tpill t-plat" id="tpPlat" data-goto="login">Kênh: —</span>
-      <span class="tpill" id="tpLic" data-goto="license">Bản quyền: —</span>
-      <span class="tpill" id="tpAvatar" data-goto="avatar"><i></i><b>Avatar —</b></span>
-      <span class="tpill" id="tpBot" data-goto="live"><i></i><b>Chưa bật bot</b></span>
-    </div>
     <!-- LIVE -->
     <section class="page active" id="page-live">
       <header class="page-head">
-        <div class="head-title"><h1>Bảng live</h1><p class="head-sub">Điều khiển phát live &amp; theo dõi realtime</p></div>
+        <div class="head-title"><h1>Tổng quan live</h1><p class="head-sub">Bật buổi live, xem số liệu và bình luận theo thời gian thực</p></div>
       </header>
 
       <div class="captcha-banner hidden" id="captchaBanner"><b>⚠ Cần xác minh:</b> <span id="captchaText"></span> <button class="btn sm" id="captchaHide" type="button">Ẩn</button><button class="btn sm ghost" id="captchaNot" type="button">Không phải captcha</button></div>
 
-      <div class="kpis">
-        <div class="kpi"><div class="kpi-val c-cyan" id="stComments">0</div><div class="kpi-label">Bình luận nhận</div></div>
-        <div class="kpi"><div class="kpi-val c-pink" id="stReplies">0</div><div class="kpi-label">Đã trả lời</div></div>
-        <div class="kpi"><div class="kpi-val c-green" id="stPins">0</div><div class="kpi-label">Lượt ghim SP</div></div>
-        <div class="kpi" title="Thời lượng audio kịch bản mới đã tạo sẵn, chưa phát"><div class="kpi-val" id="stScript">—</div><div class="kpi-label">Audio còn trong hàng</div></div>
-      </div>
-
-      <div class="ready-row">
-        <div class="card ready-box" id="readyBox">
-          <div class="vc-head"><h2>✅ Việc cần làm trước khi live</h2><span class="ready-sum" id="readySum">đang kiểm tra...</span></div>
-          <ul class="ready-list" id="readyList"></ul>
-        </div>
-        <div class="card pipe-box">
-          <div class="vc-head"><h2>🔀 Pipeline comment gần nhất</h2><span class="ready-sum" id="pipeWait"></span></div>
-          <div class="pipe-view" id="pipeView"><div class="empty">Chưa có bình luận nào được xử lý. Gửi thử 1 bình luận ở khung «Bình luận &amp; sự kiện» bên dưới để xem từng khâu mất bao lâu.</div></div>
-        </div>
-      </div>
-
-      <div class="card svc-box" id="svcBox">
-        <div class="vc-head"><h2>🔌 Hệ thống &amp; Kết nối dịch vụ</h2><span class="ready-sum" id="svcSum"></span></div>
-        <div class="svc-grid" id="svcGrid"></div>
-        <p class="hint svc-foot">Chọn sàn và tài khoản ở <a href="#" data-goto="login">Đăng nhập</a>, cách lấy bình luận ở <a href="#" data-goto="sources">Setup Live</a>. Chưa có avatar? Vào <a href="#" data-goto="avatar">Avatar &amp; Studio</a>.</p>
-      </div>
-
       <div class="card live-ctl">
-        <div class="vc-head"><h2>🎛 Điều khiển live</h2>
+        <div class="vc-head"><h2>🕹️ Bảng điều khiển</h2>
           <div class="head-actions">
             <label class="switch"><input type="checkbox" id="pauseAi"><span></span>Tạm dừng AI</label>
             <button class="btn ghost sm" id="btnReport" title="Báo cáo buổi live">📊 Báo cáo</button>
@@ -134,7 +110,7 @@
             <button class="btn ghost sm" id="pinPrev" title="Sản phẩm trước">◀</button>
             <div class="pin-info">
               <div class="pin-label">Đang ghim <span id="pinPos"></span></div>
-              <div class="pin-name" id="pinName">Chưa có sản phẩm. Thêm ở mục Sản phẩm.</div>
+              <div class="pin-name" id="pinName">Chưa có sản phẩm nào — thêm ở trang Sản phẩm.</div>
             </div>
             <div class="pin-timer" id="pinTimer" title="Thời gian còn lại trước khi chuyển sản phẩm"></div>
             <button class="btn ghost sm" id="pinNext" title="Sản phẩm tiếp theo">▶</button>
@@ -143,6 +119,30 @@
         <div class="studio-row" data-plat="tiktok"><button class="btn sm" id="studioOpen" type="button">🎥 Mở TikTok LIVE Studio</button>
           <label class="inline" style="gap:6px"><input type="checkbox" data-key="studio_watch"> Theo dõi LIVE Studio: hiện xác minh thì kêu, đưa lên trên, báo điện thoại</label>
           <span class="hint" id="studioState"></span></div>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi"><div class="kpi-val c-cyan" id="stComments">0</div><div class="kpi-label">Bình luận đến</div></div>
+        <div class="kpi"><div class="kpi-val c-pink" id="stReplies">0</div><div class="kpi-label">Bot đã đáp</div></div>
+        <div class="kpi"><div class="kpi-val c-green" id="stPins">0</div><div class="kpi-label">Lần đổi ghim</div></div>
+        <div class="kpi" title="Thời lượng audio kịch bản mới đã tạo sẵn, chưa phát"><div class="kpi-val" id="stScript">—</div><div class="kpi-label">Audio chờ phát</div></div>
+      </div>
+
+      <div class="ready-row">
+        <div class="card ready-box" id="readyBox">
+          <div class="vc-head"><h2>🚦 Sẵn sàng lên live chưa?</h2><span class="ready-sum" id="readySum">đang kiểm tra...</span></div>
+          <ul class="ready-list" id="readyList"></ul>
+        </div>
+        <div class="card pipe-box">
+          <div class="vc-head"><h2>⏱ Bình luận vừa xử lý</h2><span class="ready-sum" id="pipeWait"></span></div>
+          <div class="pipe-view" id="pipeView"><div class="empty">Chưa xử lý bình luận nào. Gõ thử một câu ở khung bình luận phía dưới để xem mỗi bước tốn bao nhiêu thời gian.</div></div>
+        </div>
+      </div>
+
+      <div class="card svc-box" id="svcBox">
+        <div class="vc-head"><h2>🧩 Tình trạng các bộ phận</h2><span class="ready-sum" id="svcSum"></span></div>
+        <div class="svc-grid" id="svcGrid"></div>
+        <p class="hint svc-foot">Sàn và nick: <a href="#" data-goto="login">Tài khoản sàn</a> · nơi lấy bình luận: <a href="#" data-goto="sources">Điều khiển live</a> · người dẫn: <a href="#" data-goto="avatar">Người dẫn ảo</a>.</p>
       </div>
 
       <div class="stats stats-mini">
@@ -154,15 +154,15 @@
       </div>
 
       <div class="soundboard">
-        <span class="sb-label">Hiệu ứng</span>
+        <span class="sb-label">Âm thanh nhanh</span>
         <div class="sb-buttons" id="soundboard"></div>
         <button class="btn ghost sm" id="sfxStop" title="Dừng hiệu ứng đang phát">■</button>
       </div>
 
       <div class="grid2">
         <div class="panel">
-          <div class="panel-head">Bình luận & sự kiện</div>
-          <div class="feed" id="commentFeed"><div class="empty">Chưa có bình luận. Kết nối live hoặc gửi bình luận thử bên dưới.</div></div>
+          <div class="panel-head">Khách nói gì</div>
+          <div class="feed" id="commentFeed"><div class="empty">Chưa có gì. Kết nối buổi live hoặc gõ thử một câu ở dưới.</div></div>
           <form class="composer" id="simForm">
             <input id="simName" placeholder="Tên" value="Khách test" class="w-name">
             <input id="simText" placeholder="Gửi bình luận thử để kiểm tra AI..." autocomplete="off">
@@ -170,8 +170,8 @@
           </form>
         </div>
         <div class="panel">
-          <div class="panel-head">AI trả lời <span class="speaking hidden" id="speaking">🔊 đang đọc</span></div>
-          <div class="feed" id="replyFeed"><div class="empty">Câu trả lời của AI sẽ hiện ở đây.</div></div>
+          <div class="panel-head">Bot đáp lại <span class="speaking hidden" id="speaking">🔊 đang đọc</span></div>
+          <div class="feed" id="replyFeed"><div class="empty">Bot trả lời câu nào sẽ hiện ở đây.</div></div>
           <form class="composer" id="speakForm">
             <input id="speakText" placeholder="Nhập câu để AI đọc ngay..." autocomplete="off">
             <button class="btn primary">Đọc</button>
@@ -187,11 +187,11 @@
 
     <!-- SOURCES -->
     <section class="page" id="page-login">
-      <header class="page-head"><h1>Đăng nhập</h1></header>
-      <p class="hint">Chọn sàn sẽ live và đăng nhập tài khoản sàn ngay trong trình duyệt của app. Mỗi sàn dùng một hồ sơ trình duyệt riêng nên chỉ cần đăng nhập một lần; nếu sàn hỏi captcha/xác minh, bạn tự giải trên cửa sổ đó.</p>
+      <header class="page-head"><div class="head-title"><h1>Tài khoản sàn</h1><p class="head-sub">Chọn sàn hôm nay và đăng nhập nick bán hàng</p></div></header>
+      <p class="hint">App mở một trình duyệt riêng cho từng sàn và nhớ phiên đăng nhập, nên bạn đăng nhập một lần là xong. Sàn hiện bước xác minh nào thì bạn tự làm trên cửa sổ đó.</p>
       <div class="card">
         <h2>📡 Sàn livestream</h2>
-        <p class="hint">Mỗi lần chỉ live một sàn. Sản phẩm, kịch bản, hỏi–đáp và cách trả lời bình luận của TikTok, Shopee, Facebook giữ riêng — đổi qua lại không mất dữ liệu.</p>
+        <p class="hint">Mỗi buổi chạy một sàn. Dữ liệu từng sàn (sản phẩm, kịch bản, hỏi đáp, cách trả lời) để riêng, chuyển sàn không mất gì.</p>
         <div class="inline" style="gap:16px;flex-wrap:wrap;align-items:center">
           <select id="loginPlat" style="min-width:220px"><option value="tiktok">TikTok</option><option value="shopee">Shopee</option><option value="facebook">Facebook</option></select>
           <label class="inline" style="gap:6px"><input type="checkbox" data-key="live_no_cart"> Live không gắn giỏ hàng <span class="hint">(AI không mời bấm giỏ, app không bấm ghim sản phẩm trên sàn)</span></label>
@@ -229,112 +229,93 @@
 
     <section class="page" id="page-sources">
       <header class="page-head">
-        <div class="head-title"><h1>Setup Live</h1><p class="head-sub">Lên live, hàng đợi audio, ghim sản phẩm &amp; trả lời bình luận</p></div>
+        <div class="head-title"><h1>Điều khiển live</h1><p class="head-sub">Bấm chạy, chỉnh cách bot dẫn live và nơi lấy bình luận</p></div>
         <button class="btn primary save-btn">Lưu</button>
       </header>
 
       <div class="card su-ctl">
         <div class="su-svc" id="suSvc"><span class="hint">Đang kiểm tra dịch vụ…</span></div>
         <div class="vc-head">
-          <h2>🎛 Điều khiển <span class="su-state" id="suState">đã tắt</span></h2>
-          <span class="inline"><button class="btn" id="suCheck" type="button">✓ Kiểm tra trước live</button><button class="btn su-go" id="suStart" type="button">▶ Bắt đầu</button></span>
+          <h2>🕹️ Bảng điều khiển <span class="su-state" id="suState">đã tắt</span></h2>
+          <span class="inline"><button class="btn" id="suCheck" type="button">🔍 Rà soát</button><button class="btn su-go" id="suStart" type="button">▶ Bắt đầu</button></span>
         </div>
-        <p class="hint">Bấm <b>Bắt đầu</b> để avatar đọc kịch bản, ghim sản phẩm và trả lời bình luận. Mỗi lần chỉ live <b>một sàn</b> — đang chọn: <b id="platNow">TikTok</b> (đổi ở ô «Sàn đang live» trên Bảng live).</p>
+        <p class="hint">Sàn của buổi này: <b id="platNow">TikTok</b> (đổi ở trang Tổng quan live). Khi chạy, người dẫn ảo đọc kịch bản, app đổi sản phẩm ghim và bot đáp bình luận.</p>
         <p class="hint su-now" id="suNow"></p>
         <p class="hint su-now" id="suPlay"></p>
         <div id="suCheckOut"></div>
       </div>
 
       <div class="ptabs">
-        <button class="ptab-btn on" type="button" data-ptab-go="su-setup">⚙️ Setup</button>
-        <button class="ptab-btn" type="button" data-ptab-go="su-audio">🔊 Audio &amp; Nhật ký</button>
-        <button class="ptab-btn" type="button" data-ptab-go="su-src">🔗 Nguồn bình luận</button>
+        <button class="ptab-btn on" type="button" data-ptab-go="su-setup">⚙️ Thiết lập buổi live</button>
+        <button class="ptab-btn" type="button" data-ptab-go="su-audio">📜 Đang phát &amp; nhật ký</button>
+        <button class="ptab-btn" type="button" data-ptab-go="su-src">🔗 Lấy bình luận từ đâu</button>
       </div>
 
       <div class="ptab on" data-ptab="su-setup">
-        <div class="card su-set">
-          <h2>⚙️ Cài đặt buổi live</h2>
-          <div class="su-cols">
-            <div class="su-col">
-              <div class="su-k">KHI LIVE</div>
-              <div class="su-item">
-                <label class="su-line"><input type="checkbox" data-key="rotation_enabled"> 📌 <b>Ghim sản phẩm</b> — tự chuyển sau mỗi <input type="number" class="su-num" data-key="default_pin_minutes" min="0.5" max="120" step="0.5"> phút</label>
-                <div class="su-sub" id="suPinInfo">Đang ghim: —</div>
-              </div>
-              <div class="su-item">
-                <label class="su-line"><input type="checkbox" data-zero-for="time_announce_min" data-default="60"> 🕐 <b>Đọc giờ hiện tại</b> mỗi <input type="number" class="su-num" data-key="time_announce_min" min="0" max="240" step="5"> phút</label>
-                <div class="su-sub">Nói giờ thật để khách biết đây là live, không phải video phát lại.</div>
-              </div>
-              <div class="su-item" data-plat="tiktok">
-                <label class="su-line"><input type="checkbox" data-key="welcome_joins"> 🙏 <b>Cảm ơn người vào live</b> mỗi <input type="number" class="su-num" data-key="join_thanks_min" min="0" max="60" step="0.5"> phút</label>
-                <div class="su-sub">Gọi tên 2 người vừa vào, mời thả tim. Để 0 phút = chào từng người.</div>
-              </div>
-              <div class="su-item">
-                <label class="su-line"><input type="checkbox" data-key="product_video_enabled"> 🎬 <b>Chiếu video sản phẩm che avatar</b></label>
-                <div class="su-sub">Video chọn ở nút Sửa trong trang Sản phẩm; sản phẩm chưa có video thì bỏ qua.</div>
-              </div>
-              <div class="su-item">
-                <label class="su-line"><input type="checkbox" data-key="sfx_enabled"> 🔔 <b>Hiệu ứng âm thanh</b> (ting, vỗ tay khi có quà, follow, chốt đơn)</label>
-              </div>
-              <div class="su-item">
-                <label class="su-line"><input type="checkbox" data-key="program_enabled"> 🔄 <b>Tự tạo thêm kịch bản khi audio còn dưới</b> <input type="number" class="su-num" data-key="program_refresh_min" min="2" max="30" step="0.5"> phút</label>
-                <div class="su-sub" id="suPlanInfo">AI tự viết + đọc đoạn mới cho sản phẩm đang ghim (mỗi đoạn một góc nói khác). Hết đoạn mới thì phát lại đoạn cũ — không im lặng. Cần bật AI.</div>
-              </div>
-              <div class="su-item">
-                <label class="su-line">💤 <b>Im lặng bao lâu thì đọc câu tiếp</b> <input type="number" class="su-num" data-key="auto_gap_sec" min="1" max="120"> giây</label>
-              </div>
-              <div class="su-item">
-                <label class="su-line">🗂 <b>Giữ tối đa</b> <input type="number" class="su-num" data-key="program_keep" min="2" max="20"> <b>đoạn mỗi sản phẩm</b></label>
-              </div>
-              <div class="su-item">
-                <label class="su-line"><input type="checkbox" data-key="auto_ai_rewrite"> ✍️ <b>AI diễn đạt lại câu kịch bản mỗi lần đọc</b></label>
-                <div class="su-sub">Đỡ lặp nhưng tốn thêm phí AI, chậm hơn 1–3 giây; không dùng được với avatar dựng sẵn.</div>
-              </div>
-            </div>
+        <div class="tp-grid">
+          <div class="card tp-card">
+            <h3 class="tp-h">📌 Sản phẩm trên live</h3>
+            <div class="tp-row"><span class="tp-t"><b>Tự đổi sản phẩm đang ghim</b><span id="suPinInfo">Đang ghim: —</span></span>
+              <span class="tp-c">sau <input type="number" class="su-num" data-key="default_pin_minutes" min="0.5" max="120" step="0.5"> phút <input type="checkbox" class="sw" data-key="rotation_enabled"></span></div>
+            <label class="tp-row"><span class="tp-t"><b>Phủ video sản phẩm lên hình</b><span>Tới sản phẩm có video (gắn ở nút Sửa bên trang Sản phẩm) thì chiếu video đó; không có thì giữ người dẫn.</span></span>
+              <span class="tp-c"><input type="checkbox" class="sw" data-key="product_video_enabled"></span></label>
+            <label class="tp-row"><span class="tp-t"><b>Âm thanh vui</b><span>Tiếng ting, vỗ tay khi khách tặng quà, theo dõi hoặc chốt đơn.</span></span>
+              <span class="tp-c"><input type="checkbox" class="sw" data-key="sfx_enabled"></span></label>
+          </div>
 
-            <div class="su-col">
-              <div class="su-k">TRẢ LỜI BÌNH LUẬN</div>
-              <div class="su-item">
-                <label class="su-line"><input type="checkbox" data-key="ai_enabled"> 💬 <b>AI trả lời bình luận</b>
-                  <select class="su-sel" data-key="reply_mode"><option value="all">mọi bình luận</option><option value="questions">chỉ câu hỏi</option></select></label>
-                <div class="su-sub">Tắt thì chỉ trả lời nhanh theo từ khóa (trang Bình luận).</div>
-              </div>
-              <div class="su-item">
-                <label class="su-line"><input type="checkbox" data-key="read_comment_before_reply"> 🗣 <b>Đọc lại bình luận trước khi trả lời</b></label>
-              </div>
-              <div class="su-item">
-                <label class="su-line su-wide">🚫 <b>Bỏ qua bình luận của</b> <input class="su-txt" data-key="ignore_users" placeholder="nick_shop, tai_khoan_phu"></label>
-                <div class="su-sub" id="suIgnoreInfo">Nick của shop, tài khoản phụ… cách nhau dấu phẩy.</div>
-              </div>
-              <div class="su-item">
-                <label class="su-line">⏱ <b>Nghỉ giữa các câu</b> <input type="number" class="su-num" data-key="cooldown_sec" min="0" max="60"> giây · <b>hàng đợi tối đa</b> <input type="number" class="su-num" data-key="max_queue" min="1" max="100"></label>
-              </div>
-              <div class="su-k" style="margin-top:14px">LIVE ĐÔI — GIỌNG PHỤ</div>
-              <div class="su-sub su-duo" id="suDuoInfo"></div>
-              <div class="su-item">
-                <label class="su-line">👥 <b>Giọng phụ gọi host là</b> <select class="su-sel" data-key="duo_call_host"><option value="chị">chị</option><option value="anh">anh</option><option value="">(không xưng hô)</option></select></label>
-              </div>
-              <div class="su-item" data-plat="tiktok">
-                <label class="su-line"><input type="checkbox" data-key="duo_greets"> 👋 <b>Chào người vào / cảm ơn follow, quà, chốt đơn</b> (đỡ lời host)</label>
-              </div>
-              <div class="su-item">
-                <label class="su-line">💬 <b>Giọng phụ đọc bình luận</b> <select class="su-sel" data-key="duo_read_comments"><option value="alternate">Xen kẽ</option><option value="always">Luôn luôn</option><option value="off">Tắt</option></select></label>
-                <div class="su-sub">Giọng phụ đọc lại câu hỏi của khách, host trả lời.</div>
-              </div>
-              <div class="su-item">
-                <label class="su-line">🤝 <b>Giọng phụ «xin deal» mỗi</b> <select class="su-sel" data-key="duo_deal_min"><option value="0">Tắt</option><option value="5">5 phút</option><option value="8">8 phút</option><option value="10">10 phút</option><option value="15">15 phút</option><option value="20">20 phút</option></select></label>
-              </div>
-              <div class="su-item">
-                <label class="su-line"><input type="checkbox" data-key="duo_real_coupon"> 🎟 <b>Giỏ hàng có mã giảm giá thật</b></label>
-                <div class="su-sub">Host nhắc khách lấy mã; vẫn không tự bịa ưu đãi.</div>
-              </div>
+          <div class="card tp-card">
+            <h3 class="tp-h">🗣 Giao lưu với khách</h3>
+            <div class="tp-row"><span class="tp-t"><b>Báo giờ</b><span>Người dẫn nhắc giờ hiện tại để người xem biết đang phát trực tiếp.</span></span>
+              <span class="tp-c">mỗi <input type="number" class="su-num" data-key="time_announce_min" min="0" max="240" step="5"> phút <input type="checkbox" class="sw" data-zero-for="time_announce_min" data-default="60"></span></div>
+            <div class="tp-row" data-plat="tiktok"><span class="tp-t"><b>Chào người mới vào</b><span>Gộp tên vài người vừa vào phòng rồi chào một lượt. Đặt 0 phút thì chào ngay từng người.</span></span>
+              <span class="tp-c">gom <input type="number" class="su-num" data-key="join_thanks_min" min="0" max="60" step="0.5"> phút <input type="checkbox" class="sw" data-key="welcome_joins"></span></div>
+            <div class="tp-row"><span class="tp-t"><b>Khoảng lặng tối đa</b><span>Không ai hỏi gì thì sau chừng này giây người dẫn nói tiếp kịch bản.</span></span>
+              <span class="tp-c"><input type="number" class="su-num" data-key="auto_gap_sec" min="1" max="120"> giây</span></div>
+          </div>
+
+          <div class="card tp-card">
+            <h3 class="tp-h">🤖 Trả lời bình luận</h3>
+            <div class="tp-row"><span class="tp-t"><b>Cho AI trả lời</b><span>Tắt thì chỉ còn trả lời theo từ khóa đã cài ở trang Hỏi đáp.</span></span>
+              <span class="tp-c"><select class="su-sel" data-key="reply_mode"><option value="all">mọi bình luận</option><option value="questions">chỉ câu hỏi</option></select> <input type="checkbox" class="sw" data-key="ai_enabled"></span></div>
+            <label class="tp-row"><span class="tp-t"><b>Nhắc lại câu khách hỏi</b><span>Đọc bình luận lên trước rồi mới trả lời, người xem khác dễ theo dõi.</span></span>
+              <span class="tp-c"><input type="checkbox" class="sw" data-key="read_comment_before_reply"></span></label>
+            <div class="tp-row tp-col"><span class="tp-t"><b>Không trả lời các nick</b><span id="suIgnoreInfo">Nick của shop, tài khoản phụ… cách nhau dấu phẩy.</span></span>
+              <input class="su-txt" data-key="ignore_users" placeholder="nick_shop, tai_khoan_phu"></div>
+            <div class="tp-row"><span class="tp-t"><b>Nhịp trả lời</b><span>Nghỉ giữa hai câu và số câu chờ tối đa.</span></span>
+              <span class="tp-c"><input type="number" class="su-num" data-key="cooldown_sec" min="0" max="60"> giây · tối đa <input type="number" class="su-num" data-key="max_queue" min="1" max="100"></span></div>
+          </div>
+
+          <div class="card tp-card">
+            <h3 class="tp-h">📜 Kịch bản tự chạy</h3>
+            <div class="tp-row"><span class="tp-t"><b>Tự viết thêm khi sắp hết</b><span id="suPlanInfo">AI viết và đọc đoạn mới cho sản phẩm đang ghim. Chưa kịp có đoạn mới thì phát lại đoạn cũ. Cần bật AI.</span></span>
+              <span class="tp-c">còn dưới <input type="number" class="su-num" data-key="program_refresh_min" min="2" max="30" step="0.5"> phút <input type="checkbox" class="sw" data-key="program_enabled"></span></div>
+            <div class="tp-row"><span class="tp-t"><b>Số đoạn giữ lại</b><span>Mỗi sản phẩm giữ tối đa chừng này đoạn đã đọc để phát lại.</span></span>
+              <span class="tp-c"><input type="number" class="su-num" data-key="program_keep" min="2" max="20"> đoạn</span></div>
+            <label class="tp-row"><span class="tp-t"><b>Đổi cách nói mỗi lần đọc</b><span>Bớt lặp lại, nhưng mỗi câu chậm thêm 1–3 giây và tốn thêm phí AI. Không áp dụng cho video người dẫn đã dựng sẵn.</span></span>
+              <span class="tp-c"><input type="checkbox" class="sw" data-key="auto_ai_rewrite"></span></label>
+          </div>
+
+          <div class="card tp-card tp-wide">
+            <h3 class="tp-h">👥 Live hai giọng</h3>
+            <div class="su-duo" id="suDuoInfo"></div>
+            <div class="tp-2">
+              <div class="tp-row"><span class="tp-t"><b>Người phụ xưng hô với người dẫn</b></span>
+                <span class="tp-c"><select class="su-sel" data-key="duo_call_host"><option value="chị">chị</option><option value="anh">anh</option><option value="">(không xưng hô)</option></select></span></div>
+              <label class="tp-row" data-plat="tiktok"><span class="tp-t"><b>Người phụ lo phần chào hỏi</b><span>Chào người vào, cảm ơn quà, theo dõi, đơn mới.</span></span>
+                <span class="tp-c"><input type="checkbox" class="sw" data-key="duo_greets"></span></label>
+              <div class="tp-row"><span class="tp-t"><b>Người phụ đọc câu hỏi</b><span>Người phụ đọc bình luận, người dẫn trả lời.</span></span>
+                <span class="tp-c"><select class="su-sel" data-key="duo_read_comments"><option value="alternate">Xen kẽ</option><option value="always">Luôn luôn</option><option value="off">Tắt</option></select></span></div>
+              <div class="tp-row"><span class="tp-t"><b>Người phụ hỏi xin ưu đãi</b><span>Một đoạn đối đáp ngắn để nhắc khách về giá.</span></span>
+                <span class="tp-c"><select class="su-sel" data-key="duo_deal_min"><option value="0">Tắt</option><option value="5">5 phút</option><option value="8">8 phút</option><option value="10">10 phút</option><option value="15">15 phút</option><option value="20">20 phút</option></select></span></div>
+              <label class="tp-row"><span class="tp-t"><b>Shop có mã giảm giá thật trong giỏ</b><span>Người dẫn được phép nhắc khách lấy mã. AI vẫn không tự đặt ra ưu đãi.</span></span>
+                <span class="tp-c"><input type="checkbox" class="sw" data-key="duo_real_coupon"></span></label>
             </div>
           </div>
         </div>
 
         <div class="card">
-          <div class="vc-head"><h2>🗨 Câu chung</h2><button class="btn sm" id="sampleGeneral" type="button">Chèn câu mẫu</button></div>
-          <p class="hint">Đọc chen giữa các câu sản phẩm. Mỗi dòng một câu, <code>{product}</code> = sản phẩm đang ghim. Chen 1 câu chung sau mỗi <input type="number" class="su-num" data-key="general_every" min="0" max="20"> câu sản phẩm (0 = không chen).</p>
+          <div class="vc-head"><h2>🔁 Câu nói xen kẽ</h2><button class="btn sm" id="sampleGeneral" type="button">Lấy vài câu gợi ý</button></div>
+          <p class="hint">Những câu không nói riêng sản phẩm nào (mời theo dõi, nhắc thả tim…), mỗi dòng một câu; <code>{product}</code> thay bằng tên sản phẩm đang ghim. Cứ <input type="number" class="su-num" data-key="general_every" min="0" max="20"> câu về sản phẩm thì xen một câu ở đây (0 = không xen).</p>
           <textarea id="generalLines" rows="6" placeholder="Bạn nào mới vào live thì thả tim và follow shop nha."></textarea>
         </div>
       </div>
@@ -342,7 +323,7 @@
       <div class="ptab" data-ptab="su-audio">
         <div class="av-grid av-grid-prev">
           <div class="card">
-            <div class="vc-head"><h2>🔊 Đang phát</h2><span class="inline"><button class="btn sm ghost" id="suSkip" type="button">⏭ Bỏ qua câu đang đọc</button><button class="btn sm" data-goto="program" type="button">Mở Kịch bản &amp; Audio</button></span></div>
+            <div class="vc-head"><h2>🔊 Đang phát</h2><span class="inline"><button class="btn sm ghost" id="suSkip" type="button">⏭ Bỏ qua câu đang đọc</button><button class="btn sm" data-goto="program" type="button">Mở Kịch bản đọc</button></span></div>
             <div class="su-playing" id="suPlaying"><span class="hint">Chưa phát đoạn nào.</span></div>
             <h3 class="mini-h">Hàng đợi tiếp theo <span id="suQSum"></span></h3>
             <div class="vc-list" id="suQueue"></div>
@@ -359,7 +340,7 @@
       <div class="ptab" data-ptab="su-src">
       <div class="card" data-plat="tiktok">
         <h2><span class="dot-status" data-src-dot="tiktok"></span>TikTok LIVE</h2>
-        <p class="hint">Nhập tên tài khoản đang live ở thanh trên cùng màn hình <b>Bảng live</b> rồi bấm Kết nối. Không cần đăng nhập.</p>
+        <p class="hint">Gõ nick TikTok đang phát vào ô @ ở trang <b>Tổng quan live</b> rồi bấm Kết nối — không phải đăng nhập.</p>
       </div>
 
       <div class="card" data-plat="facebook">
@@ -386,7 +367,7 @@
 
       <div class="card">
         <h2><span class="dot-status" data-src-dot="web"></span><span id="webCardTitle">Trình duyệt của app</span></h2>
-        <p class="hint">Đăng nhập tài khoản sàn ở trang <button class="btn sm ghost" data-goto="login" type="button">🔑 Đăng nhập</button> — bấm <b>Mở lại cửa sổ live</b> ở đó là trình duyệt của app mở đúng tài khoản.</p>
+        <p class="hint">Đăng nhập nick ở trang <button class="btn sm ghost" data-goto="login" type="button">🔑 Tài khoản sàn</button> — bấm <b>Mở lại cửa sổ live</b> ở đó là trình duyệt của app mở đúng tài khoản.</p>
         <div class="inline" style="gap:8px;margin:8px 0 14px"><button class="btn sm ghost" id="webClose" type="button">Đóng trình duyệt của app</button><span class="hint" id="webState"></span></div>
         <ol class="steps">
           <li>Mở trình duyệt của app, <b>đăng nhập</b> tài khoản của bạn và mở <b>trang đang live</b> (trang có khung bình luận).
@@ -429,10 +410,10 @@
 
     <!-- SCRIPT -->
     <section class="page" id="page-script">
-      <header class="page-head"><h1>Sản phẩm</h1><button class="btn primary save-btn">Lưu</button></header>
+      <header class="page-head"><div class="head-title"><h1>Sản phẩm</h1><p class="head-sub">Hàng sẽ bán, thông tin người dẫn và bộ hàng theo từng nick</p></div><button class="btn primary save-btn">Lưu</button></header>
       <div class="ptabs">
         <button class="ptab-btn on" type="button" data-ptab-go="products">🛍️ Sản phẩm</button>
-        <button class="ptab-btn" type="button" data-ptab-go="general">⚙️ Cài đặt chung</button>
+        <button class="ptab-btn" type="button" data-ptab-go="general">🏪 Shop &amp; người dẫn</button>
       </div>
       <div class="ptab" data-ptab="general">
         <div class="card">
@@ -449,8 +430,8 @@
       </div>
       <div class="ptab on" data-ptab="products">
         <div class="card" id="cardSets">
-          <h2>📦 Bộ sản phẩm</h2>
-          <p class="hint">Mỗi nick một bộ sản phẩm riêng. Đổi nick thì chọn bộ của nick đó — không phải xóa rồi thêm lại. Gắn bộ với nick đang đăng nhập thì lúc bắt đầu live app tự chọn đúng bộ.</p>
+          <h2>📦 Danh sách theo nick</h2>
+          <p class="hint">Bán nhiều nick? Lưu mỗi nick một danh sách hàng. Gắn danh sách vào nick thì khi nick đó lên live, app tự nạp đúng danh sách.</p>
           <div class="ps-bar">
             <select id="psSelect"></select>
             <input id="psName" placeholder="Tên bộ (vd: Nick 2, Shopee)">
@@ -463,7 +444,7 @@
         </div>
 
         <div class="card" id="cardCart" data-plat="tiktok shopee">
-          <h2>🛒 Lấy sản phẩm từ giỏ live</h2>
+          <h2>🛒 Nhập từ giỏ hàng trên sàn</h2>
           <div class="inline" style="flex-wrap:wrap;gap:8px">
             <button class="btn primary" id="cartFetch" type="button">🛒 Lấy sản phẩm từ giỏ live</button>
             <button class="btn" id="cartOrder" type="button">🔢 Cập nhật thứ tự giỏ</button>
@@ -471,7 +452,7 @@
           <p class="hint" id="cartInfo"></p>
           <details class="cart-url"><summary>Link trang giỏ live (để trống = trang mặc định của sàn)</summary>
             <input id="cartUrl" placeholder="https://...">
-            <p class="hint">App mở trang này bằng trình duyệt đã đăng nhập ở mục Đăng nhập (tab nền, đọc xong tự đóng) và lấy đúng danh sách + thứ tự sản phẩm trong giỏ. Nếu sàn đổi trang, mở trang giỏ live trong trình duyệt của app rồi dán link vào đây.</p>
+            <p class="hint">App mở trang giỏ trong nền bằng nick đã đăng nhập, chép lại danh sách và thứ tự hàng rồi tự đóng. Sàn đổi địa chỉ trang thì mở trang giỏ trong trình duyệt của app và dán link mới vào đây.</p>
           </details>
           <div id="cartPreview" class="cart-list"></div>
         </div>
@@ -481,17 +462,17 @@
             <span class="inline" style="flex-wrap:wrap;gap:6px">
               <button class="btn primary sm" id="addProduct" type="button">+ Thêm sản phẩm</button>
               <button class="btn sm" id="toggleFromLink" type="button">🔗 Thêm từ link (AI đọc)</button>
-              <button class="btn sm" id="prKitAll" type="button">🤖 AI viết thông tin &amp; Q&amp;A <span class="pill-n" id="prKitN">0</span></button>
+              <button class="btn sm" id="prKitAll" type="button">🤖 AI viết thông tin &amp; hỏi đáp <span class="pill-n" id="prKitN">0</span></button>
               <button class="btn sm danger" id="prDelSel" type="button">🗑 Xóa</button>
             </span></div>
-          <p class="hint">Thứ tự # = thứ tự ghim và «mã N» khách gõ. Dùng ▲ ▼ để đổi. Bấm Sửa để viết kịch bản, ưu đãi, hỏi–đáp, video.</p>
+          <p class="hint">Số # vừa là thứ tự lên ghim vừa là mã khách gõ («mã 2»). Kéo lên xuống bằng ▲ ▼; nút Sửa để thêm kịch bản, ưu đãi, câu hỏi thường gặp, video.</p>
           <div class="card hidden" id="fromLinkCard">
             <div class="form-grid">
               <label class="full">Link sản phẩm (Shopee, TikTok Shop, Lazada, web shop...)<input id="plUrl" placeholder="https://..."></label>
               <label class="full">Hoặc dán mô tả / ghi chú thêm (không bắt buộc)<textarea id="plText" rows="3" placeholder="Dán tên, giá, mô tả sản phẩm nếu trang cần đăng nhập"></textarea></label>
             </div>
             <div class="inline" style="margin-top:10px"><button class="btn primary" id="plGo" type="button">✨ AI đọc và thêm sản phẩm</button>
-              <span class="hint" style="align-self:center">Trang cần đăng nhập (Shopee): đăng nhập ở mục Đăng nhập trước.</span></div>
+              <span class="hint" style="align-self:center">Trang phải đăng nhập (như Shopee): đăng nhập ở Tài khoản sàn trước.</span></div>
           </div>
           <div class="pr-head"><input type="checkbox" id="prAll" title="Chọn tất cả"><span>#</span><span>Thứ tự</span><span>Sản phẩm</span><span>Giá</span><span>Thông tin</span><span>Hỏi–đáp</span><span></span></div>
           <div id="productList" class="rows"></div>
@@ -503,26 +484,26 @@
     <!-- RULES -->
     <section class="page" id="page-rules">
       <header class="page-head">
-        <div class="head-title"><h1>Bình luận</h1><p class="head-sub">Xem &amp; trả lời bình luận khách hàng</p></div>
+        <div class="head-title"><h1>Hỏi đáp</h1><p class="head-sub">Bot đã trả lời gì, và dạy bot câu trả lời của shop</p></div>
         <button class="btn primary save-btn">Lưu</button>
       </header>
 
       <div class="ptabs">
-        <button class="ptab-btn on" type="button" data-ptab-go="cm-watch">💬 Theo dõi bình luận</button>
-        <button class="ptab-btn" type="button" data-ptab-go="cm-saved">🗂️ Câu trả lời đã lưu</button>
-        <button class="ptab-btn" type="button" data-ptab-go="cm-cfg">⚙️ Cấu hình comment</button>
+        <button class="ptab-btn on" type="button" data-ptab-go="cm-watch">💬 Trực tiếp</button>
+        <button class="ptab-btn" type="button" data-ptab-go="cm-saved">🧠 Bộ nhớ trả lời</button>
+        <button class="ptab-btn" type="button" data-ptab-go="cm-cfg">📚 Kho hỏi đáp</button>
       </div>
 
       <div class="ptab on" data-ptab="cm-watch">
         <div class="cm-cols">
           <div class="card cm-replied">
-            <div class="vc-head"><h2>💬 Bình luận đã trả lời <span class="hint" id="cmRepCount"></span></h2><button class="btn sm ghost" id="cmRepClear" type="button">Xóa danh sách</button></div>
-            <div class="cm-list" id="cmReplied"><p class="hint cm-empty">Chưa có bình luận nào được trả lời trong lần mở app này. Khi bot trả lời, bình luận và câu trả lời hiện ở đây.</p></div>
+            <div class="vc-head"><h2>💬 Bot vừa trả lời <span class="hint" id="cmRepCount"></span></h2><button class="btn sm ghost" id="cmRepClear" type="button">Xóa danh sách</button></div>
+            <div class="cm-list" id="cmReplied"><p class="hint cm-empty">Từ lúc mở app tới giờ bot chưa đáp câu nào. Mỗi lần bot đáp, câu của khách và câu trả lời sẽ hiện ở đây.</p></div>
           </div>
           <div class="cm-side">
             <div class="card" id="cardPostReply">
-              <h2>✍️ Trả lời bình luận bằng chữ</h2>
-              <p class="hint">Câu trả lời AI viết xong được gõ vào ô bình luận trên trang live, khách thấy shop phản hồi ngay, không phải chờ giọng đọc. Cần mở live bằng <b>trình duyệt của app</b> (Setup Live → Nguồn bình luận → Trình duyệt web) và đã chỉ cho app ô bình luận. Bình luận của tài khoản đang đăng nhập luôn được bỏ qua; câu dài hơn giới hạn tự cắt gọn (giọng vẫn đọc đủ).</p>
+              <h2>✍️ Đăng câu trả lời thành bình luận</h2>
+              <p class="hint">Ngoài phần đọc, bot còn gõ câu trả lời vào khung chat của buổi live để khách đọc được. Yêu cầu: trang live mở trong <b>trình duyệt của app</b> (Điều khiển live → Lấy bình luận từ đâu) và app đã biết ô chat nằm đâu. Câu dài quá giới hạn thì phần chữ được rút gọn, giọng đọc vẫn đủ câu; tin của chính nick shop không bao giờ được trả lời.</p>
               <label class="su-line cm-sw"><input type="checkbox" data-key="post_reply_text"> <b>Gửi câu trả lời dạng chữ vào bình luận</b> <span class="cm-state" id="cmPostState">Đang tắt</span></label>
               <details class="vm-adv"><summary>Tùy chỉnh</summary>
                 <div class="form-grid">
@@ -533,23 +514,23 @@
               </details>
               <div class="cm-l">Gửi thử một bình luận (đang live)</div>
               <div class="cm-row"><input id="cmTestText" value="Shop chào cả nhà ạ" autocomplete="off"><button class="btn" id="cmTestPost" type="button">📨 Gửi thử</button></div>
-              <p class="hint">Gửi <b>THẬT</b> lên buổi live đang mở — dùng để kiểm tra app tìm đúng ô bình luận trước khi bật. <span id="cmTestRes"></span></p>
+              <p class="hint">Câu này sẽ hiện <b>thật</b> trong khung chat của buổi live đang mở. Dùng để chắc app gõ đúng chỗ trước khi bật. <span id="cmTestRes"></span></p>
             </div>
 
             <div class="card">
-              <h2>🗣️ Trả lời bình luận thủ công</h2>
+              <h2>🗣️ Tự nhắn qua giọng đọc</h2>
               <div class="cm-l">Nhập câu trả lời gửi cho khách</div>
               <textarea id="cmManual" rows="3" placeholder="Nhập câu trả lời trực tiếp..."></textarea>
               <div class="cm-row cm-man">
                 <button class="btn primary" id="cmManualGo" type="button">🔊 Đọc bằng giọng &amp; avatar</button>
                 <label class="inline" style="gap:6px"><input type="checkbox" id="cmManualPost"> Gõ luôn vào ô bình luận</label>
               </div>
-              <p class="hint">Không qua AI. Câu này được đọc thẳng bằng giọng đang chọn, avatar nhép theo nếu đang bật.</p>
+              <p class="hint">Bạn gõ gì, người dẫn ảo nói đúng câu đó bằng giọng đang dùng — AI không sửa.</p>
             </div>
 
             <div class="card">
-              <div class="vc-head"><h2>❓ Câu hỏi chưa trả lời được <span class="hint" id="rcMissCount"></span></h2><button class="btn sm ghost" id="rcReload2" type="button">↻</button></div>
-              <p class="hint">Câu khách hỏi mà hỏi–đáp chưa có. Câu hỏi nhiều lần nên chép sang Q&amp;A chung rồi viết câu trả lời đúng ý shop.</p>
+              <div class="vc-head"><h2>❓ Khách hỏi mà chưa có sẵn câu trả lời <span class="hint" id="rcMissCount"></span></h2><button class="btn sm ghost" id="rcReload2" type="button">↻</button></div>
+              <p class="hint">Câu nào khách hỏi đi hỏi lại thì chép vào kho hỏi đáp và tự viết câu trả lời theo ý shop.</p>
               <div id="rcMiss" class="rc-list"></div>
             </div>
           </div>
@@ -558,8 +539,8 @@
 
       <div class="ptab" data-ptab="cm-saved">
         <div class="card" id="cardCache">
-          <h2>🗂️ Câu trả lời đã lưu <span class="hint" id="rcCount"></span></h2>
-          <p class="hint">Câu khách hỏi mà Q&amp;A chưa có: AI trả lời bằng thông tin sản phẩm <b>một lần</b>, app lưu lại. Lần sau khách hỏi giống thì đọc lại luôn — không gọi AI, không chờ. Câu nào AI viết sai hoặc bịa thì <b>sửa ở đây rồi bấm Lưu</b>. Tự xóa sau 48 giờ không dùng, trừ mục tích <b>Giữ</b>. Muốn giữ lâu dài thì chép vào Q&amp;A.</p>
+          <h2>🧠 Bộ nhớ trả lời <span class="hint" id="rcCount"></span></h2>
+          <p class="hint">Khi kho hỏi đáp chưa có câu phù hợp, AI soạn câu trả lời từ thông tin sản phẩm và app ghi nhớ lại. Khách khác hỏi tương tự thì bot dùng lại ngay, khỏi gọi AI. Thấy câu nào sai thì <b>sửa rồi bấm Lưu</b>. Câu không được dùng trong 48 giờ sẽ tự bị xóa, trừ câu đã tích <b>Giữ</b>; câu quan trọng nên chép hẳn vào kho hỏi đáp.</p>
           <div class="cm-row"><input id="rcFind" placeholder="Lọc theo câu hỏi / câu trả lời / sản phẩm..."><button class="btn sm ghost" id="rcReload" type="button">↻ Tải lại</button></div>
           <div id="rcList" class="rc-list cm-rc"></div>
         </div>
@@ -568,20 +549,20 @@
       <div class="ptab" data-ptab="cm-cfg">
         <div class="stabs-box cm-stabs">
           <div class="cm-sbar">
-            <button type="button" class="cm-sbtn on" data-stab-go="cm-qa">❓ Q&amp;A chung</button>
-            <button type="button" class="cm-sbtn" data-stab-go="cm-pqa">🛍️ Q&amp;A riêng sản phẩm</button>
-            <button type="button" class="cm-sbtn" data-stab-go="cm-rules">⚡ Từ khóa trả lời nhanh</button>
+            <button type="button" class="cm-sbtn on" data-stab-go="cm-qa">🏪 Hỏi đáp chung</button>
+            <button type="button" class="cm-sbtn" data-stab-go="cm-pqa">🛍️ Theo từng sản phẩm</button>
+            <button type="button" class="cm-sbtn" data-stab-go="cm-rules">⚡ Trả lời theo từ khóa</button>
           </div>
 
           <div class="stab on" data-stab="cm-qa">
             <div class="card" id="cardQa">
-              <h2>❓ Q&amp;A chung (áp dụng cho MỌI sản phẩm)</h2>
-              <p class="hint">Bộ này RIÊNG theo sàn — đang sửa bộ của: <span class="cm-plat" id="cmPlat">TikTok</span></p>
+              <h2>🏪 Hỏi đáp dùng cho cả shop</h2>
+              <p class="hint">Mỗi sàn một kho. Bạn đang sửa kho của <span class="cm-plat" id="cmPlat">TikTok</span></p>
               <div class="inline" style="gap:8px;flex-wrap:wrap;margin:8px 0">
                 <button class="btn sm ghost" id="qaGenSample" type="button">📋 Chèn câu hỏi chung mẫu</button>
                 <label class="inline" style="gap:6px" title="Độ giống tối thiểu giữa bình luận và câu hỏi để đọc thẳng câu trả lời">Đọc thẳng khi giống ≥ <input type="number" data-key="qa_direct_min" min="0.3" max="1" step="0.05" style="width:70px"></label>
               </div>
-              <p class="hint">Dùng cho câu hỏi không gắn với sản phẩm nào — ship, đổi trả, thanh toán, giờ live. Cột trái: câu khách hay hỏi — viết nguyên câu hoặc nhiều cách hỏi cách nhau dấu phẩy (vd <i>phí ship bao nhiêu, ship mấy ngày</i>). Cột phải: câu avatar trả lời, <code>{ten}</code> = tên khách. Khách hỏi trúng thì avatar trả lời ngay bằng câu đã viết, không chờ AI. Q&amp;A riêng của sản phẩm được tra trước, không khớp mới tới bảng này.</p>
+              <p class="hint">Những chuyện chung của shop như giao hàng, đổi trả, cách trả tiền, lịch live. Bên trái ghi câu khách hay hỏi; một câu có nhiều cách hỏi thì ngăn bằng dấu phẩy (vd <i>ship mấy ngày, bao lâu nhận hàng</i>). Bên phải ghi câu bot sẽ nói, <code>{ten}</code> là tên khách. Câu hỏi khớp thì bot đáp liền, không đợi AI. Bot xem phần hỏi đáp của sản phẩm trước, không thấy mới tìm ở đây.</p>
               <div class="vc-head" style="margin-top:8px"><button class="btn sm primary" id="qaGenAdd" type="button">+ Thêm câu hỏi</button><span class="hint" id="qaGenCount">0 câu</span></div>
               <div class="vt">
                 <div class="vt-row vt-th qa-cols"><span>Câu hỏi</span><span>Câu trả lời</span><span></span></div>
@@ -589,36 +570,36 @@
               </div>
               <div class="cm-import">
                 <b>📄 Nạp nhiều câu cùng lúc từ tệp (.txt, .docx)</b>
-                <p class="hint">Mỗi dòng một cặp <code>câu hỏi | câu trả lời</code> — hoặc bảng hai cột trong Word. Dòng mới thêm vào cuối bảng, câu hỏi trùng thì cập nhật câu trả lời.</p>
+                <p class="hint">Tệp gồm các dòng <code>câu hỏi | câu trả lời</code>, hoặc một bảng 2 cột trong Word. Câu mới được nối thêm; câu đã có thì lấy câu trả lời mới.</p>
                 <button class="btn sm" id="qaGenFile" type="button">⬆ Chọn tệp &amp; nạp</button>
               </div>
-              <div class="cm-foot"><button class="btn primary" id="qaGenSave" type="button">💾 Lưu Q&amp;A chung</button></div>
+              <div class="cm-foot"><button class="btn primary" id="qaGenSave" type="button">💾 Lưu hỏi đáp chung</button></div>
             </div>
           </div>
 
           <div class="stab" data-stab="cm-pqa">
             <div class="card">
-              <h2>🛍️ Q&amp;A riêng sản phẩm</h2>
-              <p class="hint">Câu hỏi về một sản phẩm cụ thể (size, chất liệu, bảo hành...). Khi sản phẩm đang ghim hoặc khách gõ mã sản phẩm, app tra bảng này trước Q&amp;A chung. Cùng dữ liệu với mục Hỏi–đáp trong trang Sản phẩm.</p>
+              <h2>🛍️ Hỏi đáp theo từng sản phẩm</h2>
+              <p class="hint">Câu hỏi chỉ đúng với một món (kích cỡ, chất liệu, bảo hành…). Bot dùng bảng này cho sản phẩm đang ghim hoặc món khách gọi theo mã. Sửa ở đây hay ở nút Sửa bên trang Sản phẩm đều như nhau.</p>
               <div class="cm-row"><select id="pqaSel"></select><button class="btn sm ghost" id="pqaFile" type="button">⬆ Nạp từ tệp</button></div>
               <div class="vc-head" style="margin-top:10px"><button class="btn sm primary" id="pqaAdd" type="button">+ Thêm câu hỏi</button><span class="hint" id="pqaCount"></span></div>
               <div class="vt">
                 <div class="vt-row vt-th qa-cols"><span>Câu hỏi</span><span>Câu trả lời</span><span></span></div>
                 <div id="pqaList"></div>
               </div>
-              <div class="cm-foot"><button class="btn primary" id="pqaSave" type="button">💾 Lưu Q&amp;A sản phẩm</button></div>
+              <div class="cm-foot"><button class="btn primary" id="pqaSave" type="button">💾 Lưu hỏi đáp sản phẩm</button></div>
             </div>
           </div>
 
           <div class="stab" data-stab="cm-rules">
             <div class="card">
-              <div class="vc-head"><h2>⚡ Từ khóa trả lời nhanh</h2><button class="btn sm primary" id="addRule" type="button">+ Thêm quy tắc</button></div>
-              <p class="hint">Khi bình luận chứa từ khóa, app trả lời ngay bằng câu có sẵn, không cần gọi AI. Từ khóa cách nhau bằng dấu phẩy, không phân biệt dấu. Dùng <code>{name}</code> để chèn tên khách.</p>
+              <div class="vc-head"><h2>⚡ Trả lời theo từ khóa</h2><button class="btn sm primary" id="addRule" type="button">+ Thêm quy tắc</button></div>
+              <p class="hint">Bình luận có từ khóa nào thì bot đáp ngay câu đã soạn, không qua AI. Ghi nhiều từ khóa thì ngăn bằng dấu phẩy, gõ có dấu hay không dấu đều nhận. <code>{name}</code> là tên khách.</p>
               <div id="ruleList" class="rows"></div>
             </div>
             <div class="card">
               <div class="vc-head"><h2>Câu hỏi khách hay hỏi</h2><button class="btn" id="faqGo" type="button">🤖 AI tổng hợp từ bình luận 7 ngày qua</button></div>
-              <p class="hint">App lưu các bình luận dạng câu hỏi trên máy. AI gom thành nhóm, gợi ý từ khóa + câu trả lời. Bấm "Thêm thành quy tắc" để lần sau trả lời ngay, không tốn phí AI.</p>
+              <p class="hint">Các câu hỏi của khách được lưu trên máy. AI xếp chúng thành từng nhóm và gợi ý từ khóa kèm câu trả lời; bấm "Thêm thành quy tắc" để từ sau bot tự đáp mà không tốn phí AI.</p>
               <div id="faqList" class="rows"></div>
             </div>
           </div>
@@ -630,7 +611,7 @@
         <h2>🛡️ Luật nội dung &amp; từ cấm</h2>
         <p class="hint">Áp dụng cho mọi câu AI viết: trả lời bình luận, kịch bản tự làm mới, kịch bản sản phẩm. <code>{san}</code> = tên sàn đang live.</p>
         <div class="form-grid">
-          <p class="hint full">Tên sàn cho <code>{san}</code> lấy theo ô <b>Sàn đang live</b> ở trang Bảng live.</p>
+          <p class="hint full">Tên sàn cho <code>{san}</code> lấy theo ô <b>Sàn đang live</b> ở trang Tổng quan live.</p>
           <label class="full">Nguyên tắc viết kịch bản &amp; điều không được nói (mỗi dòng một điều — AI tránh cả ý tương tự)
             <textarea data-key="content_rules" rows="3" placeholder="Không so sánh với thương hiệu khác&#10;Không hứa giao hàng trong ngày"></textarea></label>
           <label class="full">Khi bình luận KHÔNG hỏi về sản phẩm (khen, chê, hỏi về người dẫn...)
@@ -656,20 +637,19 @@
 
     <!-- SETTINGS -->
     <section class="page" id="page-voice">
-      <header class="page-head"><h1>Giọng nói</h1><button class="btn primary save-btn">Lưu</button></header>
-      <p class="hint">Chọn giọng đọc, nhân bản giọng, thiết kế giọng và sửa từ khi đọc.</p>
+      <header class="page-head"><div class="head-title"><h1>Giọng đọc</h1><p class="head-sub">Chọn giọng, tạo giọng riêng, sửa cách đọc và đưa tiếng lên live</p></div><button class="btn primary save-btn">Lưu</button></header>
       <div class="ptabs">
-        <button class="ptab-btn on" type="button" data-ptab-go="vc-rep">🔤 Từ thay thế</button>
-        <button class="ptab-btn" type="button" data-ptab-go="vc-manage">🎙️ Quản lý giọng nói</button>
-        <button class="ptab-btn" type="button" data-ptab-go="vc-design">🪄 Thiết kế giọng</button>
+        <button class="ptab-btn on" type="button" data-ptab-go="vc-rep">🔤 Sửa cách đọc</button>
+        <button class="ptab-btn" type="button" data-ptab-go="vc-manage">🎙️ Chọn giọng</button>
+        <button class="ptab-btn" type="button" data-ptab-go="vc-design">🪄 Phối giọng</button>
         <button class="ptab-btn" type="button" data-ptab-go="vc-out">🔌 Đưa tiếng lên live</button>
       </div>
 
       <div class="ptab on" data-ptab="vc-rep">
         <div class="vc-grid">
           <div class="card" id="cardRep">
-            <h2>🔤 Thêm từ thay thế</h2>
-            <p class="hint">Từ sẽ được thay trước khi đọc thành tiếng, áp dụng cho trả lời bình luận, đọc tay và kịch bản. Dùng để sửa chữ giọng đọc đọc sai hoặc né từ dễ bị sàn hạn chế. Chỉ thay nguyên từ, không phân biệt hoa thường; chữ hiện trên màn hình/phụ đề giữ nguyên.</p>
+            <h2>🔤 Đọc chữ này thành chữ kia</h2>
+            <p class="hint">Giọng đọc sai một chữ, hoặc có từ dễ bị sàn bắt lỗi? Ghi vào đây cách đọc thay thế. Chỉ phần âm thanh bị đổi, chữ trên màn hình và phụ đề vẫn như cũ. App đổi cả từ (không đổi một phần từ), không phân biệt hoa thường.</p>
             <div class="vc-form">
               <label>Từ gốc<input id="repFrom" placeholder="vd: ship cod"></label>
               <label>Thay bằng<input id="repTo" placeholder="vd: giao hàng thu tiền (để trống = bỏ từ)"></label>
@@ -681,7 +661,7 @@
             <p class="hint" id="repPreview"></p>
           </div>
           <div class="card">
-            <div class="vc-head"><h2>Danh sách từ thay thế</h2><span class="hint" id="repCount">0 mục</span></div>
+            <div class="vc-head"><h2>Các cách đọc đã sửa</h2><span class="hint" id="repCount">0 mục</span></div>
             <div class="vt">
               <div class="vt-row vt-th rep-cols"><span>Từ gốc</span><span>Thay bằng</span><span>Ghi chú</span><span>Trạng thái</span><span></span></div>
               <div id="repList"></div>
@@ -743,7 +723,7 @@
 
       <div class="ptab" data-ptab="vc-design">
         <div class="card" id="cardDesign">
-          <h2>🪄 Thiết kế giọng</h2>
+          <h2>🪄 Phối giọng</h2>
           <p class="hint">Chọn đặc điểm rồi bấm «Nghe thử». Ưng thì đặt tên và lưu, sau đó bấm «Giọng chính» hoặc «Người phụ» để dùng. Giọng thiết kế dựa trên giọng Edge (đổi giọng gốc, cao độ, tốc độ) nên cần mạng và chỉ nên dùng thử; giọng nhân bản/offline giữ nguyên giọng thật.</p>
           <div class="vd-row"><span>Giới tính</span><div class="vd-chips" data-vd-k="gender"></div></div>
           <div class="vd-row"><span>Độ tuổi</span><div class="vd-chips" data-vd-k="age"></div></div>
@@ -758,7 +738,7 @@
           </div>
         </div>
         <div class="card">
-          <div class="vc-head"><h2>Giọng vừa thiết kế</h2><span class="hint" id="vdCount">0 giọng</span></div>
+          <div class="vc-head"><h2>Giọng đã phối</h2><span class="hint" id="vdCount">0 giọng</span></div>
           <div class="vt">
             <div class="vt-row vt-th vd-cols"><span>Giọng</span><span>Đặc điểm</span><span>Giọng gốc</span><span>Cao độ</span><span>Tốc độ</span><span></span></div>
             <div id="vdList"></div>
@@ -793,19 +773,19 @@
       </div>
     </section>
     <section class="page" id="page-program">
-      <header class="page-head"><h1>Kịch bản &amp; Audio</h1><button class="btn primary save-btn">Lưu</button></header>
+      <header class="page-head"><div class="head-title"><h1>Kịch bản đọc</h1><p class="head-sub">Soạn trước lời dẫn cho từng sản phẩm và đọc sẵn thành audio</p></div><button class="btn primary save-btn">Lưu</button></header>
       <div class="ptabs">
-        <button class="ptab-btn on" type="button" data-ptab-go="pg-auto">⚡ Audio tự động</button>
-        <button class="ptab-btn" type="button" data-ptab-go="pg-manual">✍️ Kịch bản thủ công</button>
-        <button class="ptab-btn" type="button" data-ptab-go="pg-played">📁 Kho đã đọc <span class="pill-n" id="pgPlayedN">0</span></button>
-        <button class="ptab-btn" type="button" data-ptab-go="pg-lib">🗂 Kho theo sản phẩm</button>
+        <button class="ptab-btn on" type="button" data-ptab-go="pg-auto">⚡ AI viết &amp; đọc</button>
+        <button class="ptab-btn" type="button" data-ptab-go="pg-manual">✍️ Tự viết / tải file</button>
+        <button class="ptab-btn" type="button" data-ptab-go="pg-played">✅ Đã phát <span class="pill-n" id="pgPlayedN">0</span></button>
+        <button class="ptab-btn" type="button" data-ptab-go="pg-lib">🗂 Theo sản phẩm</button>
       </div>
 
       <div class="ptab on" data-ptab="pg-auto">
         <div class="pg-grid">
           <div class="card">
-            <h2>🎬 Tạo kịch bản + audio</h2>
-            <p class="hint">Chọn sản phẩm, số phút mỗi sản phẩm, giọng đọc → AI viết kịch bản rồi đọc thành audio, xếp vào Hàng đợi. Lên live, app phát đúng audio của sản phẩm đang ghim.</p>
+            <h2>⚡ Cho AI viết kịch bản &amp; đọc sẵn</h2>
+            <p class="hint">Chọn hàng cần nói, mỗi món nói bao lâu và giọng nào. AI soạn lời dẫn, đọc thành audio rồi xếp vào danh sách chờ; lúc live, món nào đang ghim thì phát audio của món đó.</p>
             <div class="label-row"><span class="mini-h">Sản phẩm</span><label class="inline hint" style="gap:6px"><input type="checkbox" id="pgAll"> chọn tất cả</label></div>
             <div class="pg-prods" id="pgProds"></div>
             <div class="pg-nums">
@@ -823,7 +803,7 @@
             <div class="pg-voice">
               <label>Giọng người dẫn<select data-key="voice" id="pgVoice"></select></label>
               <label id="pgVoice2Row">Giọng người phụ live<select data-key="voice2" id="voice2Select"></select></label>
-              <span class="hint">Giọng và tốc độ dùng chung với mục Giọng nói. Đổi giọng thì audio cũ (giọng khác) không phát nữa.</span>
+              <span class="hint">Giọng và tốc độ lấy theo trang Giọng đọc. Đổi sang giọng khác thì audio đã đọc bằng giọng cũ sẽ không phát.</span>
             </div>
             <div class="inline" style="gap:8px;margin-top:12px;flex-wrap:wrap">
               <button class="btn primary" id="pgGo" type="button">✨ Tạo kịch bản + audio</button>
@@ -833,7 +813,7 @@
             <div class="pg-log" id="pgLog"><div class="empty">Chưa có tác vụ tạo kịch bản.</div></div>
           </div>
           <div class="card">
-            <div class="sub-head"><h2>🔊 Hàng đợi audio</h2>
+            <div class="sub-head"><h2>⏳ Chờ phát</h2>
               <span class="inline" style="gap:6px;flex-wrap:wrap">
                 <button class="btn sm" type="button" data-ptab-go="pg-played">✅ Đã đọc (<span id="pgPlayedN2">0</span>)</button>
                 <button class="btn sm" id="pgMore" type="button" title="Tạo thêm cho các sản phẩm đang chọn">➕ Sinh thêm</button>
@@ -852,7 +832,7 @@
             <p class="hint">Tự gõ lời muốn đọc — <b>không gọi AI</b>. Mỗi dòng một câu. Audio vào chung Hàng đợi, phát khi sản phẩm đã chọn đang ghim.</p>
             <label class="mini-h">Sản phẩm<select id="pgManProd"></select></label>
             <label class="mini-h">Nội dung sẽ đọc<textarea id="pgManText" rows="8" placeholder="Dạ em xin phép tư vấn thêm về sản phẩm..."></textarea></label>
-            <p class="hint">🎙️ Đọc bằng giọng và tốc độ đang chọn ở tab Audio tự động.</p>
+            <p class="hint">🎙️ Dùng giọng và tốc độ đang chọn ở tab AI viết &amp; đọc.</p>
             <button class="btn primary wide" id="pgManGo" type="button">🔊 Tạo audio và xếp hàng</button>
           </div>
           <div class="card">
@@ -866,10 +846,10 @@
 
       <div class="ptab" data-ptab="pg-played">
         <div class="card">
-          <div class="sub-head"><h2>✅ Đã đọc xong</h2>
+          <div class="sub-head"><h2>✅ Đã phát</h2>
             <span class="inline" style="gap:8px;align-items:center"><span class="hint" id="pgPlayedSum"></span>
               <button class="btn sm danger" id="pgClearPlayed" type="button">Xóa hết mục đã đọc</button></span></div>
-          <p class="hint">Đoạn đọc xong chuyển vào đây, <b>không bị xóa</b>. Khi hàng đợi hết mà đoạn mới chưa kịp tạo, app tự đọc lại đoạn ở đây (đoạn đọc lâu nhất trước) thay vì im lặng. Bấm <b>Thêm lại vào hàng đợi</b> để phát lại sớm.</p>
+          <p class="hint">Phát xong đoạn nào thì đoạn đó nằm ở đây, <b>vẫn giữ nguyên</b>. Danh sách chờ trống mà chưa có đoạn mới, app lấy đoạn cũ nhất ở đây ra phát để buổi live không bị im. Muốn phát lại sớm thì bấm <b>Thêm lại vào hàng đợi</b>.</p>
           <div class="pg-list" id="pgPlayed"></div>
         </div>
       </div>
@@ -886,13 +866,12 @@
       </div>
     </section>
     <section class="page" id="page-avatar">
-      <header class="page-head"><h1>Avatar &amp; Studio</h1><button class="btn primary save-btn">Lưu</button></header>
-      <p class="hint">Tạo và quản lý avatar, đưa avatar lên live, xem trước và xuất video nhép môi.</p>
+      <header class="page-head"><div class="head-title"><h1>Người dẫn ảo</h1><p class="head-sub">Thêm người dẫn, đưa lên live, nói thử và xuất video</p></div><button class="btn primary save-btn">Lưu</button></header>
       <div class="ptabs">
-        <button class="ptab-btn on" type="button" data-ptab-go="av-lib">🧑 Avatar</button>
-        <button class="ptab-btn" type="button" data-ptab-go="av-conn">🔌 Kết nối</button>
-        <button class="ptab-btn" type="button" data-ptab-go="av-prev">👁 Preview Studio</button>
-        <button class="ptab-btn" type="button" data-ptab-go="av-lips">🎬 Lipsync Studio</button>
+        <button class="ptab-btn on" type="button" data-ptab-go="av-lib">🧑 Thư viện</button>
+        <button class="ptab-btn" type="button" data-ptab-go="av-conn">📡 Đưa lên live</button>
+        <button class="ptab-btn" type="button" data-ptab-go="av-prev">👁 Xem trước &amp; nói thử</button>
+        <button class="ptab-btn" type="button" data-ptab-go="av-lips">🎬 Xuất video nhép miệng</button>
         <div class="ptabs-right">
           <span class="av-pill" id="avPill">● Avatar chưa chạy</span>
           <label class="av-bar-l">Độ nét miệng
@@ -907,18 +886,18 @@
       <!-- ===== TAB AVATAR ===== -->
       <div class="ptab on" data-ptab="av-lib">
         <div class="card av-mode" id="cardAvMode">
-          <div class="av-mode-ic">AI</div>
+          <div class="av-mode-ic">🧑‍💼</div>
           <div class="av-mode-main">
-            <div class="av-mode-k">CHẾ ĐỘ VẬN HÀNH</div>
+            <div class="av-mode-k">Hôm nay ai dẫn live?</div>
             <div class="av-mode-opts">
-              <button type="button" class="av-mode-opt" data-av-mode="real"><b>Avatar người thật</b><span>AI vẽ khẩu hình theo giọng, phát qua camera ảo</span></button>
-              <button type="button" class="av-mode-opt" data-av-mode="2d"><b>Avatar 2D</b><span>Nhân vật ảnh mấp máy miệng trên overlay, không cần card đồ họa</span></button>
+              <button type="button" class="av-mode-opt" data-av-mode="real"><b>Người thật từ video</b><span>Dựng từ video quay sẵn, miệng khớp theo lời đọc; phát qua camera ảo, cần card NVIDIA</span></button>
+              <button type="button" class="av-mode-opt" data-av-mode="2d"><b>Nhân vật hoạt hình</b><span>Hai ảnh tĩnh thay nhau theo tiếng nói, hiện qua link overlay — máy nào cũng chạy được</span></button>
             </div>
             <input type="checkbox" data-key="avatar_real_enabled" id="avRealOn" hidden>
           </div>
           <div class="av-mode-r">
             <span class="hint" id="avUsing">Chưa chọn avatar</span>
-            <button class="btn primary" id="avUseSel" type="button" disabled>Dùng avatar đã chọn</button>
+            <button class="btn primary" id="avUseSel" type="button" disabled>Chọn người này dẫn live</button>
           </div>
         </div>
 
@@ -953,7 +932,7 @@
               <p class="hint">Train nhẹ (LoRA) bằng video của avatar đang dùng, khoảng 12–15 phút trên card của máy. Cần dừng avatar trước.</p>
               <button class="btn" id="atTrain" type="button">🎓 Train trên máy này</button>
               <h3 class="sub-h">☁️ Train trên máy thuê GPU</h3>
-              <p class="hint">Train kỹ 1–3 phút video <b>có tiếng</b> trên máy thuê GPU (≥ 24GB, khoảng 1–3 giờ). App đóng gói sẵn: tải gói lên máy thuê, chạy 1 lệnh, tải file <code>best_unet.pth</code> về rồi chọn ở ô "Mô hình đã train riêng" (tab Preview Studio).</p>
+              <p class="hint">Train kỹ 1–3 phút video <b>có tiếng</b> trên máy thuê GPU (≥ 24GB, khoảng 1–3 giờ). App đóng gói sẵn: tải gói lên máy thuê, chạy 1 lệnh, tải file <code>best_unet.pth</code> về rồi chọn ở ô "Mô hình đã train riêng" (tab Xem trước &amp; nói thử).</p>
               <div id="tpBox">
                 <label class="av-l">Tên gói<input id="tpName" placeholder="vd: chi_lan"></label>
                 <div class="inline" style="margin-top:8px">
@@ -1000,7 +979,7 @@
 
         <div class="card">
           <h2>Cách đưa avatar lên live</h2>
-          <p class="hint">Chọn <b>một</b> trong hai cách cho mỗi buổi live, không thêm cả hai vào cùng một cảnh. Tiếng nói luôn đi qua thiết bị phát ở trang Giọng nói (VB-Cable).</p>
+          <p class="hint">Chọn <b>một</b> trong hai cách cho mỗi buổi live, không thêm cả hai vào cùng một cảnh. Tiếng luôn đi qua thiết bị phát chọn ở trang Giọng đọc (VB-Cable).</p>
           <div class="av-ways">
             <div class="av-way">
               <b>📷 Camera ảo — avatar hiện như webcam</b>
@@ -1029,7 +1008,7 @@
 
         <div class="card">
           <h2>🕒 Đồng hồ trên live</h2>
-          <p class="hint">Ngày giờ thật (có giây) hiện trên buổi live, cho người xem thấy đây là live thật chứ không phải video phát lại. Một nguồn trình duyệt <b>riêng</b>, nền trong suốt — tự kéo tới vị trí và cỡ phù hợp. Đổi kiểu ở đây là đồng hồ trên live tự đổi theo, không cần dán lại link.</p>
+          <p class="hint">Hiện ngày giờ chạy từng giây trên hình, để người xem biết đây là phát trực tiếp. Thêm như một nguồn trình duyệt <b>riêng</b> (nền trong suốt) rồi đặt vị trí, cỡ tùy ý. Đổi kiểu ở đây thì đồng hồ trên live đổi theo luôn, không phải dán lại link.</p>
           <label class="switch-row"><input type="checkbox" data-key="clock_enabled"> Hiện đồng hồ trên live</label>
           <div class="av-clock-row">
             <div class="av-clock-prev" id="avClockPrev"></div>
@@ -1117,7 +1096,7 @@
       <div class="ptab" data-ptab="av-lips">
         <div class="av-grid">
           <div class="card">
-            <h2>🎬 Lipsync Studio — xuất video avatar</h2>
+            <h2>🎬 Xuất video người dẫn nói theo file tiếng</h2>
             <p class="hint">Chọn avatar và file âm thanh, app cho avatar nhép môi theo âm thanh rồi xuất file .mp4 (đăng video ngắn, quảng cáo).</p>
             <label class="av-l">1. Chọn avatar<select id="lsAvatar"></select></label>
             <div class="av-l">2. Chọn file âm thanh (.mp3, .wav, .m4a, .flac, .ogg)</div>
@@ -1140,27 +1119,27 @@
     </section>
     <section class="page" id="page-ai">
       <header class="page-head">
-        <div class="head-title"><h1>Cấu hình AI</h1><p class="head-sub">Tầng AI, khóa API &amp; model cho từng việc</p></div>
+        <div class="head-title"><h1>Nguồn AI</h1><p class="head-sub">Dùng AI của hãng nào, theo thứ tự nào, và cách bot trả lời</p></div>
         <button class="btn primary save-btn">Lưu</button>
       </header>
 
       <div class="ptabs">
-        <button class="ptab-btn on" type="button" data-ptab-go="ai-tier">🧱 Tầng AI &amp; Model</button>
+        <button class="ptab-btn on" type="button" data-ptab-go="ai-tier">🧭 Thứ tự AI</button>
         <button class="ptab-btn" type="button" data-ptab-go="ai-keys">🔑 Khóa API</button>
         <button class="ptab-btn" type="button" data-ptab-go="ai-reply">💬 Cách trả lời</button>
       </div>
 
       <div class="ptab on" data-ptab="ai-tier">
         <div class="card" id="cardTiers">
-          <div class="vc-head"><h2>🧱 Bật/tắt từng tầng AI</h2><span class="hint" id="tierOnCount"></span></div>
-          <p class="hint">Tích tầng nào thì dùng tầng đó, lần lượt từ trên xuống, cho cả trả lời bình luận lẫn viết kịch bản. Tầng chưa có khóa thì tự bỏ qua. Tầng lỗi (hết hạn mức, sai khóa, mất mạng...) chỉ bắt chờ một lần: sau đó được bỏ qua <input type="number" class="su-num" data-key="ai_tier_cooldown_min" min="1" max="120"> phút rồi tự thử lại. Đổi thứ tự bằng ▲▼.</p>
+          <div class="vc-head"><h2>🧭 Thứ tự gọi AI</h2><span class="hint" id="tierOnCount"></span></div>
+          <p class="hint">App gọi các nguồn được tích theo thứ tự từ trên xuống, cho cả việc đáp bình luận và viết kịch bản; nguồn chưa có khóa sẽ bị bỏ qua. Nguồn nào báo lỗi (hết lượt, khóa sai, rớt mạng…) thì app chuyển sang nguồn kế tiếp và tạm không gọi nguồn đó trong <input type="number" class="su-num" data-key="ai_tier_cooldown_min" min="1" max="120"> phút. Sắp xếp lại bằng ▲▼.</p>
           <div id="tierList" class="tier-list"></div>
           <div class="cm-row" style="margin-top:10px"><button class="btn sm ghost" id="tierRefresh" type="button">↻ Làm mới trạng thái</button><span class="hint" id="tierNow"></span></div>
         </div>
 
         <div class="card" id="cardTaskModel">
-          <h2>🎛 Model cho từng việc</h2>
-          <p class="hint">Để «Tự động» là đi theo thứ tự các tầng đã tích ở trên. Chọn một model cụ thể thì tầng của model đó được gọi trước; các tầng đã tích còn lại đỡ phía sau.</p>
+          <h2>🎯 Mỗi việc một model</h2>
+          <p class="hint">«Tự động» nghĩa là theo đúng thứ tự phía trên. Chọn hẳn một model thì nguồn có model đó được gọi đầu tiên, các nguồn khác vẫn làm dự phòng.</p>
           <div class="ai-2col">
             <label class="ai-l">💬 Trả lời bình luận
               <select data-key="ai_model_reply" class="task-model"></select>
@@ -1173,12 +1152,12 @@
         </div>
 
         <div class="card">
-          <h2>🧪 Kiểm tra phản hồi từng tầng AI</h2>
-          <p class="hint">Gửi thử một bình luận thẳng tới tầng được chọn để xem kết nối và thời gian trả lời thật, không đi qua các tầng dự phòng.</p>
+          <h2>🧪 Gửi thử một câu</h2>
+          <p class="hint">Hỏi riêng một nguồn để biết nó có chạy không và mất bao lâu mới trả lời. Lần thử này không chuyển sang nguồn dự phòng.</p>
           <div class="ai-test">
-            <label class="ai-l">Chọn tầng AI cần kiểm tra<select id="tierTestSel"></select></label>
-            <label class="ai-l">Nội dung câu hỏi thử<input id="tierQ" value="Shop ơi áo này giá bao nhiêu vậy?"></label>
-            <button class="btn" id="tierTestGo" type="button">🚀 Kiểm tra tầng này</button>
+            <label class="ai-l">Nguồn muốn thử<select id="tierTestSel"></select></label>
+            <label class="ai-l">Câu hỏi<input id="tierQ" value="Shop ơi áo này giá bao nhiêu vậy?"></label>
+            <button class="btn" id="tierTestGo" type="button">🚀 Gửi</button>
           </div>
           <p class="hint ai-res" id="tierTestRes"></p>
         </div>
@@ -1187,7 +1166,7 @@
       <div class="ptab" data-ptab="ai-keys">
         <div class="card">
           <div class="vc-head"><h2>🔑 Khóa API của từng hãng</h2><span class="hint" id="keyReadyCount"></span></div>
-          <p class="hint">Khóa chỉ lưu trên máy này. Hãng nào có khóa thì tầng của hãng đó mới chạy. Bấm <b>Kiểm tra</b> để gửi thử một câu bằng đúng hãng đó.</p>
+          <p class="hint">Khóa chỉ lưu trên máy này. Có khóa của hãng nào thì nguồn đó mới chạy được. Bấm <b>Kiểm tra</b> để gửi thử một câu bằng đúng hãng đó.</p>
           <div class="key-grid">
             <div class="key-card" data-prov="builtin">
               <div class="key-h"><b>✨ AI có sẵn của Livestream AI</b><span class="key-st"></span></div>
@@ -1270,22 +1249,21 @@
             <label>Câu chào khách quen<input data-key="welcome_back_template"></label>
             <label>Từ cấm (cách nhau dấu phẩy)<input data-key="blocked_words" placeholder="VD: lừa đảo, spam"></label>
           </div>
-          <p class="hint">Luật nội dung, bảng từ cấm chi tiết ở trang <a href="#" data-goto="policy">Quy định</a>. Câu trả lời có sẵn (Q&amp;A, từ khóa) ở trang <a href="#" data-goto="rules">Bình luận</a>.</p>
+          <p class="hint">Từ cấm chi tiết: trang <a href="#" data-goto="policy">Luật nội dung</a>. Câu trả lời soạn sẵn: trang <a href="#" data-goto="rules">Hỏi đáp</a>.</p>
         </div>
       </div>
     </section>
     <section class="page" id="page-policy">
-      <header class="page-head"><h1>Quy định</h1><button class="btn primary save-btn">Lưu</button></header>
-      <p class="hint">Luật nội dung của sàn, từ cấm và cách AI tránh từ nhạy cảm.</p>
+      <header class="page-head"><div class="head-title"><h1>Luật nội dung</h1><p class="head-sub">Giới hạn những gì AI được nói, và cách xử lý từng từ nhạy cảm</p></div><button class="btn primary save-btn">Lưu</button></header>
     </section>
     <section class="page" id="page-license">
-      <header class="page-head"><h1>Bản quyền</h1><button class="btn primary save-btn">Lưu</button></header>
+      <header class="page-head"><div class="head-title"><h1>Giấy phép</h1><p class="head-sub">Kích hoạt key và xem thời hạn sử dụng</p></div><button class="btn primary save-btn">Lưu</button></header>
     </section>
     <section class="page" id="page-settings">
-      <header class="page-head"><h1>Cài đặt</h1><button class="btn primary save-btn">Lưu</button></header>
+      <header class="page-head"><div class="head-title"><h1>Cài đặt</h1><p class="head-sub">Cập nhật, âm thanh, hàng đợi và các tùy chọn khác</p></div><button class="btn primary save-btn">Lưu</button></header>
 
       <div class="card">
-        <h2>Bản quyền</h2>
+        <h2>Giấy phép</h2>
         <div class="lic-status" id="licStatus"></div>
         <div class="lock-row"><span>Mã máy</span>
           <div class="machine"><code class="machineCode"></code><button class="btn sm copyMachine" type="button">Copy</button></div></div>

@@ -78,11 +78,11 @@ PAGE_JS = r"""
   L.teach = () => new Promise((resolve) => {
     const bar = document.createElement('div');
     bar.style.cssText = 'position:fixed;z-index:2147483647;top:0;left:0;right:0;padding:12px;font:600 16px sans-serif;' +
-      'background:#ff2d6f;color:#fff;text-align:center;box-shadow:0 2px 12px #0006';
+      'background:#6c5cff;color:#fff;text-align:center;box-shadow:0 2px 12px #0006';
     bar.textContent = 'Livestream AI: bấm vào TÊN người bình luận (Esc để hủy)';
     document.documentElement.appendChild(bar);
     let step = 0, nameEl = null, hovered = null;
-    const over = (e) => { if (hovered) hovered.style.outline = ''; hovered = e.target; if (hovered !== bar) hovered.style.outline = '2px solid #25f4ee'; };
+    const over = (e) => { if (hovered) hovered.style.outline = ''; hovered = e.target; if (hovered !== bar) hovered.style.outline = '2px solid #fbbf24'; };
     const done = (val) => {
       document.removeEventListener('click', click, true);
       document.removeEventListener('mouseover', over, true);
@@ -113,7 +113,7 @@ PAGE_JS = r"""
   L.teachPin = () => new Promise((resolve) => {
     const bar = document.createElement('div');
     bar.style.cssText = 'position:fixed;z-index:2147483647;top:0;left:0;right:0;padding:12px;font:600 16px sans-serif;' +
-      'background:#7b2dff;color:#fff;text-align:center;box-shadow:0 2px 12px #0006';
+      'background:#3b82f6;color:#fff;text-align:center;box-shadow:0 2px 12px #0006';
     bar.textContent = 'Livestream AI: bấm vào nút GHIM của một sản phẩm bất kỳ (Esc để hủy)';
     document.documentElement.appendChild(bar);
     let hovered = null;
