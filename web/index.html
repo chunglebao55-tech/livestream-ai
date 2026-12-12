@@ -62,79 +62,95 @@
       <div class="hw-text"><b id="hwTitle"></b> — <span id="hwMsg"></span><div class="hw-spec" id="hwSpec"></div></div>
       <button class="btn ghost sm" id="hwClose" title="Ẩn">✕</button>
     </div>
+    <div class="top-pills" id="topPills">
+      <span class="tpill t-plat" id="tpPlat" data-goto="login">Kênh: —</span>
+      <span class="tpill" id="tpLic" data-goto="license">Bản quyền: —</span>
+      <span class="tpill" id="tpAvatar" data-goto="avatar"><i></i><b>Avatar —</b></span>
+      <span class="tpill" id="tpBot" data-goto="live"><i></i><b>Chưa bật bot</b></span>
+    </div>
     <!-- LIVE -->
     <section class="page active" id="page-live">
       <header class="page-head">
-        <div class="connect" data-plat="tiktok">
-          <span class="at">@</span>
-          <input id="username" placeholder="tên tài khoản TikTok đang live" autocomplete="off">
-          <button class="btn primary" id="btnConnect">Kết nối</button>
-          <button class="btn danger hidden" id="btnDisconnect">Ngắt</button>
-        </div>
-        <div class="connect" data-plat="shopee facebook">
-          <span class="hint" id="platConnectHint"></span>
-          <button class="btn primary" data-goto="sources" type="button">Kết nối →</button>
-        </div>
-        <div class="head-actions">
-          <label class="switch"><input type="checkbox" id="pauseAi"><span></span>Tạm dừng AI</label>
-          <button class="btn ghost" id="btnReport" title="Báo cáo buổi live">📊 Báo cáo</button>
-          <button class="btn ghost" id="btnSkip" title="Bỏ qua câu đang đọc">⏭ Bỏ qua</button>
-          <button class="btn ghost" id="btnClearQ">Xóa hàng đợi (<span id="qSize">0</span>)</button>
-        </div>
+        <div class="head-title"><h1>Bảng live</h1><p class="head-sub">Điều khiển phát live &amp; theo dõi realtime</p></div>
       </header>
 
-      <div class="source-chips" id="sourceChips">
-        <label class="plat-pick" title="Mỗi sàn giữ riêng sản phẩm, bộ sản phẩm, hỏi–đáp, câu chung, quy tắc và cách trả lời">Sàn đang live
-          <select data-key="live_platform" id="platPick"><option value="tiktok">TikTok</option><option value="shopee">Shopee</option><option value="facebook">Facebook</option></select></label>
-        <span class="chip" data-src="tiktok" data-plat="tiktok"><span class="dot"></span>TikTok</span>
-        <span class="chip" data-src="facebook" data-plat="facebook"><span class="dot"></span>Facebook Fanpage</span>
-        <span class="chip" data-src="web" data-plat="shopee facebook"><span class="dot"></span><span class="web-chip-label">Shopee</span></span>
-        <button class="btn ghost sm" data-goto="sources">Quản lý nguồn →</button>
-      </div>
-
-      <div class="autobar" id="autobar">
-        <button class="btn auto-btn" id="btnAuto">▶ Bật live tự động</button>
-        <div class="pin-card">
-          <button class="btn ghost sm" id="pinPrev" title="Sản phẩm trước">◀</button>
-          <div class="pin-info">
-            <div class="pin-label">Đang ghim <span id="pinPos"></span></div>
-            <div class="pin-name" id="pinName">Chưa có sản phẩm. Thêm ở mục Sản phẩm.</div>
-          </div>
-          <div class="pin-timer" id="pinTimer" title="Thời gian còn lại trước khi chuyển sản phẩm"></div>
-          <button class="btn ghost sm" id="pinNext" title="Sản phẩm tiếp theo">▶</button>
-        </div>
-      </div>
-
       <div class="captcha-banner hidden" id="captchaBanner"><b>⚠ Cần xác minh:</b> <span id="captchaText"></span> <button class="btn sm" id="captchaHide" type="button">Ẩn</button><button class="btn sm ghost" id="captchaNot" type="button">Không phải captcha</button></div>
-      <div class="studio-row" data-plat="tiktok"><button class="btn sm" id="studioOpen" type="button">🎥 Mở TikTok LIVE Studio</button>
-        <label class="inline" style="gap:6px"><input type="checkbox" data-key="studio_watch"> Theo dõi LIVE Studio: hiện xác minh thì kêu, đưa lên trên, báo điện thoại</label>
-        <span class="hint" id="studioState"></span></div>
+
+      <div class="kpis">
+        <div class="kpi"><div class="kpi-val c-cyan" id="stComments">0</div><div class="kpi-label">Bình luận nhận</div></div>
+        <div class="kpi"><div class="kpi-val c-pink" id="stReplies">0</div><div class="kpi-label">Đã trả lời</div></div>
+        <div class="kpi"><div class="kpi-val c-green" id="stPins">0</div><div class="kpi-label">Lượt ghim SP</div></div>
+        <div class="kpi" title="Thời lượng audio kịch bản mới đã tạo sẵn, chưa phát"><div class="kpi-val" id="stScript">—</div><div class="kpi-label">Audio còn trong hàng</div></div>
+      </div>
+
       <div class="ready-row">
-        <details class="panel ready-box" id="readyBox" open>
-          <summary class="panel-head"><span>🧭 Trước khi live</span><span class="ready-sum" id="readySum">đang kiểm tra...</span></summary>
+        <div class="card ready-box" id="readyBox">
+          <div class="vc-head"><h2>✅ Việc cần làm trước khi live</h2><span class="ready-sum" id="readySum">đang kiểm tra...</span></div>
           <ul class="ready-list" id="readyList"></ul>
-        </details>
-        <div class="panel pipe-box">
-          <div class="panel-head"><span>🔀 Bình luận gần nhất đi qua từng khâu</span><span class="ready-sum" id="pipeWait"></span></div>
-          <div class="pipe-view" id="pipeView"><div class="empty">Chưa có bình luận nào được xử lý. Gửi thử 1 bình luận ở khung bên dưới để xem từng khâu mất bao lâu.</div></div>
+        </div>
+        <div class="card pipe-box">
+          <div class="vc-head"><h2>🔀 Pipeline comment gần nhất</h2><span class="ready-sum" id="pipeWait"></span></div>
+          <div class="pipe-view" id="pipeView"><div class="empty">Chưa có bình luận nào được xử lý. Gửi thử 1 bình luận ở khung «Bình luận &amp; sự kiện» bên dưới để xem từng khâu mất bao lâu.</div></div>
         </div>
       </div>
 
-      <details class="panel svc-box" id="svcBox">
-        <summary class="panel-head"><span>🔌 Hệ thống &amp; dịch vụ</span><span class="ready-sum" id="svcSum"></span></summary>
+      <div class="card svc-box" id="svcBox">
+        <div class="vc-head"><h2>🔌 Hệ thống &amp; Kết nối dịch vụ</h2><span class="ready-sum" id="svcSum"></span></div>
         <div class="svc-grid" id="svcGrid"></div>
-      </details>
+        <p class="hint svc-foot">Chọn sàn và tài khoản ở <a href="#" data-goto="login">Đăng nhập</a>, cách lấy bình luận ở <a href="#" data-goto="sources">Setup Live</a>. Chưa có avatar? Vào <a href="#" data-goto="avatar">Avatar &amp; Studio</a>.</p>
+      </div>
 
-      <div class="stats">
+      <div class="card live-ctl">
+        <div class="vc-head"><h2>🎛 Điều khiển live</h2>
+          <div class="head-actions">
+            <label class="switch"><input type="checkbox" id="pauseAi"><span></span>Tạm dừng AI</label>
+            <button class="btn ghost sm" id="btnReport" title="Báo cáo buổi live">📊 Báo cáo</button>
+            <button class="btn ghost sm" id="btnSkip" title="Bỏ qua câu đang đọc">⏭ Bỏ qua</button>
+            <button class="btn ghost sm" id="btnClearQ">Xóa hàng đợi (<span id="qSize">0</span>)</button>
+          </div>
+        </div>
+        <div class="ctl-row">
+          <div class="source-chips" id="sourceChips">
+            <label class="plat-pick" title="Mỗi sàn giữ riêng sản phẩm, bộ sản phẩm, hỏi–đáp, câu chung, quy tắc và cách trả lời">Sàn đang live
+              <select data-key="live_platform" id="platPick"><option value="tiktok">TikTok</option><option value="shopee">Shopee</option><option value="facebook">Facebook</option></select></label>
+            <span class="chip" data-src="tiktok" data-plat="tiktok"><span class="dot"></span>TikTok</span>
+            <span class="chip" data-src="facebook" data-plat="facebook"><span class="dot"></span>Facebook Fanpage</span>
+            <span class="chip" data-src="web" data-plat="shopee facebook"><span class="dot"></span><span class="web-chip-label">Shopee</span></span>
+          </div>
+          <div class="connect" data-plat="tiktok">
+            <span class="at">@</span>
+            <input id="username" placeholder="tên tài khoản TikTok đang live" autocomplete="off">
+            <button class="btn primary" id="btnConnect">Kết nối</button>
+            <button class="btn danger hidden" id="btnDisconnect">Ngắt</button>
+          </div>
+          <div class="connect" data-plat="shopee facebook">
+            <span class="hint" id="platConnectHint"></span>
+            <button class="btn primary" data-goto="sources" type="button">Kết nối →</button>
+          </div>
+        </div>
+        <div class="autobar" id="autobar">
+          <button class="btn auto-btn" id="btnAuto">▶ Bật live tự động</button>
+          <div class="pin-card">
+            <button class="btn ghost sm" id="pinPrev" title="Sản phẩm trước">◀</button>
+            <div class="pin-info">
+              <div class="pin-label">Đang ghim <span id="pinPos"></span></div>
+              <div class="pin-name" id="pinName">Chưa có sản phẩm. Thêm ở mục Sản phẩm.</div>
+            </div>
+            <div class="pin-timer" id="pinTimer" title="Thời gian còn lại trước khi chuyển sản phẩm"></div>
+            <button class="btn ghost sm" id="pinNext" title="Sản phẩm tiếp theo">▶</button>
+          </div>
+        </div>
+        <div class="studio-row" data-plat="tiktok"><button class="btn sm" id="studioOpen" type="button">🎥 Mở TikTok LIVE Studio</button>
+          <label class="inline" style="gap:6px"><input type="checkbox" data-key="studio_watch"> Theo dõi LIVE Studio: hiện xác minh thì kêu, đưa lên trên, báo điện thoại</label>
+          <span class="hint" id="studioState"></span></div>
+      </div>
+
+      <div class="stats stats-mini">
         <div class="stat" data-plat="tiktok"><div class="stat-label">Người xem</div><div class="stat-val" id="stViewers">0</div></div>
-        <div class="stat"><div class="stat-label">Bình luận</div><div class="stat-val" id="stComments">0</div></div>
-        <div class="stat"><div class="stat-label">AI đã trả lời</div><div class="stat-val" id="stReplies">0</div></div>
         <div class="stat" data-plat="tiktok"><div class="stat-label">Lượt thích</div><div class="stat-val" id="stLikes">0</div></div>
         <div class="stat" data-plat="tiktok"><div class="stat-label">Quà</div><div class="stat-val" id="stGifts">0</div></div>
         <div class="stat" data-plat="tiktok"><div class="stat-label">Follow</div><div class="stat-val" id="stFollows">0</div></div>
         <div class="stat"><div class="stat-label">Chốt đơn</div><div class="stat-val" id="stOrders">0</div></div>
-        <div class="stat"><div class="stat-label">Lượt ghim SP</div><div class="stat-val" id="stPins">0</div></div>
-        <div class="stat" title="Nội dung kịch bản mới đã dựng sẵn, chưa phát"><div class="stat-label">Kịch bản sẵn</div><div class="stat-val" id="stScript">—</div></div>
       </div>
 
       <div class="soundboard">

@@ -61,6 +61,34 @@ function log(message, level = "info", time = now()) {
 function goPage(name) {
   $$(".nav-item").forEach((x) => x.classList.toggle("active", x.dataset.page === name));
   $$(".page").forEach((p) => p.classList.toggle("active", p.id === "page-" + name));
+  tpPlace();
+}
+// ---------- dải trạng thái đầu trang (hiện ở mọi trang) ----------
+function tpPlace() {
+  const head = $(".page.active .page-head"), box = $("#topPills");
+  if (!head || !box) return;
+  const save = head.querySelector(".save-btn");
+  if (box.parentElement !== head || box.nextElementSibling !== save) head.insertBefore(box, save || null);
+}
+const TP = { lic: null, items: {} };
+const PLAT_FULL = { tiktok: "TikTok Shop", shopee: "Shopee", facebook: "Facebook" };
+function tpVoiceName() {
+  const o = ($("#voiceSelect") || {}).selectedOptions;
+  const t = o && o[0] ? o[0].textContent : "";
+  return t.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, "").replace(/\(.*?\)/g, "").trim();
+}
+function tpRender() {
+  const set = (id, cls, txt) => { const el = $("#" + id); if (!el) return; el.className = "tpill " + cls; const b = el.querySelector("b"); if (b) b.textContent = txt; else el.textContent = txt; };
+  set("tpPlat", "t-plat", `Kênh: ${PLAT_FULL[(settings && settings.live_platform) || "tiktok"] || "—"}`);
+  const L = TP.lic;
+  if (L) set("tpLic", L.state === "locked" ? "t-bad" : (!L.forever && L.days_left <= 7) ? "t-warn" : "t-plain",
+    L.state === "locked" ? "Chưa kích hoạt" : L.state === "trial" ? `Dùng thử: ${L.days_left} ngày` : L.forever ? "Bản quyền: vĩnh viễn" : `Bản quyền: ${L.days_left} ngày`);
+  const av = TP.items.avatar, vn = tpVoiceName();
+  const real = settings && settings.avatar_real_enabled;
+  const avTxt = !real ? "Avatar 2D" : !av ? "Avatar —" : av.state === "ok" ? "Avatar OK" : av.state === "run" ? "Avatar đang bật" : av.state === "warn" ? "Avatar thiếu camera ảo" : "Avatar chưa chạy";
+  const avCls = !real ? "t-ok" : !av ? "t-plain" : av.state === "ok" ? "t-ok" : av.state === "run" || av.state === "warn" ? "t-warn" : "t-bad";
+  set("tpAvatar", avCls, avTxt + (vn ? ` · giọng ${vn}` : ""));
+  set("tpBot", autoOn ? "t-ok" : "t-off", autoOn ? "Bot đang chạy" : "Chưa bật bot");
 }
 $$(".nav-item").forEach((b) => b.addEventListener("click", () => goPage(b.dataset.page)));
 function goTarget(t) {
@@ -304,6 +332,7 @@ let pinState = null;
 let pinDeadline = 0;
 function setAuto(on) {
   autoOn = on;
+  tpRender();
   const b = $("#btnAuto");
   b.classList.toggle("on", on);
   b.textContent = on ? "■ Dừng live tự động" : "▶ Bật live tự động";
@@ -343,6 +372,7 @@ $("#btnAuto").addEventListener("click", async () => {
 
 // ---------- bản quyền ----------
 function renderLicense(st) {
+  TP.lic = st; setTimeout(tpRender, 0);
   $$(".machineCode").forEach((el) => (el.textContent = st.machine));
   $$(".contact").forEach((el) => (el.textContent = st.contact ? "Liên hệ người bán: " + st.contact : ""));
   const box = $("#licStatus");
@@ -438,6 +468,7 @@ function fillForm() {
   vdLabels();
   vmNowRender();
   avModeRender();
+  tpRender();
   banRender(settings.banned_terms || []);
   tierRender(settings.ai_tiers || []);
   $("#qaGeneral").value = qaText(settings.qa_general || []);
@@ -1205,39 +1236,37 @@ const RD_ACT = {
 let rdBusy = false, rdTimer = null, rdWasReady = null;
 function renderReady(r) {
   if (!r) return;
+  TP.items = Object.fromEntries((r.items || []).map((i) => [i.id, i]));
+  tpRender();
   const req = r.items.filter((i) => i.required);
   const bad = req.filter((i) => i.state !== "ok").length;
   const sum = $("#readySum");
   sum.textContent = r.ready ? `✓ Sẵn sàng live · ${r.done}/${r.total} mục xong` : `Còn ${bad} mục bắt buộc chưa xong · ${r.done}/${r.total}`;
   sum.className = "ready-sum" + (r.ready ? " ok" : "");
-  if (rdWasReady !== r.ready) {  // chỉ tự mở/gập khi trạng thái sẵn sàng đổi, không giành quyền người dùng
-    $("#readyBox").open = !r.ready;
-    rdWasReady = r.ready;
-  }
   $("#readyList").innerHTML = r.items.map((i, n) => `
     <li class="rd-${i.state}">
-      <span class="rd-ico">${i.state === "ok" ? "✓" : i.state === "run" ? RD_ICO.run : `<span class="rd-num">${n + 1}</span>`}</span>
+      <span class="rd-ico">${i.state === "ok" ? "✓" : i.state === "run" ? RD_ICO.run : i.state === "off" ? "–" : `<span class="rd-num">${n + 1}</span>`}</span>
       <div><div class="rd-label">${esc(i.label)}${i.required ? "" : '<span class="rd-opt">không bắt buộc</span>'}</div>
         <div class="rd-detail">${esc(i.detail)}</div></div>
       <div class="rd-acts">${i.action ? `<button class="btn sm ${i.id === "live" ? "primary" : ""}" data-rd-act="${i.action}" type="button">${esc(i.action_label)}</button>` : ""}${i.goto && i.state !== "ok" ? `<button class="btn ghost sm" data-goto="${i.goto}" type="button">Mở</button>` : ""}</div>
     </li>`).join("");
   if (r.last_pipe && !pipeShown) renderPipe(r.last_pipe);
   $("#stScript").textContent = r.script_sec == null ? "—" : r.script_sec >= 60 ? `${Math.floor(r.script_sec / 60)}′` : `${r.script_sec}″`;
+  $("#stScript").className = "kpi-val " + (r.script_sec == null ? "" : r.script_sec >= 600 ? "c-green" : r.script_sec >= 120 ? "c-warn" : "c-pink");
   renderServices(r.services || []);
 }
 let svcWasBad = null;
 function renderServices(list) {
   const bad = list.filter((x) => x.state === "bad").length, ok = list.filter((x) => x.state === "ok").length;
-  $("#svcSum").textContent = `${ok}/${list.length} đang chạy` + (bad ? ` · ${bad} lỗi` : "");
+  $("#svcSum").textContent = `Trạng thái các module · ${ok}/${list.length} đang chạy` + (bad ? ` · ${bad} lỗi` : "");
   $("#svcSum").className = "ready-sum" + (bad ? "" : " ok");
-  if (svcWasBad !== (bad > 0)) { $("#svcBox").open = bad > 0; svcWasBad = bad > 0; }
   $("#svcGrid").innerHTML = list.map((x) => `
     <div class="svc-row svc-${x.state}"><span class="svc-dot"></span><span>${esc(x.name)}</span><span class="svc-text">${esc(x.text)}</span></div>`).join("");
 }
 async function rdPoll() {
   clearTimeout(rdTimer);
   rdPoll.n = (rdPoll.n || 0) + 1;  // trang khác: vẫn cập nhật chấm trạng thái trên thanh bên, thưa hơn
-  if (!rdBusy && !document.hidden && ($("#page-live").classList.contains("active") || rdPoll.n % 4 === 1)) {
+  if (api && !rdBusy && !document.hidden && ($("#page-live").classList.contains("active") || rdPoll.n % 4 === 1 || !TP.items.avatar)) {
     rdBusy = true;
     try { renderReady(await api.readiness()); } catch (e) { /* bỏ qua */ }
     rdBusy = false;
@@ -1266,8 +1295,8 @@ function renderPipe(p) {
         <div class="ps-ms">${s.ms != null ? fmtMs(s.ms) : ST[s.state] || ""}</div>
         <div class="ps-note">${esc(s.note || (s.ms != null ? ST[s.state] : ""))}</div></div>`).join("")}</div>
     <div class="pipe-qa">
-      <div><span>${esc(p.time)} · ${esc(p.name)}</span>${esc(p.text)}</div>
-      <div><span>Trả lời</span>${p.reply ? esc(p.reply) : "—"}</div>
+      <div><span>Comment · ${esc(p.time)} · ${esc(p.name)}</span>${esc(p.text) || "—"}</div>
+      <div><span>Reply</span>${p.reply ? esc(p.reply) : "—"}</div>
     </div>`;
   $("#pipeWait").textContent = p.first_sound_ms != null ? `khách chờ ${fmtMs(p.first_sound_ms)} tới khi nghe trả lời` : "";
 }
@@ -2256,7 +2285,7 @@ document.addEventListener("click", async (e) => {
 // thư viện
 const avName = (p) => ((avLib.find((a) => a.path === p) || {}).name || (p ? p.split(/[\\/]/).pop() : ""));
 async function avLoad() {
-  try { avLib = await api.avatar_library(true); } catch (e) { return; }
+  try { const x = await api.avatar_library(true); avLib = Array.isArray(x) ? x : []; } catch (e) { return; }
   if (!avLib.some((a) => a.path === avSel)) avSel = (avLib.find((a) => a.main) || {}).path || "";
   avRenderAll();
 }
@@ -2400,7 +2429,7 @@ $("#lsPick").addEventListener("click", async () => {
 });
 async function lsLoad() {
   let list = [];
-  try { list = await api.avatar_exports(); } catch (e) { return; }
+  try { const x = await api.avatar_exports(); list = Array.isArray(x) ? x : []; } catch (e) { return; }
   $("#lsClear").disabled = !list.length;
   $("#lsList").innerHTML = list.length ? list.map((v) => `
     <div class="vc-item ls-item">
@@ -2428,6 +2457,8 @@ $("#lsReload").addEventListener("click", lsLoad);
 // mở trang thì nạp thư viện / video đã xuất
 $$(".nav-item").forEach((b) => b.addEventListener("click", () => { if (b.dataset.page === "avatar") { avLoad(); lsLoad(); arPoll(); avModeRender(); } }));
 setTimeout(() => { try { avModeRender(); avLoad(); lsLoad(); atPlace(); } catch (e) { /* chưa sẵn sàng */ } }, 900);
+setTimeout(() => { tpPlace(); tpRender(); }, 300);
+document.addEventListener("change", (e) => { if (e.target.matches("#voiceSelect,[data-key=live_platform],[data-key=avatar_real_enabled]")) setTimeout(tpRender, 50); });
 
 // ---------- TikTok LIVE Studio ----------
 async function studioRefresh() {
