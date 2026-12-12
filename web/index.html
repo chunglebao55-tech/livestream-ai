@@ -23,7 +23,7 @@
         <button class="nav-item" data-page="script"><span class="ico">🛍️</span><span class="nav-txt">Sản phẩm</span><span class="nav-dot" data-dot="products"></span></button>
         <button class="nav-item" data-page="voice"><span class="ico">🎙️</span><span class="nav-txt">Giọng nói</span><span class="nav-dot" data-dot="voice"></span></button>
         <button class="nav-item" data-page="program"><span class="ico">🎬</span><span class="nav-txt">Kịch bản &amp; Audio</span><span class="nav-dot" data-dot="program"></span></button>
-        <button class="nav-item" data-page="avatar"><span class="ico">🧑‍🎤</span><span class="nav-txt">Avatar &amp; Overlay</span><span class="nav-dot" data-dot="avatar"></span></button>
+        <button class="nav-item" data-page="avatar"><span class="ico">🧑‍🎤</span><span class="nav-txt">Avatar &amp; Studio</span><span class="nav-dot" data-dot="avatar"></span></button>
       </div>
       <div class="nav-group">
         <div class="nav-title">2 · Phát live</div>
@@ -684,8 +684,257 @@
       </div>
     </section>
     <section class="page" id="page-avatar">
-      <header class="page-head"><h1>Avatar &amp; Overlay</h1><button class="btn primary save-btn">Lưu</button></header>
-      <p class="hint">Avatar người thật, nhiều video xoay vòng, chỉnh cằm và các lớp hiển thị trên live.</p>
+      <header class="page-head"><h1>Avatar &amp; Studio</h1><button class="btn primary save-btn">Lưu</button></header>
+      <p class="hint">Tạo và quản lý avatar, đưa avatar lên live, xem trước và xuất video nhép môi.</p>
+      <div class="ptabs">
+        <button class="ptab-btn on" type="button" data-ptab-go="av-lib">🧑 Avatar</button>
+        <button class="ptab-btn" type="button" data-ptab-go="av-conn">🔌 Kết nối</button>
+        <button class="ptab-btn" type="button" data-ptab-go="av-prev">👁 Preview Studio</button>
+        <button class="ptab-btn" type="button" data-ptab-go="av-lips">🎬 Lipsync Studio</button>
+        <div class="ptabs-right">
+          <span class="av-pill" id="avPill">● Avatar chưa chạy</span>
+          <label class="av-bar-l">Độ nét miệng
+            <select data-key="avatar_sharp">
+              <option value="1">Nét nhất</option>
+              <option value="0.5">Vừa</option>
+              <option value="0">Tắt (nhanh nhất)</option>
+            </select></label>
+        </div>
+      </div>
+
+      <!-- ===== TAB AVATAR ===== -->
+      <div class="ptab on" data-ptab="av-lib">
+        <div class="card av-mode" id="cardAvMode">
+          <div class="av-mode-ic">AI</div>
+          <div class="av-mode-main">
+            <div class="av-mode-k">CHẾ ĐỘ VẬN HÀNH</div>
+            <div class="av-mode-opts">
+              <button type="button" class="av-mode-opt" data-av-mode="real"><b>Avatar người thật</b><span>AI vẽ khẩu hình theo giọng, phát qua camera ảo</span></button>
+              <button type="button" class="av-mode-opt" data-av-mode="2d"><b>Avatar 2D</b><span>Nhân vật ảnh mấp máy miệng trên overlay, không cần card đồ họa</span></button>
+            </div>
+            <input type="checkbox" data-key="avatar_real_enabled" id="avRealOn" hidden>
+          </div>
+          <div class="av-mode-r">
+            <span class="hint" id="avUsing">Chưa chọn avatar</span>
+            <button class="btn primary" id="avUseSel" type="button" disabled>Dùng avatar đã chọn</button>
+          </div>
+        </div>
+
+        <div class="av-grid">
+          <div class="card stabs-box">
+            <div class="stabs">
+              <button type="button" class="stab-btn on" data-stab-go="av-new">＋ Thêm avatar</button>
+              <button type="button" class="stab-btn" data-stab-go="av-train">✨ Train riêng (nâng cao)</button>
+            </div>
+            <div class="stab on" data-stab="av-new">
+              <label class="av-l">Tên avatar<input id="avName" placeholder="vd: Chị Lan áo trắng"></label>
+              <p class="hint">Để trống thì lấy tên file. Chọn nhiều video cùng lúc thì mỗi video thành một avatar.</p>
+              <div class="av-l">Video người dẫn</div>
+              <button class="vc-drop" id="avPickNew" type="button"><span class="vc-drop-ic">⬆</span><b>Bấm để chọn video (1 hoặc nhiều)</b><span>MP4 · MOV · MKV · AVI — 1–3 phút, nhìn thẳng, có lúc ngậm miệng</span></button>
+              <p class="hint" id="avPicked">Chưa chọn video.</p>
+              <label class="switch-row"><input type="checkbox" id="avAgree"> Tôi xác nhận đây là video của tôi hoặc của người đã đồng ý cho làm avatar.</label>
+              <button class="btn primary wide" id="avCreate" type="button">＋ Thêm vào thư viện avatar</button>
+              <p class="hint">Thêm xong: bấm <b>⚙ Chuẩn bị</b> trên thẻ avatar (cần avatar đang chạy, làm một lần cho mỗi video, chạy card đồ họa vài phút — nên làm trước giờ live).</p>
+              <details class="guide">
+                <summary>Mẹo quay video để avatar giống thật</summary>
+                <ol>
+                  <li>Video 1080p, mặt rộng ≥ 300px, nhìn thẳng, ánh sáng đều.</li>
+                  <li>Nói tự nhiên có ngắt nghỉ và ngậm miệng giữa câu; không che miệng.</li>
+                  <li>Nền phông xanh hoặc nền gọn để dễ ghép cảnh.</li>
+                  <li>Chỉ dùng video của chính bạn hoặc người đã đồng ý.</li>
+                </ol>
+              </details>
+            </div>
+            <div class="stab" data-stab="av-train">
+              <p class="hint">Mô hình gốc dùng chung cho mọi khuôn mặt nên môi khép b/p/m chưa thật chuẩn. Train riêng cho đúng người dẫn để nhép giống hệt người thật.</p>
+              <h3 class="sub-h">🎓 Train trên máy này</h3>
+              <p class="hint">Train nhẹ (LoRA) bằng video của avatar đang dùng, khoảng 12–15 phút trên card của máy. Cần dừng avatar trước.</p>
+              <button class="btn" id="atTrain" type="button">🎓 Train trên máy này</button>
+              <h3 class="sub-h">☁️ Train trên máy thuê GPU</h3>
+              <p class="hint">Train kỹ 1–3 phút video <b>có tiếng</b> trên máy thuê GPU (≥ 24GB, khoảng 1–3 giờ). App đóng gói sẵn: tải gói lên máy thuê, chạy 1 lệnh, tải file <code>best_unet.pth</code> về rồi chọn ở ô "Mô hình đã train riêng" (tab Preview Studio).</p>
+              <div id="tpBox">
+                <label class="av-l">Tên gói<input id="tpName" placeholder="vd: chi_lan"></label>
+                <div class="inline" style="margin-top:8px">
+                  <button class="btn ghost" id="tpPick" type="button">📁 Chọn video quay mẫu (1 hoặc nhiều)</button>
+                  <button class="btn primary" id="tpMake" type="button">📦 Tạo gói train</button>
+                </div>
+                <p class="hint" id="tpList">Chưa chọn video.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="card stabs-box">
+            <div class="stabs">
+              <button type="button" class="stab-btn on" data-stab-go="av-made">🗂 Avatar đã tạo <span class="pill-n" id="avCount">0</span></button>
+              <button type="button" class="stab-btn" data-stab-go="av-tasks">📋 Danh sách việc</button>
+            </div>
+            <div class="stab on" data-stab="av-made">
+              <input id="avSearch" class="av-search" placeholder="🔍 Tìm avatar...">
+              <div class="av-cards" id="avGrid"></div>
+            </div>
+            <div class="stab" data-stab="av-tasks">
+              <div class="av-task" id="avTaskSvc"></div>
+              <div class="at-slot" data-slot="av-tasks"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== TAB KẾT NỐI ===== -->
+      <div class="ptab" data-ptab="av-conn">
+        <div class="card">
+          <h2>Avatar dùng cho live</h2>
+          <div class="av-pick-row">
+            <img id="avMainThumb" class="av-mini" alt="">
+            <select id="avMainSel"></select>
+          </div>
+          <p class="hint" id="avMainInfo"></p>
+          <div class="form-grid" style="margin-top:6px">
+            <label>Đa dạng avatar — đổi avatar trong buổi live<select data-key="avatar_rotate"><option value="off">Tắt (một avatar suốt buổi)</option><option value="time">Đổi theo thời gian</option><option value="product">Mỗi sản phẩm một avatar (theo thứ tự)</option></select></label>
+            <label>Đổi sau mỗi (phút)<input type="number" min="1" max="240" data-key="avatar_rotate_min"></label>
+          </div>
+          <p class="hint">Xoay vòng giữa các avatar trong thư viện mà không tắt camera ảo. Avatar nào chưa chuẩn bị sẽ phải chuẩn bị lúc đổi (chậm), nên chuẩn bị hết trước giờ live.</p>
+        </div>
+
+        <div class="card">
+          <h2>Cách đưa avatar lên live</h2>
+          <p class="hint">Chọn <b>một</b> trong hai cách cho mỗi buổi live, không thêm cả hai vào cùng một cảnh. Tiếng nói luôn đi qua thiết bị phát ở trang Giọng nói (VB-Cable).</p>
+          <div class="av-ways">
+            <div class="av-way">
+              <b>📷 Camera ảo — avatar hiện như webcam</b>
+              <p class="hint">Trong TikTok LIVE Studio / OBS chọn camera <b>OBS Virtual Camera</b>. Giữ nguyên giỏ hàng, hiệu ứng của sàn. Cần cài OBS Studio.</p>
+              <span class="av-way-st" id="avVcamSt">● Avatar chưa chạy</span>
+            </div>
+            <div class="av-way">
+              <b>🌐 Link trình duyệt (Browser source)</b>
+              <p class="hint">Thêm nguồn Browser / Link trong OBS hoặc TikTok LIVE Studio, dán link dưới đây. Dùng khi máy không mở được camera ảo.</p>
+              <div class="inline"><input id="avLiveLink" readonly placeholder="Bật overlay để có link"><button class="btn sm" data-copy-in="avLiveLink" type="button">Sao chép link</button></div>
+            </div>
+          </div>
+          <p class="hint"><a href="#" data-goto="voice#cardOutput">→ Cài thiết bị phát tiếng (VB-Cable)</a></p>
+        </div>
+
+        <div class="card">
+          <h2>🎞 Lớp video sản phẩm</h2>
+          <p class="hint">Một nguồn trình duyệt <b>riêng</b> đặt trên cùng: bình thường trong suốt, tới lượt sản phẩm nào có video thì phủ kín khung hình lên avatar. Tiếng vẫn là giọng avatar đang đọc. Chọn video trong từng sản phẩm (trang Sản phẩm).</p>
+          <label class="switch-row"><input type="checkbox" data-key="product_video_enabled"> Chiếu video sản phẩm che avatar</label>
+          <div class="inline" style="margin-top:8px"><input id="avVideoLink" readonly placeholder="Bật overlay để có link" style="flex:1"><button class="btn sm" data-copy-in="avVideoLink" type="button">Sao chép link</button></div>
+          <details class="guide"><summary>Hướng dẫn nhanh</summary><ol>
+            <li>OBS / TikTok LIVE Studio: thêm nguồn Browser, dán link trên, cỡ 1080×1920 (live dọc).</li>
+            <li>Đặt nguồn này <b>trên cùng</b> (trên avatar) để video phủ lên avatar khi tới lượt.</li>
+          </ol></details>
+        </div>
+
+        <div class="card">
+          <h2>🕒 Đồng hồ trên live</h2>
+          <p class="hint">Ngày giờ thật (có giây) hiện trên buổi live, cho người xem thấy đây là live thật chứ không phải video phát lại. Một nguồn trình duyệt <b>riêng</b>, nền trong suốt — tự kéo tới vị trí và cỡ phù hợp. Đổi kiểu ở đây là đồng hồ trên live tự đổi theo, không cần dán lại link.</p>
+          <label class="switch-row"><input type="checkbox" data-key="clock_enabled"> Hiện đồng hồ trên live</label>
+          <div class="av-clock-row">
+            <div class="av-clock-prev" id="avClockPrev"></div>
+            <div class="av-clock-set">
+              <div class="form-grid">
+                <label>Kiểu<select data-key="clock_style"><option value="classic">Cổ điển (nền đen)</option><option value="neon">Neon</option><option value="minimal">Tối giản (không nền)</option></select></label>
+                <label>Cỡ<select data-key="clock_size"><option value="s">Nhỏ</option><option value="m">Vừa</option><option value="l">Lớn</option></select></label>
+                <label>Căn<select data-key="clock_align"><option value="left">Trái</option><option value="center">Giữa</option><option value="right">Phải</option></select></label>
+              </div>
+              <div class="inline" style="margin-top:8px"><input id="avClockLink" readonly placeholder="Bật overlay để có link" style="flex:1"><button class="btn sm" data-copy-in="avClockLink" type="button">Sao chép link</button></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Overlay hiển thị trên live (OBS / TikTok LIVE Studio)</h2>
+          <p class="hint">Hiện thẻ sản phẩm đang ghim, phụ đề câu AI trả lời, thông báo quà / follow / chốt đơn ngay trên hình live. Nền trong suốt.</p>
+          <div class="form-grid">
+            <label class="switch-row"><input type="checkbox" data-key="overlay_enabled"> Bật overlay</label>
+            <label>Cổng (port)<input type="number" data-key="overlay_port" min="1024" max="65000"></label>
+          </div>
+          <div class="overlay-links" id="overlayLinks"></div>
+          <h3 class="sub-h">🧑‍🎤 Avatar 2D (chế độ Avatar 2D)</h3>
+          <p class="hint">Nhân vật mấp máy miệng theo giọng AI (link "Avatar" ở trên). Để trống ảnh = dùng nhân vật mặc định. Dùng ảnh PNG nền trong suốt: 1 ảnh ngậm miệng + 1 ảnh há miệng.</p>
+          <div class="form-grid">
+            <label>Ảnh ngậm miệng<span class="inline"><input data-key="avatar_idle" placeholder="trống = nhân vật mặc định"><button class="btn sm pickAv" data-target="avatar_idle" type="button">🖼</button></span></label>
+            <label>Ảnh há miệng (không bắt buộc)<span class="inline"><input data-key="avatar_talk"><button class="btn sm pickAv" data-target="avatar_talk" type="button">🖼</button></span></label>
+            <label>Độ nhún khi nói (<span id="bounceVal">60</span>)<input type="range" data-key="avatar_bounce" min="0" max="100" step="10"></label>
+          </div>
+          <div class="inline" style="margin-top:10px"><button class="btn" id="overlayTest" type="button">✨ Gửi thử lên overlay</button></div>
+          <details class="guide">
+            <summary>Cách thêm vào phần mềm live</summary>
+            <ol>
+              <li><b>OBS</b>: Sources → + → <b>Browser</b> → dán link → Width 1080, Height 1920 (live dọc) hoặc 1920×1080. Tick "Refresh browser when scene becomes active".</li>
+              <li>Muốn đặt từng phần ở chỗ riêng: thêm nhiều Browser source, mỗi cái dùng một link (Sản phẩm / Phụ đề / Thông báo) rồi kéo thả vị trí.</li>
+              <li data-plat="tiktok"><b>TikTok LIVE Studio</b>: thêm nguồn dạng <b>Link / Trang web</b> nếu bản của bạn có; nếu không, live qua OBS (OBS → Start Virtual Camera, rồi chọn camera "OBS Virtual Camera" trong TikTok LIVE Studio).</li>
+              <li>Chỉnh cỡ chữ: thêm <code>&amp;scale=1.5</code> vào cuối link. Ẩn câu kịch bản tự đọc khỏi phụ đề: thêm <code>&amp;script=0</code>.</li>
+            </ol>
+          </details>
+        </div>
+      </div>
+
+      <!-- ===== TAB PREVIEW STUDIO ===== -->
+      <div class="ptab" data-ptab="av-prev">
+        <div class="av-grid av-grid-prev">
+          <div class="card" id="cardAvatarReal">
+            <div class="vc-head"><h2>👁 Xem trước avatar</h2><span class="hint" id="avPrevName"></span></div>
+            <div class="av-stage">
+              <img id="arPreview" alt="Xem trước avatar" style="display:none">
+              <div class="av-stage-empty" id="avStageEmpty">Avatar chưa chạy.<br>Bấm ▶ Khởi động avatar để xem trước.</div>
+            </div>
+            <div class="inline" style="margin-top:10px">
+              <button class="btn primary" id="arStart" type="button">▶ Khởi động avatar</button>
+              <button class="btn ghost" id="arStop" type="button">■ Dừng</button>
+              <button class="btn ghost" id="arInstall" type="button">📦 Cài gói Avatar</button>
+            </div>
+            <p class="hint" id="arStatus">Chưa chạy.</p>
+            <p class="hint">Avatar người thật cần card NVIDIA ≥ 6GB, OBS Studio (camera ảo) và gói Avatar. Lúc không nói, avatar phát chính video gốc (chớp mắt, thở) nên không bị đứng hình.</p>
+          </div>
+          <div class="vc-col">
+            <div class="card">
+              <h2>🗣 Cho avatar nói thử</h2>
+              <textarea id="avSayText" rows="3" placeholder="Gõ câu để avatar đọc bằng giọng chính... (để trống = câu mẫu)"></textarea>
+              <button class="btn primary wide" id="avSay" type="button">🗣 Nói thử</button>
+              <p class="hint">Câu thử phát ra đúng đường live (camera ảo + VB-Cable) — đừng bấm khi đang live thật.</p>
+            </div>
+            <div class="card">
+              <h2>🎛 Tinh chỉnh</h2>
+              <label class="av-l">Chỉnh cằm (<span id="chinVal">0</span>) — áp ngay cho câu dựng mới
+                <input type="range" id="chinRange" min="-0.15" max="0.15" step="0.01"></label>
+              <p class="hint">Cằm AI vẽ bị ngắn/hụt so với cằm thật thì kéo sang phải (+), bị dài/xệ thì kéo sang trái (−). Câu đã dựng sẵn sẽ tự dựng lại theo cằm mới.</p>
+              <label class="av-l">Mô hình đã train riêng (không bắt buộc)<span class="inline"><input data-key="avatar_real_unet" placeholder="trống = mô hình gốc" style="flex:1"><button class="btn sm pickFile" data-target="avatar_real_unet" data-kind="model" type="button">📁</button></span></label>
+              <div class="inline" style="margin-top:10px;flex-wrap:wrap">
+                <button class="btn ghost" id="arPre" type="button" title="Dựng trước các câu kịch bản để phát ngay khi live">🎬 Dựng sẵn kịch bản</button>
+                <button class="btn ghost" id="atSelftest" type="button" title="Avatar đọc câu thử nhiều âm b/p/m rồi đo môi">🎯 Tự chấm khẩu hình</button>
+                <button class="btn ghost" id="atMeasure" type="button" title="Đo 30 giây lúc avatar đang chạy">📊 Đo độ mượt</button>
+              </div>
+              <div class="at-slot" data-slot="av-prev"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== TAB LIPSYNC STUDIO ===== -->
+      <div class="ptab" data-ptab="av-lips">
+        <div class="av-grid">
+          <div class="card">
+            <h2>🎬 Lipsync Studio — xuất video avatar</h2>
+            <p class="hint">Chọn avatar và file âm thanh, app cho avatar nhép môi theo âm thanh rồi xuất file .mp4 (đăng video ngắn, quảng cáo).</p>
+            <label class="av-l">1. Chọn avatar<select id="lsAvatar"></select></label>
+            <div class="av-l">2. Chọn file âm thanh (.mp3, .wav, .m4a, .flac, .ogg)</div>
+            <div class="inline"><button class="btn" id="lsPick" type="button">📁 Chọn file…</button><span class="hint" id="lsAudio">Chưa chọn file.</span></div>
+            <div class="av-l">3. Độ phân giải</div>
+            <p class="hint" style="margin-top:0">Giữ đúng độ phân giải của video avatar gốc (quay 1080p thì xuất 1080p).</p>
+            <button class="btn primary wide" id="atExport" type="button">▶ Xuất video</button>
+            <p class="hint">Cần dừng avatar trước (xuất video dùng card đồ họa). Card dựng khoảng 7–13 khung/giây: 1 phút âm thanh mất khoảng 2–4 phút.</p>
+            <div class="at-slot" data-slot="av-lips"></div>
+          </div>
+          <div class="card">
+            <div class="vc-head"><h2>📼 Video đã xuất gần đây</h2>
+              <span class="inline"><button class="btn sm danger-o" id="lsClear" type="button">🗑 Xóa tất cả</button><button class="btn sm ghost" id="lsReload" type="button" title="Tải lại">↻</button></span></div>
+            <div id="lsList" class="vc-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="atJob" class="at-job"><p class="hint" id="atStatus"></p><div id="atResult"></div></div>
     </section>
     <section class="page" id="page-ai">
       <header class="page-head"><h1>Cấu hình AI</h1><button class="btn primary save-btn">Lưu</button></header>
@@ -800,109 +1049,6 @@
           <label>Câu chào khách quen<input data-key="welcome_back_template"></label>
           <label>Từ cấm (cách nhau dấu phẩy)<input data-key="blocked_words" placeholder="VD: lừa đảo, spam"></label>
         </div>
-      </div>
-
-      <div class="card">
-        <h2>Overlay hiển thị trên live (OBS / TikTok LIVE Studio)</h2>
-        <p class="hint">Hiện thẻ sản phẩm đang ghim, phụ đề câu AI trả lời, thông báo quà / follow / chốt đơn ngay trên hình live. Nền trong suốt.</p>
-        <div class="form-grid">
-          <label class="switch-row"><input type="checkbox" data-key="overlay_enabled"> Bật overlay</label>
-          <label>Cổng (port)<input type="number" data-key="overlay_port" min="1024" max="65000"></label>
-        </div>
-        <div class="overlay-links" id="overlayLinks"></div>
-        <h2 style="margin-top:16px">🧑‍🎤 Avatar nói chuyện</h2>
-        <p class="hint">Nhân vật mấp máy miệng theo giọng AI (link "Avatar" ở trên). Để trống ảnh = dùng nhân vật mặc định. Dùng ảnh PNG nền trong suốt: 1 ảnh ngậm miệng + 1 ảnh há miệng.</p>
-        <div class="form-grid">
-          <label>Ảnh ngậm miệng<span class="inline"><input data-key="avatar_idle" placeholder="trống = nhân vật mặc định"><button class="btn sm pickAv" data-target="avatar_idle" type="button">🖼</button></span></label>
-          <label>Ảnh há miệng (không bắt buộc)<span class="inline"><input data-key="avatar_talk"><button class="btn sm pickAv" data-target="avatar_talk" type="button">🖼</button></span></label>
-          <label>Độ nhún khi nói (<span id="bounceVal">60</span>)<input type="range" data-key="avatar_bounce" min="0" max="100" step="10"></label>
-        </div>
-        <h2 style="margin-top:16px">🕒 Đồng hồ trên live</h2>
-        <p class="hint">Ngày giờ thật (có giây) để người xem thấy đang live thật. Đổi kiểu ở đây là đồng hồ trên live tự đổi theo, không cần dán lại link.</p>
-        <div class="form-grid">
-          <label class="switch-row"><input type="checkbox" data-key="clock_enabled"> Hiện đồng hồ</label>
-          <label>Kiểu<select data-key="clock_style"><option value="classic">Cổ điển (nền đen)</option><option value="neon">Neon</option><option value="minimal">Tối giản (không nền)</option></select></label>
-          <label>Cỡ<select data-key="clock_size"><option value="s">Nhỏ</option><option value="m">Vừa</option><option value="l">Lớn</option></select></label>
-          <label>Căn<select data-key="clock_align"><option value="left">Trái</option><option value="center">Giữa</option><option value="right">Phải</option></select></label>
-        </div>
-        <div class="inline" style="margin-top:10px"><button class="btn" id="overlayTest" type="button">✨ Gửi thử lên overlay</button></div>
-        <details class="guide">
-          <summary>Cách thêm vào phần mềm live</summary>
-          <ol>
-            <li><b>OBS</b>: Sources → + → <b>Browser</b> → dán link → Width 1080, Height 1920 (live dọc) hoặc 1920×1080. Tick "Refresh browser when scene becomes active".</li>
-            <li>Muốn đặt từng phần ở chỗ riêng: thêm nhiều Browser source, mỗi cái dùng một link (Sản phẩm / Phụ đề / Thông báo) rồi kéo thả vị trí.</li>
-            <li data-plat="tiktok"><b>TikTok LIVE Studio</b>: thêm nguồn dạng <b>Link / Trang web</b> nếu bản của bạn có; nếu không, live qua OBS (OBS → Start Virtual Camera, rồi chọn camera "OBS Virtual Camera" trong TikTok LIVE Studio).</li>
-            <li>Chỉnh cỡ chữ: thêm <code>&amp;scale=1.5</code> vào cuối link. Ẩn câu kịch bản tự đọc khỏi phụ đề: thêm <code>&amp;script=0</code>.</li>
-          </ol>
-        </details>
-      </div>
-
-      <div class="card" id="cardAvatarReal">
-        <h2>🧑 Avatar người thật (thử nghiệm)</h2>
-        <p class="hint">Dùng video thật của người dẫn; AI vẽ lại khẩu hình theo giọng đọc và phát ra camera ảo <b>OBS Virtual Camera</b> — trong TikTok LIVE Studio/OBS chọn camera này (giữ nguyên giỏ hàng, hiệu ứng của TikTok). Tiếng vẫn đi qua thiết bị phát ở trên (VB-Cable). Lúc không nói, avatar phát chính video gốc (chớp mắt, thở) nên không bị đứng hình. Cần card NVIDIA ≥ 6GB, OBS Studio và gói Avatar.</p>
-        <div class="form-grid">
-          <label class="switch-row"><input type="checkbox" data-key="avatar_real_enabled"> Dùng avatar người thật khi nói</label>
-          <label>Video mẫu của người dẫn<span class="inline"><input data-key="avatar_real_video" placeholder="1–3 phút, nhìn thẳng, có lúc ngậm miệng"><button class="btn sm pickFile" data-target="avatar_real_video" data-kind="video" type="button">📁</button></span></label>
-          <label>Độ nét miệng
-            <select data-key="avatar_sharp">
-              <option value="1">Nét nhất (khuyên dùng)</option>
-              <option value="0.5">Vừa (nhanh hơn chút)</option>
-              <option value="0">Tắt (nhanh nhất, miệng mềm hơn)</option>
-            </select></label>
-          <label>Mô hình đã train riêng (không bắt buộc)<span class="inline"><input data-key="avatar_real_unet" placeholder="trống = mô hình gốc"><button class="btn sm pickFile" data-target="avatar_real_unet" data-kind="model" type="button">📁</button></span></label>
-          <label class="full">Chỉnh cằm (<span id="chinVal">0</span>) — kéo khi đang live, áp ngay cho câu dựng mới
-            <input type="range" id="chinRange" min="-0.15" max="0.15" step="0.01">
-            <span class="hint">Cằm AI vẽ bị ngắn/hụt so với cằm thật thì kéo sang phải (+), bị dài/xệ thì kéo sang trái (−). Câu đã dựng sẵn sẽ tự dựng lại theo cằm mới.</span></label>
-        </div>
-        <h3 class="sub-h">🔁 Nhiều video avatar (đổi trang phục / góc quay)</h3>
-        <p class="hint">Thêm nhiều video <b>của cùng người dẫn</b> (đã đồng ý quay); app xoay vòng giữa các video mà không tắt camera ảo. Mỗi video mới cần <b>Chuẩn bị</b> một lần (chạy trên card đồ họa vài phút, nên làm trước khi live).</p>
-        <div id="avList" class="av-list"></div>
-        <div class="inline" style="gap:8px;margin-top:6px"><input id="avNew" placeholder="Đường dẫn video" style="flex:1"><button class="btn sm" id="avPick" type="button">📁</button><button class="btn sm" id="avAdd" type="button">+ Thêm</button></div>
-        <div class="form-grid" style="margin-top:8px">
-          <label>Xoay vòng<select data-key="avatar_rotate"><option value="off">Tắt</option><option value="time">Theo thời gian</option><option value="product">Mỗi sản phẩm một video (theo thứ tự)</option></select></label>
-          <label>Đổi sau mỗi (phút)<input type="number" min="1" max="240" data-key="avatar_rotate_min"></label>
-        </div>
-        <div class="inline" style="margin-top:10px">
-          <button class="btn primary" id="arStart" type="button">▶ Khởi động avatar</button>
-          <button class="btn ghost" id="arStop" type="button">■ Dừng</button>
-          <button class="btn ghost" id="arPre" type="button">🎬 Dựng sẵn kịch bản</button>
-          <button class="btn ghost" id="arInstall" type="button">📦 Cài gói Avatar</button>
-        </div>
-        <p class="hint" id="arStatus">Chưa chạy.</p>
-        <img id="arPreview" alt="Xem trước avatar" style="display:none;max-height:320px;border-radius:10px;margin-top:6px">
-        <h3 class="sub-h">🧰 Kiểm tra chất lượng</h3>
-        <p class="hint">Kiểm tra video mẫu có đủ chuẩn chưa (nét, mặt đủ to, nhìn thẳng, ánh sáng, có lúc ngậm miệng) và tự chấm khẩu hình: avatar đọc một câu thử nhiều âm b/p/m rồi app đo môi có khép đúng lúc, miệng mở theo nhịp tiếng hay không.</p>
-        <div class="inline">
-          <button class="btn ghost" id="atCheck" type="button">🔍 Kiểm tra video mẫu</button>
-          <button class="btn ghost" id="atSelftest" type="button">🎯 Tự chấm khẩu hình</button>
-          <button class="btn ghost" id="atExport" type="button" title="Chọn file âm thanh -> avatar nhép môi -> file video .mp4 (dùng đăng video ngắn). Cần dừng avatar trước.">🎬 Xuất video nhép môi</button>
-          <button class="btn ghost" id="atMeasure" type="button" title="Đo 30 giây lúc avatar đang chạy">📊 Đo độ mượt</button>
-          <button class="btn ghost" id="atTrain" type="button" title="Train nhẹ (LoRA) trên card của máy này, khoảng 12–15 phút. Cần dừng avatar trước.">🎓 Train trên máy này</button>
-        </div>
-        <p class="hint" id="atStatus"></p>
-        <div id="atResult"></div>
-        <details class="guide" id="tpBox">
-          <summary>🎓 Train riêng cho đúng người này (nhép giống hệt người thật)</summary>
-          <p class="hint">Mô hình gốc dùng chung cho mọi khuôn mặt nên môi khép b/p/m chưa thật chuẩn. Train riêng 1–3 phút video <b>có tiếng</b> của người dẫn trên máy thuê GPU (≥ 24GB, khoảng 1–3 giờ). App đóng gói sẵn mọi thứ: tải gói lên máy thuê, chạy 1 lệnh, tải file <code>best_unet.pth</code> về rồi chọn ở ô "Mô hình đã train riêng".</p>
-          <div class="form-grid">
-            <label>Tên avatar<input id="tpName" placeholder="vd: chi_lan"></label>
-          </div>
-          <div class="inline" style="margin-top:8px">
-            <button class="btn ghost" id="tpPick" type="button">📁 Chọn video quay mẫu (1 hoặc nhiều)</button>
-            <button class="btn primary" id="tpMake" type="button">📦 Tạo gói train</button>
-          </div>
-          <p class="hint" id="tpList">Chưa chọn video.</p>
-        </details>
-        <details class="guide">
-          <summary>Mẹo để avatar giống thật</summary>
-          <ol>
-            <li>Video mẫu 1080p, mặt rộng ≥ 300px, nhìn thẳng, ánh sáng đều, nói tự nhiên có ngắt nghỉ và ngậm miệng giữa câu.</li>
-            <li>Bấm <b>Dựng sẵn kịch bản</b> trước giờ live: các câu live tự động sẽ phát ngay, card chỉ phải dựng tức thời câu trả lời bình luận.</li>
-            <li>Câu trả lời bình luận chưa dựng sẵn sẽ trễ vài giây (avatar nói câu đệm, vẫn chớp mắt, thở trong lúc chờ).</li>
-            <li>Muốn giống hệt người thật: train riêng mô hình trên máy thuê GPU (avatar_lab/cloud) rồi chọn file <code>best_unet.pth</code> ở trên.</li>
-            <li>Chỉ dùng video của chính bạn hoặc người đã đồng ý.</li>
-          </ol>
-        </details>
       </div>
 
       <div class="card">

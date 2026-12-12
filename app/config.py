@@ -133,6 +133,7 @@ DEFAULT_SETTINGS: dict = {
     "program_segment_sec": 120,  # độ dài mỗi đoạn kịch bản (giây)
     "program_keep": 6,  # số đoạn giữ lại mỗi sản phẩm (dọn đoạn cũ để không đầy ổ cứng)
     "avatar_chin": 0.0,  # chỉnh cằm avatar (-0.15..0.15): + dài/hạ cằm, − ngắn/nâng cằm; áp ngay cho câu dựng mới
+    "avatar_meta": {},  # {đường dẫn video: {name, created}} — tên hiển thị trong thư viện avatar
     "avatar_videos": [],  # nhiều video của người dẫn (đổi trang phục/góc quay) để xoay vòng
     "avatar_rotate": "off",  # off | time | product — đổi video theo thời gian hoặc khi chuyển sản phẩm
     "avatar_rotate_min": 20,

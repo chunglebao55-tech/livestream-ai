@@ -4,7 +4,6 @@
   const byH2 = (p) => [...document.querySelectorAll(".card")].find((c) => ((c.querySelector("h2") || {}).textContent || "").trim().startsWith(p));
   const plan = {
     sources: [() => byH2("Live tự động"), "#cardProgram"],
-    avatar: ["#cardAvatarReal", () => byH2("Overlay hiển thị")],
     ai: ["#cardAI"],
     policy: ["#cardPolicy"],
     license: [() => byH2("Bản quyền")],
@@ -438,6 +437,7 @@ function fillForm() {
   vdRender();
   vdLabels();
   vmNowRender();
+  avModeRender();
   banRender(settings.banned_terms || []);
   tierRender(settings.ai_tiers || []);
   $("#qaGeneral").value = qaText(settings.qa_general || []);
@@ -478,6 +478,8 @@ async function save() {
 const OL_LABEL = { all: "Tất cả", product: "Sản phẩm", subtitle: "Phụ đề AI", alerts: "Thông báo", avatar: "Avatar", clock: "Đồng hồ", video: "Video sản phẩm (đặt trên avatar)", avatarlive: "Avatar người thật (thay camera ảo)" };
 function renderOverlay(info) {
   const box = $("#overlayLinks");
+  const u = (info && info.urls) || {};
+  for (const [id, k] of [["avLiveLink", "avatarlive"], ["avVideoLink", "video"], ["avClockLink", "clock"]]) { const el = document.getElementById(id); if (el) el.value = u[k] || ""; }
   if (!info.running) { box.innerHTML = `<span class="hint">Overlay đang tắt.</span>`; return; }
   box.innerHTML = Object.entries(info.urls).map(([k, u]) =>
     `<div class="ol-row"><span>${OL_LABEL[k]}</span><code>${esc(u)}</code><button class="btn sm" data-copy="${esc(u)}">Copy</button></div>`).join("");
@@ -1065,14 +1067,16 @@ $$(".pickFile").forEach((b) => b.addEventListener("click", async () => {
 function arRender(st) {
   const el = $("#arStatus"), img = $("#arPreview");
   if (!st) return;
+  arExtra(st);
   if (st.running) {
     const state = { idle: "đang nghỉ", speaking: "đang nói", rendering: "đang dựng" }[st.state] || st.state || "";
     const pk = st.picked ? ` · dùng đoạn đẹp nhất giây ${Math.round(st.picked.start)}–${Math.round(st.picked.end)} của video gốc` : "";
     el.textContent = `✅ Đang chạy (${state}) · dựng ${st.gen_fps ?? "?"} khung/giây · đã dựng sẵn ${st.cache_items ?? 0} câu · đã nói ${st.spoken ?? 0} · camera: ${st.vcam || "không mở được (cài OBS Studio)"}${pk}`;
-    if (img.style.display === "none") { img.src = st.preview; img.style.display = "block"; }
+    if (img.style.display === "none") { img.src = st.preview; img.style.display = "block"; $("#avStageEmpty").style.display = "none"; }
   } else {
     img.style.display = "none";
     img.src = "";
+    $("#avStageEmpty").style.display = "";
     el.textContent = st.want ? "⏳ Đang khởi động... (lần đầu với video mới mất vài phút)"
       : (st.problems && st.problems.length ? "⚠ " + st.problems.join(" ") : "Chưa chạy.");
   }
@@ -1091,7 +1095,7 @@ $("#arPre").addEventListener("click", async () => {
   const r = await api.avatar_real_prerender();
   toast(r && r.ok ? `Đang dựng sẵn ${r.count} câu kịch bản (chạy nền).` : (r && r.error) || "Lỗi");
 });
-setInterval(() => { if (api && $("#arStatus").offsetParent) arPoll(); }, 3000);
+setInterval(() => { if (api && $("#page-avatar").classList.contains("active")) arPoll(); }, 3000);
 // ---------- công cụ avatar: kiểm tra video, tự chấm khẩu hình, gói train ----------
 let atShown = 0, atTimer = null, tpVideos = [];
 function atCheckHtml(r) {
@@ -1137,6 +1141,7 @@ async function atPoll() {
   if (st.kind === "selftest") { $("#atStatus").textContent = "🎯 Chấm xong câu thử."; $("#atResult").innerHTML = atSelftestHtml(r); }
   if (st.kind === "pack") { $("#tpList").innerHTML = atPackHtml(r); }
   if (st.kind === "export") {
+    lsLoad();
     $("#atStatus").textContent = `🎬 Đã xuất video (${r.size_mb} MB).`;
     $("#atResult").innerHTML = `<button class="btn ghost sm" data-open="${esc(r.video)}">▶ Mở video</button> <button class="btn ghost sm" data-open="${esc(r.folder)}">📂 Mở thư mục</button>`;
   }
@@ -1154,13 +1159,6 @@ async function atPoll() {
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-open]");
   if (b && b.dataset.open) api.open_path(b.dataset.open);
-});
-$("#atCheck").addEventListener("click", async () => {
-  await save();
-  const r = await api.avatar_check_video("");
-  if (r && !r.ok) { toast(r.error); return; }
-  $("#atResult").innerHTML = "";
-  atPoll();
 });
 $("#atSelftest").addEventListener("click", async () => {
   const r = await api.avatar_selftest();
@@ -1945,8 +1943,10 @@ $("#platPick").addEventListener("change", async () => {
 });
 
 $("#atExport").addEventListener("click", async () => {
+  if (!lsAudioPath) return toast("Chọn file âm thanh trước.");
+  if (!$("#lsAvatar").value) return toast("Chưa có avatar — thêm ở tab Avatar.");
   await save();
-  const r = await api.avatar_export_video();
+  const r = await api.avatar_export_video(lsAudioPath, $("#lsAvatar").value);
   if (r && r.ok === false && r.error) { toast(r.error); return; }
   if (r && r.ok) { $("#atResult").innerHTML = ""; atPoll(); }
 });
@@ -2220,36 +2220,214 @@ vdChips();
   });
 })();
 
-// ---------- nhiều video avatar ----------
-function avVideos() { return settings.avatar_videos || []; }
-async function avSave(list) { settings = await api.save_settings({ avatar_videos: list }); avRender(); }
-function avRender() {
-  const cur = settings.avatar_real_video || "";
-  const list = avVideos();
-  $("#avList").innerHTML = list.length ? list.map((v, i) => `<div class="av-row" data-i="${i}">
-      <span class="av-name" title="${esc(v)}">${i + 1}. ${esc(v.split(/[\\/]/).pop())}${v === cur ? ' <span class="hint">(video chính)</span>' : ""}</span>
-      <span class="inline" style="gap:4px"><button class="btn sm ghost" data-av-prep type="button">⚙ Chuẩn bị</button><button class="btn sm" data-av-go type="button">▶ Đổi sang</button><button class="btn sm ghost" data-av-del type="button">🗑</button></span></div>`).join("")
-    : '<div class="empty">Chưa có — video chính ở trên vẫn được dùng.</div>';
+// ---------- Avatar & Studio: thư viện avatar, kết nối, preview, lipsync ----------
+let avLib = [], avSel = "", avPickedList = [], lsAudioPath = "";
+// tab con trong một thẻ (không đụng tab chính của trang)
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-stab-go]");
+  if (b) stabGo(b.dataset.stabGo);
+  if (e.target.closest("[data-ptab-go],[data-stab-go],.nav-item")) setTimeout(atPlace, 0);
+});
+function stabGo(name) {
+  const box = $(`[data-stab="${name}"]`);
+  const root = box && box.closest(".stabs-box");
+  if (!root) return;
+  root.querySelectorAll("[data-stab]").forEach((x) => x.classList.toggle("on", x.dataset.stab === name));
+  root.querySelectorAll("[data-stab-go]").forEach((x) => x.classList.toggle("on", x.dataset.stabGo === name));
+  setTimeout(atPlace, 0);
 }
-$("#avAdd").addEventListener("click", () => {
-  const v = $("#avNew").value.trim();
-  if (!v) return toast("Chọn hoặc dán đường dẫn video.");
-  const list = avVideos();
-  if (!list.length && settings.avatar_real_video && settings.avatar_real_video !== v) list.push(settings.avatar_real_video);
-  if (!list.includes(v)) list.push(v);
-  $("#avNew").value = "";
-  avSave(list);
+function atPlace() {  // khung tiến trình (kiểm tra video, chấm khẩu hình, xuất video...) đi theo tab đang mở
+  const slot = $$("#page-avatar .at-slot").find((x) => x.offsetParent !== null);
+  if (slot && $("#atJob").parentElement !== slot) slot.appendChild($("#atJob"));
+}
+// chế độ vận hành
+function avModeRender() {
+  const real = $("#avRealOn").checked;
+  $$("[data-av-mode]").forEach((b) => b.classList.toggle("on", (b.dataset.avMode === "real") === real));
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-av-mode]");
+  if (!b) return;
+  $$("[data-key=avatar_real_enabled]").forEach((x) => (x.checked = b.dataset.avMode === "real"));
+  avModeRender();
+  await save();
+  toast(b.dataset.avMode === "real" ? "Chế độ avatar người thật — bấm ▶ Khởi động avatar ở tab Preview Studio." : "Chế độ avatar 2D — thêm link «Avatar» của overlay vào phần mềm live.");
 });
-$("#avList").addEventListener("click", async (e) => {
-  const row = e.target.closest(".av-row");
-  if (!row) return;
-  const v = avVideos()[+row.dataset.i];
-  if (e.target.closest("[data-av-del]")) return avSave(avVideos().filter((_, i) => i !== +row.dataset.i));
-  if (e.target.closest("[data-av-prep]")) { const r = await api.avatar_prepare(v); return toast(r.ok ? "Đang chuẩn bị video (xem nhật ký)…" : r.error); }
-  if (e.target.closest("[data-av-go]")) { const r = await api.avatar_switch(v); return toast(r.ok ? "Đang đổi avatar (xong câu đang nói sẽ đổi)…" : (r.error || "Avatar chưa chạy")); }
+// thư viện
+const avName = (p) => ((avLib.find((a) => a.path === p) || {}).name || (p ? p.split(/[\\/]/).pop() : ""));
+async function avLoad() {
+  try { avLib = await api.avatar_library(true); } catch (e) { return; }
+  if (!avLib.some((a) => a.path === avSel)) avSel = (avLib.find((a) => a.main) || {}).path || "";
+  avRenderAll();
+}
+function avRenderAll() {
+  avGridRender();
+  const main = avLib.find((a) => a.main);
+  $("#avCount").textContent = avLib.length;
+  $("#avUsing").innerHTML = main ? `<span class="ok">Đang dùng:</span> <b>${esc(main.name)}</b> · ${avLib.length} avatar` : `${avLib.length} avatar · chưa chọn avatar dùng cho live`;
+  const sel = avLib.find((a) => a.path === avSel);
+  const btn = $("#avUseSel");
+  btn.disabled = !sel || sel.main || !sel.exists;
+  btn.textContent = sel && !sel.main ? `Dùng avatar ${sel.name}` : "Dùng avatar đã chọn";
+  const opts = avLib.filter((a) => a.exists).map((a) => `<option value="${esc(a.path)}">${esc(a.name)}${a.prepared ? "" : " (chưa chuẩn bị)"}</option>`).join("");
+  const ms = $("#avMainSel");
+  ms.innerHTML = opts || '<option value="">— chưa có avatar, thêm ở tab Avatar —</option>';
+  ms.value = main ? main.path : "";
+  $("#avMainThumb").src = (main && main.thumb) || "";
+  $("#avMainThumb").style.visibility = main && main.thumb ? "visible" : "hidden";
+  $("#avMainInfo").textContent = main ? `${main.prepared ? "✅ Đã chuẩn bị" : "⚠ Chưa chuẩn bị — bấm ⚙ Chuẩn bị trên thẻ avatar (tab Avatar) khi avatar đang chạy"} · ${main.size_mb} MB · ${main.path}` : "";
+  const ls = $("#lsAvatar"), lsv = ls.value;
+  ls.innerHTML = opts || '<option value="">— chưa có avatar —</option>';
+  ls.value = lsv && avLib.some((a) => a.path === lsv) ? lsv : (main ? main.path : (avLib[0] || {}).path || "");
+  $("#avPrevName").textContent = main ? `Avatar: ${main.name}` : "";
+}
+function avGridRender() {
+  const q = $("#avSearch").value.trim().toLowerCase();
+  const list = avLib.filter((a) => !q || a.name.toLowerCase().includes(q));
+  $("#avGrid").innerHTML = list.length ? list.map((a) => `
+    <div class="av-card ${a.path === avSel ? "sel" : ""} ${a.main ? "main" : ""} ${a.exists ? "" : "gone"}" data-avc="${esc(a.path)}" title="${esc(a.path)}">
+      <div class="av-thumb">${a.thumb ? `<img src="${a.thumb}" alt="">` : `<span>${a.exists ? "🎬" : "⚠"}</span>`}</div>
+      <b class="av-cn">${esc(a.name)}</b>
+      <div class="av-tags">${a.main ? '<span class="tagx ok">đang dùng</span>' : ""}${!a.exists ? '<span class="tagx no">mất file</span>' : a.prepared ? '<span class="tagx run">đã chuẩn bị</span>' : '<span class="tagx warn">chưa chuẩn bị</span>'}</div>
+      <div class="av-cact">
+        <button class="btn sm" data-avc-use type="button" title="Dùng cho live" ${a.exists && !a.main ? "" : "disabled"}>Dùng</button>
+        <button class="btn sm ghost" data-avc-prep type="button" title="Chuẩn bị (cần avatar đang chạy)" ${a.exists ? "" : "disabled"}>⚙</button>
+        <button class="btn sm ghost" data-avc-check type="button" title="Kiểm tra video" ${a.exists ? "" : "disabled"}>🔍</button>
+        <button class="btn sm ghost" data-avc-ren type="button" title="Đổi tên">✏</button>
+        <button class="btn sm danger-o" data-avc-del type="button" title="Bỏ khỏi thư viện">✕</button>
+      </div>
+    </div>`).join("") : `<p class="hint">${avLib.length ? "Không có avatar khớp." : "Chưa có avatar. Chọn video người dẫn ở khung bên trái rồi bấm «Thêm vào thư viện avatar»."}</p>`;
+}
+$("#avSearch").addEventListener("input", avGridRender);
+async function avUse(path) {
+  const r = await api.avatar_use(path);
+  if (!r.ok) return toast(r.error);
+  settings = r.settings;
+  avSel = path;
+  await avLoad();
+  toast(r.live ? `Đang đổi sang avatar ${avName(path)} (xong câu đang nói)…` : `Đã chọn avatar ${avName(path)} cho live.`);
+}
+$("#avGrid").addEventListener("click", async (e) => {
+  const card = e.target.closest("[data-avc]");
+  if (!card) return;
+  const p = card.dataset.avc;
+  if (e.target.closest("[data-avc-use]")) return avUse(p);
+  if (e.target.closest("[data-avc-prep]")) { const r = await api.avatar_prepare(p); return toast(r.ok ? "Đang chuẩn bị avatar (chạy card đồ họa vài phút, xem nhật ký)…" : r.error); }
+  if (e.target.closest("[data-avc-check]")) {
+    const r = await api.avatar_check_video(p);
+    if (r && !r.ok) return toast(r.error);
+    stabGo("av-tasks"); $("#atResult").innerHTML = ""; atShown = 0; atPoll(); return;
+  }
+  if (e.target.closest("[data-avc-ren]")) {
+    const n = prompt("Tên mới cho avatar:", avName(p));
+    if (n == null || !n.trim()) return;
+    const r = await api.avatar_rename(p, n.trim());
+    if (r.ok) { settings = r.settings; avLoad(); }
+    return;
+  }
+  if (e.target.closest("[data-avc-del]")) {
+    if (!confirm(`Bỏ avatar «${avName(p)}» khỏi thư viện? (file video không bị xóa)`)) return;
+    const r = await api.avatar_remove(p);
+    if (r.ok) { settings = r.settings; avLoad(); }
+    return;
+  }
+  avSel = p;
+  avRenderAll();
 });
-$("#avPick").addEventListener("click", async () => { const r = await api.pick_file("video"); if (r && r.value) $("#avNew").value = r.value; });
-setTimeout(() => { try { avRender(); } catch (e) { /* chưa sẵn sàng */ } }, 800);
+$("#avUseSel").addEventListener("click", () => avSel && avUse(avSel));
+$("#avMainSel").addEventListener("change", (e) => e.target.value && avUse(e.target.value));
+$("#avPickNew").addEventListener("click", async () => {
+  const r = await api.pick_files("video");
+  if (!r || !r.ok) return;
+  avPickedList = r.values;
+  $("#avPicked").textContent = `Đã chọn ${avPickedList.length} video: ` + avPickedList.map((v) => v.split(/[\\/]/).pop()).join(", ");
+});
+$("#avCreate").addEventListener("click", async () => {
+  if (!avPickedList.length) return toast("Chọn video người dẫn trước.");
+  const r = await api.avatar_add(avPickedList, $("#avName").value.trim(), $("#avAgree").checked);
+  if (!r.ok) return toast(r.error);
+  settings = r.settings;
+  const first = avPickedList[0];
+  avPickedList = []; $("#avName").value = ""; $("#avPicked").textContent = "Chưa chọn video.";
+  avSel = first;
+  await avLoad();
+  toast(`Đã thêm ${r.added} avatar — đang kiểm tra video…`);
+  const c = await api.avatar_check_video(first);
+  if (c && c.ok !== false) { stabGo("av-tasks"); $("#atResult").innerHTML = ""; atShown = 0; atPoll(); }
+});
+// trạng thái avatar ở thanh trên + tab Kết nối + danh sách việc
+function arExtra(st) {
+  const state = { idle: "đang nghỉ", speaking: "đang nói", rendering: "đang dựng" }[st.state] || "";
+  const pill = $("#avPill");
+  pill.className = "av-pill " + (st.running ? "on" : st.want ? "run" : "");
+  pill.textContent = st.running ? `● Avatar đang chạy${state ? " · " + state : ""}${st.gen_fps ? ` · ${st.gen_fps} khung/giây` : ""}` : st.want ? "● Avatar đang khởi động…" : "● Avatar chưa chạy";
+  const vc = $("#avVcamSt");
+  vc.className = "av-way-st " + (st.running && st.vcam ? "on" : "");
+  vc.textContent = st.running ? (st.vcam ? `● Đang phát qua camera ảo: ${st.vcam}` : "⚠ Chưa mở được camera ảo — cài OBS Studio") : "● Avatar chưa chạy";
+  $("#avTaskSvc").innerHTML = `<b>Dịch vụ avatar</b><div class="hint">${st.running ? `Đang chạy (${state || "sẵn sàng"}) · đã dựng sẵn ${st.cache_items ?? 0} câu · đã nói ${st.spoken ?? 0}` : st.want ? "Đang khởi động…" : (st.problems && st.problems.length ? "⚠ " + esc(st.problems.join(" ")) : "Chưa chạy.")}</div>`;
+}
+// đồng hồ xem trước (giống đồng hồ trên live)
+function avClockTick() {
+  const box = $("#avClockPrev");
+  if (!box || !box.offsetParent) return;
+  const n = new Date(), p = (x) => String(x).padStart(2, "0");
+  const st = $("[data-key=clock_style]").value || "classic", sz = $("[data-key=clock_size]").value || "m", al = $("[data-key=clock_align]").value || "left";
+  box.style.justifyContent = { left: "flex-start", center: "center", right: "flex-end" }[al];
+  box.innerHTML = `<div class="clk ${st} ${sz}"><span class="tm">${p(n.getHours())}:${p(n.getMinutes())}:${p(n.getSeconds())}</span><span class="dt">${["CN", "T2", "T3", "T4", "T5", "T6", "T7"][n.getDay()]}, ${p(n.getDate())}/${p(n.getMonth() + 1)}/${n.getFullYear()}</span></div>`;
+  box.classList.toggle("dim", !$("[data-key=clock_enabled]").checked);
+}
+setInterval(avClockTick, 1000);
+document.addEventListener("change", (e) => { if (e.target.matches("[data-key^=clock_]")) avClockTick(); });
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-copy-in]");
+  if (!b) return;
+  const v = ($("#" + b.dataset.copyIn) || {}).value;
+  if (!v) return toast("Bật overlay (tab Kết nối, mục Overlay) rồi bấm Lưu để có link.");
+  try { await navigator.clipboard.writeText(v); toast("Đã copy link"); } catch { toast(v); }
+});
+// preview: cho avatar nói thử
+$("#avSay").addEventListener("click", async () => {
+  await save();
+  api.test_voice($("#avSayText").value.trim());
+  toast("Đang đọc thử…");
+});
+// lipsync studio
+$("#lsPick").addEventListener("click", async () => {
+  const r = await api.pick_file("audio");
+  if (!r || !r.ok) return;
+  lsAudioPath = r.value;
+  $("#lsAudio").textContent = r.value.split(/[\\/]/).pop();
+});
+async function lsLoad() {
+  let list = [];
+  try { list = await api.avatar_exports(); } catch (e) { return; }
+  $("#lsClear").disabled = !list.length;
+  $("#lsList").innerHTML = list.length ? list.map((v) => `
+    <div class="vc-item ls-item">
+      <span class="vc-ic">🎞</span>
+      <div class="vc-info"><b>${esc(v.name)}</b><div class="hint">${v.size_mb} MB · ${esc(v.at)}</div></div>
+      <div class="vc-act">
+        <button class="btn sm" data-open="${esc(v.path)}" type="button">▶ Mở</button>
+        <button class="btn sm ghost" data-ls-folder="${esc(v.path)}" type="button" title="Mở thư mục">📂</button>
+        <button class="btn sm danger-o" data-ls-del="${esc(v.path)}" type="button">Xóa</button>
+      </div>
+    </div>`).join("") : `<p class="hint vt-empty">Chưa có video nào được xuất. Chọn avatar, file âm thanh rồi bấm «Xuất video».</p>`;
+}
+$("#lsList").addEventListener("click", async (e) => {
+  const f = e.target.closest("[data-ls-folder]"), d = e.target.closest("[data-ls-del]");
+  if (f) api.open_path(f.dataset.lsFolder.replace(/[\\/][^\\/]+$/, ""));
+  if (d) { if (!confirm("Xóa video này?")) return; await api.avatar_export_delete(d.dataset.lsDel, false); lsLoad(); }
+});
+$("#lsClear").addEventListener("click", async () => {
+  if (!confirm("Xóa tất cả video đã xuất?")) return;
+  const r = await api.avatar_export_delete("", true);
+  toast(`Đã xóa ${r.removed} video`);
+  lsLoad();
+});
+$("#lsReload").addEventListener("click", lsLoad);
+// mở trang thì nạp thư viện / video đã xuất
+$$(".nav-item").forEach((b) => b.addEventListener("click", () => { if (b.dataset.page === "avatar") { avLoad(); lsLoad(); arPoll(); avModeRender(); } }));
+setTimeout(() => { try { avModeRender(); avLoad(); lsLoad(); atPlace(); } catch (e) { /* chưa sẵn sàng */ } }, 900);
 
 // ---------- TikTok LIVE Studio ----------
 async function studioRefresh() {

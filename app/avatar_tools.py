@@ -159,7 +159,7 @@ class AvatarTools:
     # ---------- 3. train nhẹ ngay trên máy này (LoRA, card 6GB chạy được) ----------
     def train_local(self, video: str) -> dict:
         if not video or not Path(video).exists():
-            return {"ok": False, "error": "Chưa chọn video người thật ở trên."}
+            return {"ok": False, "error": "Chưa chọn avatar (video người thật)."}
         if self.avatar_real.running:
             return {"ok": False, "error": "Bấm ⏹ Dừng avatar trước (train cần card trống), train xong bật lại."}
         return self._start("train", self._train, video)
@@ -197,13 +197,13 @@ class AvatarTools:
                 "frames": res["frames_train"], "best_step": res["best_step"]}
 
     # ---------- 4. xuất video nhép môi từ file âm thanh bất kỳ ----------
-    def export_video(self, audio: str) -> dict:
+    def export_video(self, audio: str, video: str | None = None) -> dict:
         s = self.settings.all()
-        video = s.get("avatar_real_video") or ""
+        video = video or s.get("avatar_real_video") or ""
         if not audio or not Path(audio).exists():
             return {"ok": False, "error": "Chưa chọn file âm thanh."}
         if not video or not Path(video).exists():
-            return {"ok": False, "error": "Chưa chọn video người thật ở trên."}
+            return {"ok": False, "error": "Chưa chọn avatar (video người thật)."}
         if self.avatar_real.running:
             return {"ok": False, "error": "Bấm ⏹ Dừng avatar trước (xuất video cần card trống), xuất xong bật lại."}
         return self._start("export", self._export, audio, video, s.get("avatar_real_unet") or "")

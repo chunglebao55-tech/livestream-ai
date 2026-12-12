@@ -188,16 +188,16 @@ class Api:
                 cam = st.get("vcam")
                 add("avatar", "Avatar người thật", "ok" if cam else "warn",
                     f"Đang chạy · camera ảo: {cam}" if cam else "Đang chạy nhưng chưa mở được camera ảo (cài OBS Studio).",
-                    goto="settings#cardAvatarReal")
+                    goto="avatar#cardAvatarReal")
             elif st.get("want") or st.get("running"):
                 add("avatar", "Avatar người thật", "run", "Đang khởi động... (lần đầu với video/mô hình mới mất vài phút)")
             elif st.get("problems"):
-                add("avatar", "Avatar người thật", "bad", " ".join(st["problems"])[:200], goto="settings#cardAvatarReal")
+                add("avatar", "Avatar người thật", "bad", " ".join(st["problems"])[:200], goto="avatar#cardAvatarReal")
             else:
                 add("avatar", "Avatar người thật", "bad", "Chưa khởi động.", "avatar_start", "Khởi động avatar")
         else:
-            add("avatar", "Avatar", "ok", "Avatar 2D trên overlay (bật avatar người thật ở mục Avatar & Overlay nếu cần).",
-                goto="settings#cardAvatarReal", required=False)
+            add("avatar", "Avatar", "ok", "Avatar 2D trên overlay (đổi chế độ ở Avatar & Studio nếu cần).",
+                goto="avatar#cardAvMode", required=False)
 
         if s.get("program_enabled"):
             pst = e.program.status()
@@ -399,13 +399,92 @@ class Api:
     def avatar_train_local(self, path: str = ""):
         return self._engine.avatar_tools.train_local(path or self._settings.get("avatar_real_video") or "")
 
-    def avatar_export_video(self):
-        w = self._window_ref.get("w")
-        files = w.create_file_dialog(webview.FileDialog.OPEN, file_types=(
-            "Âm thanh (*.wav;*.mp3;*.m4a;*.flac;*.ogg)", "Tất cả (*.*)")) if w else None
-        if not files:
-            return {"ok": False}
-        return self._engine.avatar_tools.export_video(str(files[0]))
+    def avatar_export_video(self, audio: str = "", video: str = ""):
+        if not audio:
+            w = self._window_ref.get("w")
+            files = w.create_file_dialog(webview.FileDialog.OPEN, file_types=(
+                "Âm thanh (*.wav;*.mp3;*.m4a;*.flac;*.ogg)", "Tất cả (*.*)")) if w else None
+            if not files:
+                return {"ok": False}
+            audio = str(files[0])
+        return self._engine.avatar_tools.export_video(audio, video or None)
+
+    # ---------- thư viện avatar (trang Avatar & Studio) ----------
+    def avatar_library(self, thumbs: bool = True):
+        from app import avatar_lib
+        return avatar_lib.library(self._settings.all(), bool(thumbs))
+
+    def avatar_add(self, paths: list, name: str = "", agree: bool = False):
+        """Thêm video người dẫn vào thư viện (chưa chuẩn bị — bấm Chuẩn bị khi avatar đang chạy)."""
+        if not agree:
+            return {"ok": False, "error": "Cần tích xác nhận đây là video của bạn hoặc người đã đồng ý."}
+        paths = [str(p) for p in paths or [] if p and Path(p).exists()]
+        if not paths:
+            return {"ok": False, "error": "Chọn ít nhất một video."}
+        s = self._settings.all()
+        vids = list(s.get("avatar_videos") or [])
+        main = s.get("avatar_real_video") or ""
+        if main and main not in vids:
+            vids.insert(0, main)
+        meta = dict(s.get("avatar_meta") or {})
+        names = {(m or {}).get("name", "").lower() for m in meta.values()}
+        base = (name or "").strip()
+        for i, p in enumerate(paths):
+            if p not in vids:
+                vids.append(p)
+            nm = base if base and len(paths) == 1 else (f"{base} {i + 1}" if base else Path(p).stem)
+            k = 2
+            while nm.lower() in names and (meta.get(p) or {}).get("name") != nm:
+                nm, k = f"{base or Path(p).stem} ({k})", k + 1
+            names.add(nm.lower())
+            meta[p] = {"name": nm, "created": time.strftime("%d/%m/%Y %H:%M")}
+        upd = {"avatar_videos": vids, "avatar_meta": meta}
+        if not main:
+            upd["avatar_real_video"] = paths[0]
+        self._settings.update(upd)
+        return {"ok": True, "added": len(paths), "settings": self._settings.all()}
+
+    def avatar_rename(self, path: str, name: str):
+        name = (name or "").strip()
+        if not name:
+            return {"ok": False, "error": "Tên trống"}
+        meta = dict(self._settings.get("avatar_meta") or {})
+        meta[path] = {**(meta.get(path) or {}), "name": name[:60]}
+        self._settings.update({"avatar_meta": meta})
+        return {"ok": True, "settings": self._settings.all()}
+
+    def avatar_remove(self, path: str):
+        """Bỏ khỏi thư viện (không xóa file video)."""
+        s = self._settings.all()
+        vids = [v for v in s.get("avatar_videos") or [] if v != path]
+        meta = {k: v for k, v in (s.get("avatar_meta") or {}).items() if k != path}
+        upd = {"avatar_videos": vids, "avatar_meta": meta}
+        if s.get("avatar_real_video") == path:
+            upd["avatar_real_video"] = vids[0] if vids else ""
+        self._settings.update(upd)
+        return {"ok": True, "settings": self._settings.all()}
+
+    def avatar_use(self, path: str):
+        """Chọn avatar dùng cho live; avatar đang chạy thì đổi luôn (xong câu đang nói)."""
+        if not path or not Path(path).exists():
+            return {"ok": False, "error": "Không thấy file video."}
+        s = self._settings.all()
+        vids = list(s.get("avatar_videos") or [])
+        if path not in vids:
+            vids.append(path)
+        self._settings.update({"avatar_real_video": path, "avatar_videos": vids})
+        live = False
+        if self._engine.avatar_real.running:
+            live = "error" not in self._engine.avatar_real.switch(path)
+        return {"ok": True, "live": live, "settings": self._settings.all()}
+
+    def avatar_exports(self):
+        from app import avatar_lib
+        return avatar_lib.exports()
+
+    def avatar_export_delete(self, path: str = "", everything: bool = False):
+        from app import avatar_lib
+        return {"ok": True, "removed": avatar_lib.delete_export(path, bool(everything))}
 
     def avatar_measure(self, seconds: int = 30):
         """Đo độ mượt avatar: lấy tốc độ dựng thật trong N giây (chạy nền, hỏi bằng avatar_measure_result)."""
@@ -448,6 +527,7 @@ class Api:
         """Chọn video mẫu (kind=video), file mô hình đã train (kind=model) hoặc giọng mẫu (kind=voice)."""
         w = self._window_ref.get("w")
         types = {"video": ("Video (*.mp4;*.mov;*.mkv;*.avi)",), "model": ("Mô hình (*.pth)",),
+                 "audio": ("Âm thanh (*.wav;*.mp3;*.m4a;*.flac;*.ogg)", "Tất cả (*.*)"),
                  "voice": ("Âm thanh hoặc video (*.mp3;*.wav;*.m4a;*.aac;*.ogg;*.flac;*.mp4;*.mov;*.mkv;*.webm)",
                            "Tất cả (*.*)")}.get(kind, ("Tất cả (*.*)",))
         files = w.create_file_dialog(webview.FileDialog.OPEN, file_types=types) if w else None
