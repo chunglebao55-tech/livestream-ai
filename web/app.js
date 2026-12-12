@@ -272,6 +272,7 @@ window.onBackend = ({ type, data }) => {
       }
       const q = data.question ? `<div class="q">↪ ${esc(data.name)}: ${esc(data.question)}</div>` : "";
       pushFeed($("#replyFeed"), `<span class="t">${esc(data.time)}</span>${q}${esc(data.text)}`, "reply");
+      if (data.kind !== "script" && data.question) cmPush(data);
       break;
     }
     case "speaking": $("#speaking").classList.toggle("hidden", !data.on); break;
@@ -476,8 +477,9 @@ function fillForm() {
   suRender();
   banRender(settings.banned_terms || []);
   tierRender(settings.ai_tiers || []);
-  $("#qaGeneral").value = qaText(settings.qa_general || []);
-  $("#qaGenCount").textContent = `${(settings.qa_general || []).length} câu`;
+  qaGenRender(settings.qa_general || []);
+  cmPostRender();
+  pqaFill();
 }
 function readForm() {
   const out = {};
@@ -496,7 +498,7 @@ function readForm() {
   out.voice_designs = vdList;
   out.banned_terms = banRead();
   out.ai_tiers = tierRead();
-  out.qa_general = qaParse($("#qaGeneral").value);
+  out.qa_general = qaGenRead();
   out.general_lines = $("#generalLines").value.split("\n").map((s) => s.trim()).filter(Boolean);
   out.rules = [...$$("#ruleList .row")].map((r) => ({
     keywords: r.querySelector(".r-keys").value.trim(),
@@ -1673,11 +1675,49 @@ function qaParse(text) {
 }
 function qaText(list) { return (list || []).map((x) => `${x.q} | ${x.a}`).join("\n"); }
 
-$("#qaGeneral").addEventListener("input", (e) => { $("#qaGenCount").textContent = `${qaParse(e.target.value).length} câu`; });
+// bảng sửa từng dòng (Q&A chung và Q&A riêng sản phẩm)
+function qaRowsHtml(list, empty) {
+  return list.length ? list.map((x) => `
+    <div class="vt-row qa-cols qa-row">
+      <input class="qa-q" value="${esc(x.q)}" placeholder="Câu khách hỏi">
+      <textarea class="qa-a" rows="1" placeholder="Câu avatar trả lời">${esc(x.a)}</textarea>
+      <span><button class="btn sm danger-o" data-qa-del type="button">Xóa</button></span>
+    </div>`).join("") : `<p class="hint vt-empty">${empty}</p>`;
+}
+function qaRowsRead(box) {
+  return [...box.querySelectorAll(".qa-row")].map((r) => ({ q: r.querySelector(".qa-q").value.trim(), a: r.querySelector(".qa-a").value.trim() }))
+    .filter((x) => x.q && x.a);
+}
+function qaRowAdd(box, empty) {
+  box.querySelector(".vt-empty")?.remove();
+  box.insertAdjacentHTML("beforeend", qaRowsHtml([{ q: "", a: "" }], empty));
+  const r = box.lastElementChild;
+  r.querySelector(".qa-q").focus();
+  r.scrollIntoView({ block: "nearest" });
+}
+function qaMerge(cur, add) {  // câu hỏi trùng thì cập nhật câu trả lời, câu mới thêm vào cuối
+  const out = cur.slice();
+  add.forEach((x) => {
+    const i = out.findIndex((y) => y.q.trim().toLowerCase() === x.q.trim().toLowerCase());
+    if (i >= 0) out[i] = { ...out[i], a: x.a }; else out.push(x);
+  });
+  return out;
+}
+const QA_GEN_EMPTY = "Chưa có câu hỏi chung nào. Bấm «+ Thêm câu hỏi», «Chèn câu hỏi chung mẫu» hoặc nạp tệp.";
+function qaGenRender(list) {
+  $("#qaGenList").innerHTML = qaRowsHtml(list, QA_GEN_EMPTY);
+  qaGenCount();
+  $("#cmPlat").textContent = PLAT_FULL[settings.live_platform || "tiktok"] || settings.live_platform || "—";
+}
+function qaGenRead() { return qaRowsRead($("#qaGenList")); }
+function qaGenCount() { $("#qaGenCount").textContent = `${qaRowsRead($("#qaGenList")).length} câu`; }
+$("#qaGenList").addEventListener("input", qaGenCount);
+$("#qaGenAdd").addEventListener("click", () => qaRowAdd($("#qaGenList"), QA_GEN_EMPTY));
+$("#qaGenSave").addEventListener("click", () => save());
 $("#qaGenFile").addEventListener("click", async () => {
   const r = await api.read_document("qa");
   if (!r || !r.ok) { if (r && r.error) toast(r.error); return; }
-  $("#qaGeneral").value = qaText(qaParse($("#qaGeneral").value).concat(r.qa));
+  qaGenRender(qaMerge(qaGenRead(), r.qa));
   await save();
   toast(`Đã nạp ${r.qa.length} hỏi–đáp`);
 });
@@ -1687,15 +1727,113 @@ $("#qaGenSample").addEventListener("click", async () => {
     { q: "Có được kiểm hàng trước khi nhận không", a: "Dạ shop cho kiểm hàng trước khi nhận theo chính sách của sàn nha {ten}." },
     { q: "Đổi trả thế nào", a: "Dạ sản phẩm lỗi hoặc không đúng mô tả được đổi trả theo chính sách của sàn, bạn nhắn shop để được hỗ trợ nha." },
     { q: "Đặt hàng như thế nào", a: "Dạ bạn bấm vào giỏ hàng góc màn hình, chọn sản phẩm và đặt là được nha {ten}." },
-    { q: "Có freeship không", a: "Dạ phí ship hiển thị khi bạn đặt trong giỏ hàng, có mã miễn phí vận chuyển thì sàn tự áp nha." },
+    { q: "Có freeship không, phí ship bao nhiêu", a: "Dạ phí ship hiển thị khi bạn đặt trong giỏ hàng, có mã miễn phí vận chuyển thì sàn tự áp nha." },
     { q: "Hàng có sẵn không", a: "Dạ hàng có sẵn, bạn đặt trong giỏ là shop gửi đi sớm nhất nha {ten}." },
   ];
-  const cur = qaParse($("#qaGeneral").value);
+  const cur = qaGenRead();
   const have = new Set(cur.map((x) => x.q.toLowerCase()));
-  sample.forEach((x) => { if (!have.has(x.q.toLowerCase())) cur.push(x); });
-  $("#qaGeneral").value = qaText(cur);
-  $("#qaGenCount").textContent = `${cur.length} câu`;
+  qaGenRender(cur.concat(sample.filter((x) => !have.has(x.q.toLowerCase()))));
   await save();
+});
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-qa-del]");
+  if (!b) return;
+  const box = b.closest("#qaGenList, #pqaList");
+  b.closest(".qa-row").remove();
+  if (box.id === "qaGenList") { if (!box.querySelector(".qa-row")) box.innerHTML = qaRowsHtml([], QA_GEN_EMPTY); qaGenCount(); }
+  else pqaSync();
+});
+
+// Q&A riêng sản phẩm: sửa thẳng ô hỏi–đáp của dòng sản phẩm (trang Sản phẩm), Lưu như bình thường
+const PQA_EMPTY = "Sản phẩm này chưa có câu hỏi riêng. Bấm «+ Thêm câu hỏi» hoặc nạp tệp.";
+function pqaRows() { return [...$$("#productList .row.product")]; }
+function pqaRow() { const i = +$("#pqaSel").value; return Number.isInteger(i) ? pqaRows()[i] : null; }
+function pqaFill() {
+  const rows = pqaRows(), sel = $("#pqaSel"), keep = sel.value;
+  sel.innerHTML = rows.length ? rows.map((r, i) => {
+    const n = qaParse(r.querySelector(".p-qa").value).length;
+    return `<option value="${i}">${i + 1}. ${esc(r.querySelector(".p-name").value.trim() || "(chưa có tên)")} — ${n ? n + " câu" : "chưa có"}</option>`;
+  }).join("") : `<option value="">Chưa có sản phẩm — thêm ở trang Sản phẩm</option>`;
+  if (keep && +keep < rows.length) sel.value = keep;
+  pqaRender();
+}
+function pqaRender() {
+  const row = pqaRow();
+  $("#pqaAdd").disabled = $("#pqaFile").disabled = !row;
+  $("#pqaList").innerHTML = row ? qaRowsHtml(qaParse(row.querySelector(".p-qa").value), PQA_EMPTY) : `<p class="hint vt-empty">Chưa có sản phẩm.</p>`;
+  $("#pqaCount").textContent = row ? `${qaRowsRead($("#pqaList")).length} câu` : "";
+}
+function pqaSync() {  // bảng -> ô hỏi–đáp của sản phẩm
+  const row = pqaRow();
+  if (!row) return;
+  const list = qaRowsRead($("#pqaList"));
+  row.querySelector(".p-qa").value = qaText(list);
+  prSum(row); prRenumber();
+  $("#pqaCount").textContent = `${list.length} câu`;
+  const o = $("#pqaSel").selectedOptions[0];
+  if (o) o.textContent = o.textContent.replace(/ — [^—]*$/, ` — ${list.length ? list.length + " câu" : "chưa có"}`);
+  if (!$("#pqaList").querySelector(".qa-row")) $("#pqaList").innerHTML = qaRowsHtml([], PQA_EMPTY);
+}
+$("#pqaSel").addEventListener("change", pqaRender);
+$("#pqaList").addEventListener("input", pqaSync);
+$("#pqaAdd").addEventListener("click", () => qaRowAdd($("#pqaList"), PQA_EMPTY));
+$("#pqaSave").addEventListener("click", () => save());
+$("#pqaFile").addEventListener("click", async () => {
+  const row = pqaRow();
+  if (!row) return;
+  const r = await api.read_document("qa");
+  if (!r || !r.ok) { if (r && r.error) toast(r.error); return; }
+  $("#pqaList").innerHTML = qaRowsHtml(qaMerge(qaRowsRead($("#pqaList")), r.qa), PQA_EMPTY);
+  pqaSync();
+  await save();
+  toast(`Đã nạp ${r.qa.length} hỏi–đáp`);
+});
+$$('[data-page="rules"]').forEach((b) => b.addEventListener("click", () => pqaFill()));
+
+// ---------- Bình luận: theo dõi & trả lời ----------
+const cmItems = [];
+function cmPush(d) {
+  cmItems.unshift({ t: d.time || now(), name: d.name || "", q: d.question || "", a: d.text || "" });
+  if (cmItems.length > 200) cmItems.pop();
+  cmRender();
+}
+function cmRender() {
+  $("#cmRepCount").textContent = cmItems.length ? `· ${cmItems.length}` : "";
+  $("#cmReplied").innerHTML = cmItems.length ? cmItems.map((x) => `
+    <div class="cm-item">
+      <div class="cm-who"><b>${esc(x.name || "Khách")}</b><span class="hint">${esc(x.t)}</span></div>
+      ${x.q ? `<div class="cm-q">${esc(x.q)}</div>` : ""}
+      <div class="cm-a">${esc(x.a)}</div>
+    </div>`).join("") : `<p class="hint cm-empty">Chưa có bình luận nào được trả lời trong lần mở app này. Khi bot trả lời, bình luận và câu trả lời hiện ở đây.</p>`;
+}
+$("#cmRepClear").addEventListener("click", () => { cmItems.length = 0; cmRender(); });
+function cmPostRender() {
+  const el = $('#cardPostReply [data-key="post_reply_text"]');
+  const on = !!(el && el.checked);
+  $("#cmPostState").textContent = on ? "Đang bật" : "Đang tắt";
+  $("#cmPostState").classList.toggle("on", on);
+}
+document.addEventListener("change", (e) => { if (e.target.matches('[data-key="post_reply_text"]')) setTimeout(cmPostRender, 0); });
+$("#cmTestPost").addEventListener("click", async () => {
+  const t = $("#cmTestText").value.trim();
+  if (!t) return toast("Nhập câu để gửi thử");
+  const b = $("#cmTestPost");
+  b.disabled = true;
+  const r = await api.web_test_post(t);
+  b.disabled = false;
+  $("#cmTestRes").textContent = r.ok ? `✅ Đã gửi lên ${r.host}` : `❌ ${r.error}`;
+});
+$("#cmManualGo").addEventListener("click", async () => {
+  const t = $("#cmManual").value.trim();
+  if (!t) return toast("Nhập câu trả lời trước");
+  api.speak(t);
+  let msg = "Đã gửi cho giọng đọc";
+  if ($("#cmManualPost").checked) {
+    const r = await api.web_test_post(t.slice(0, 500));
+    msg += r.ok ? " và gõ vào bình luận" : ` — không gõ được vào bình luận: ${r.error}`;
+  }
+  $("#cmManual").value = "";
+  toast(msg);
 });
 
 // ---------- Kịch bản & Audio: tạo, hàng đợi, kho đã đọc, kho theo sản phẩm ----------
@@ -1944,14 +2082,16 @@ function rcRender() {
       <textarea class="rc-a" rows="2">${esc(x.a)}</textarea>
       <div class="inline" style="gap:8px"><label class="inline" style="gap:4px"><input type="checkbox" class="rc-keep" ${x.keep ? "checked" : ""}> Giữ</label>
         <button class="btn sm" data-rc-save type="button">💾 Lưu</button><button class="btn sm ghost" data-rc-del type="button">🗑 Xóa</button></div>
-    </div>`).join("") : '<div class="empty">Chưa có câu nào.</div>';
+    </div>`).join("") : '<div class="empty">Chưa có câu nào — câu khách hỏi mà Q&A chưa có sẽ tự được lưu khi bot trả lời lần đầu.</div>';
   $("#rcMiss").innerHTML = rcData.misses.length ? rcData.misses.map((m) => `
     <div class="rc-row miss" data-key="${esc(m.key)}"><div class="rc-q"><b>${esc(m.q)}</b><span class="hint"> · hỏi ${m.n} lần${m.product ? " · " + esc(m.product) : ""}</span></div>
-      <div class="inline" style="gap:8px"><button class="btn sm" data-rc-promote type="button">📋 Chép sang hỏi–đáp chung</button><button class="btn sm ghost" data-rc-drop type="button">Bỏ qua</button></div></div>`).join("")
-    : '<div class="empty">Chưa có.</div>';
+      <div class="inline" style="gap:8px"><button class="btn sm" data-rc-promote type="button">📋 Chép sang Q&A chung</button><button class="btn sm ghost" data-rc-drop type="button">Bỏ qua</button></div></div>`).join("")
+    : '<div class="empty">Chưa có câu nào.</div>';
+  $("#rcMissCount").textContent = rcData.misses.length ? `· ${rcData.misses.length}` : "";
 }
 $("#rcFind").addEventListener("input", rcRender);
 $("#rcReload").addEventListener("click", rcLoad);
+$("#rcReload2").addEventListener("click", rcLoad);
 $$(".nav-item").forEach((b) => b.addEventListener("click", () => { if (b.dataset.page === "rules") rcLoad(); }));
 document.addEventListener("click", async (e) => {
   const row = e.target.closest(".rc-row");
@@ -1963,7 +2103,7 @@ document.addEventListener("click", async (e) => {
     await api.reply_cache_delete(row.dataset.id); rcLoad();
   } else if (e.target.closest("[data-rc-promote]")) {
     const r = await api.reply_cache_promote(row.dataset.key);
-    if (r.ok) { settings = r.settings; $("#qaGeneral").value = qaText(settings.qa_general || []); toast("Đã chép sang hỏi–đáp chung — sửa câu trả lời rồi bấm Lưu"); }
+    if (r.ok) { settings = r.settings; qaGenRender(settings.qa_general || []); toast("Đã chép sang Q&A chung (tab Cấu hình comment) — sửa câu trả lời rồi bấm Lưu"); }
     rcLoad();
   } else if (e.target.closest("[data-rc-drop]")) {
     await api.reply_cache_drop_miss(row.dataset.key); rcLoad();

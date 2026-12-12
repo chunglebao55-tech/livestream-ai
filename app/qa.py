@@ -25,7 +25,18 @@ def _tokens(text: str) -> set[str]:
 
 
 def score(question: str, comment: str) -> float:
-    """Tỉ lệ từ khóa của câu hỏi mẫu xuất hiện trong bình luận (0..1)."""
+    """Tỉ lệ từ khóa của câu hỏi mẫu xuất hiện trong bình luận (0..1).
+
+    Câu hỏi mẫu có thể ghi nhiều cách hỏi cách nhau dấu phẩy / chấm phẩy ("phí ship bao nhiêu, ship mấy ngày"):
+    lấy điểm cao nhất giữa cả câu và từng cách hỏi."""
+    parts = [p for p in re.split(r"[,;]", question or "") if p.strip()]
+    best = _score1(question, comment)
+    if len(parts) > 1:
+        best = max([best] + [_score1(p, comment) for p in parts])
+    return best
+
+
+def _score1(question: str, comment: str) -> float:
     q, c = _tokens(question), _tokens(comment)
     if not q or not c:
         return 0.0

@@ -502,8 +502,130 @@
 
     <!-- RULES -->
     <section class="page" id="page-rules">
-      <header class="page-head"><h1>Bình luận &amp; trả lời nhanh</h1><button class="btn primary save-btn">Lưu</button></header>
-      <p class="hint">Khi bình luận chứa từ khóa, app trả lời ngay bằng câu có sẵn, không cần gọi AI (nhanh và miễn phí). Từ khóa cách nhau bằng dấu phẩy, không phân biệt dấu. Dùng <code>{name}</code> để chèn tên khách.</p>
+      <header class="page-head">
+        <div class="head-title"><h1>Bình luận</h1><p class="head-sub">Xem &amp; trả lời bình luận khách hàng</p></div>
+        <button class="btn primary save-btn">Lưu</button>
+      </header>
+
+      <div class="ptabs">
+        <button class="ptab-btn on" type="button" data-ptab-go="cm-watch">💬 Theo dõi bình luận</button>
+        <button class="ptab-btn" type="button" data-ptab-go="cm-saved">🗂️ Câu trả lời đã lưu</button>
+        <button class="ptab-btn" type="button" data-ptab-go="cm-cfg">⚙️ Cấu hình comment</button>
+      </div>
+
+      <div class="ptab on" data-ptab="cm-watch">
+        <div class="cm-cols">
+          <div class="card cm-replied">
+            <div class="vc-head"><h2>💬 Bình luận đã trả lời <span class="hint" id="cmRepCount"></span></h2><button class="btn sm ghost" id="cmRepClear" type="button">Xóa danh sách</button></div>
+            <div class="cm-list" id="cmReplied"><p class="hint cm-empty">Chưa có bình luận nào được trả lời trong lần mở app này. Khi bot trả lời, bình luận và câu trả lời hiện ở đây.</p></div>
+          </div>
+          <div class="cm-side">
+            <div class="card" id="cardPostReply">
+              <h2>✍️ Trả lời bình luận bằng chữ</h2>
+              <p class="hint">Câu trả lời AI viết xong được gõ vào ô bình luận trên trang live, khách thấy shop phản hồi ngay, không phải chờ giọng đọc. Cần mở live bằng <b>trình duyệt của app</b> (Setup Live → Nguồn bình luận → Trình duyệt web) và đã chỉ cho app ô bình luận. Bình luận của tài khoản đang đăng nhập luôn được bỏ qua; câu dài hơn giới hạn tự cắt gọn (giọng vẫn đọc đủ).</p>
+              <label class="su-line cm-sw"><input type="checkbox" data-key="post_reply_text"> <b>Gửi câu trả lời dạng chữ vào bình luận</b> <span class="cm-state" id="cmPostState">Đang tắt</span></label>
+              <details class="vm-adv"><summary>Tùy chỉnh</summary>
+                <div class="form-grid">
+                  <label class="switch-row" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-key="post_reply_mention"> Thêm @tên khách ở đầu</label>
+                  <label>Giãn cách tối thiểu (giây)<input type="number" min="3" max="120" data-key="post_reply_gap_sec"></label>
+                  <label>Cắt câu ở (ký tự)<input type="number" min="40" max="500" data-key="post_reply_max"></label>
+                </div>
+              </details>
+              <div class="cm-l">Gửi thử một bình luận (đang live)</div>
+              <div class="cm-row"><input id="cmTestText" value="Shop chào cả nhà ạ" autocomplete="off"><button class="btn" id="cmTestPost" type="button">📨 Gửi thử</button></div>
+              <p class="hint">Gửi <b>THẬT</b> lên buổi live đang mở — dùng để kiểm tra app tìm đúng ô bình luận trước khi bật. <span id="cmTestRes"></span></p>
+            </div>
+
+            <div class="card">
+              <h2>🗣️ Trả lời bình luận thủ công</h2>
+              <div class="cm-l">Nhập câu trả lời gửi cho khách</div>
+              <textarea id="cmManual" rows="3" placeholder="Nhập câu trả lời trực tiếp..."></textarea>
+              <div class="cm-row cm-man">
+                <button class="btn primary" id="cmManualGo" type="button">🔊 Đọc bằng giọng &amp; avatar</button>
+                <label class="inline" style="gap:6px"><input type="checkbox" id="cmManualPost"> Gõ luôn vào ô bình luận</label>
+              </div>
+              <p class="hint">Không qua AI. Câu này được đọc thẳng bằng giọng đang chọn, avatar nhép theo nếu đang bật.</p>
+            </div>
+
+            <div class="card">
+              <div class="vc-head"><h2>❓ Câu hỏi chưa trả lời được <span class="hint" id="rcMissCount"></span></h2><button class="btn sm ghost" id="rcReload2" type="button">↻</button></div>
+              <p class="hint">Câu khách hỏi mà hỏi–đáp chưa có. Câu hỏi nhiều lần nên chép sang Q&amp;A chung rồi viết câu trả lời đúng ý shop.</p>
+              <div id="rcMiss" class="rc-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ptab" data-ptab="cm-saved">
+        <div class="card" id="cardCache">
+          <h2>🗂️ Câu trả lời đã lưu <span class="hint" id="rcCount"></span></h2>
+          <p class="hint">Câu khách hỏi mà Q&amp;A chưa có: AI trả lời bằng thông tin sản phẩm <b>một lần</b>, app lưu lại. Lần sau khách hỏi giống thì đọc lại luôn — không gọi AI, không chờ. Câu nào AI viết sai hoặc bịa thì <b>sửa ở đây rồi bấm Lưu</b>. Tự xóa sau 48 giờ không dùng, trừ mục tích <b>Giữ</b>. Muốn giữ lâu dài thì chép vào Q&amp;A.</p>
+          <div class="cm-row"><input id="rcFind" placeholder="Lọc theo câu hỏi / câu trả lời / sản phẩm..."><button class="btn sm ghost" id="rcReload" type="button">↻ Tải lại</button></div>
+          <div id="rcList" class="rc-list cm-rc"></div>
+        </div>
+      </div>
+
+      <div class="ptab" data-ptab="cm-cfg">
+        <div class="stabs-box cm-stabs">
+          <div class="cm-sbar">
+            <button type="button" class="cm-sbtn on" data-stab-go="cm-qa">❓ Q&amp;A chung</button>
+            <button type="button" class="cm-sbtn" data-stab-go="cm-pqa">🛍️ Q&amp;A riêng sản phẩm</button>
+            <button type="button" class="cm-sbtn" data-stab-go="cm-rules">⚡ Từ khóa trả lời nhanh</button>
+          </div>
+
+          <div class="stab on" data-stab="cm-qa">
+            <div class="card" id="cardQa">
+              <h2>❓ Q&amp;A chung (áp dụng cho MỌI sản phẩm)</h2>
+              <p class="hint">Bộ này RIÊNG theo sàn — đang sửa bộ của: <span class="cm-plat" id="cmPlat">TikTok</span></p>
+              <div class="inline" style="gap:8px;flex-wrap:wrap;margin:8px 0">
+                <button class="btn sm ghost" id="qaGenSample" type="button">📋 Chèn câu hỏi chung mẫu</button>
+                <label class="inline" style="gap:6px" title="Độ giống tối thiểu giữa bình luận và câu hỏi để đọc thẳng câu trả lời">Đọc thẳng khi giống ≥ <input type="number" data-key="qa_direct_min" min="0.3" max="1" step="0.05" style="width:70px"></label>
+              </div>
+              <p class="hint">Dùng cho câu hỏi không gắn với sản phẩm nào — ship, đổi trả, thanh toán, giờ live. Cột trái: câu khách hay hỏi — viết nguyên câu hoặc nhiều cách hỏi cách nhau dấu phẩy (vd <i>phí ship bao nhiêu, ship mấy ngày</i>). Cột phải: câu avatar trả lời, <code>{ten}</code> = tên khách. Khách hỏi trúng thì avatar trả lời ngay bằng câu đã viết, không chờ AI. Q&amp;A riêng của sản phẩm được tra trước, không khớp mới tới bảng này.</p>
+              <div class="vc-head" style="margin-top:8px"><button class="btn sm primary" id="qaGenAdd" type="button">+ Thêm câu hỏi</button><span class="hint" id="qaGenCount">0 câu</span></div>
+              <div class="vt">
+                <div class="vt-row vt-th qa-cols"><span>Câu hỏi</span><span>Câu trả lời</span><span></span></div>
+                <div id="qaGenList"></div>
+              </div>
+              <div class="cm-import">
+                <b>📄 Nạp nhiều câu cùng lúc từ tệp (.txt, .docx)</b>
+                <p class="hint">Mỗi dòng một cặp <code>câu hỏi | câu trả lời</code> — hoặc bảng hai cột trong Word. Dòng mới thêm vào cuối bảng, câu hỏi trùng thì cập nhật câu trả lời.</p>
+                <button class="btn sm" id="qaGenFile" type="button">⬆ Chọn tệp &amp; nạp</button>
+              </div>
+              <div class="cm-foot"><button class="btn primary" id="qaGenSave" type="button">💾 Lưu Q&amp;A chung</button></div>
+            </div>
+          </div>
+
+          <div class="stab" data-stab="cm-pqa">
+            <div class="card">
+              <h2>🛍️ Q&amp;A riêng sản phẩm</h2>
+              <p class="hint">Câu hỏi về một sản phẩm cụ thể (size, chất liệu, bảo hành...). Khi sản phẩm đang ghim hoặc khách gõ mã sản phẩm, app tra bảng này trước Q&amp;A chung. Cùng dữ liệu với mục Hỏi–đáp trong trang Sản phẩm.</p>
+              <div class="cm-row"><select id="pqaSel"></select><button class="btn sm ghost" id="pqaFile" type="button">⬆ Nạp từ tệp</button></div>
+              <div class="vc-head" style="margin-top:10px"><button class="btn sm primary" id="pqaAdd" type="button">+ Thêm câu hỏi</button><span class="hint" id="pqaCount"></span></div>
+              <div class="vt">
+                <div class="vt-row vt-th qa-cols"><span>Câu hỏi</span><span>Câu trả lời</span><span></span></div>
+                <div id="pqaList"></div>
+              </div>
+              <div class="cm-foot"><button class="btn primary" id="pqaSave" type="button">💾 Lưu Q&amp;A sản phẩm</button></div>
+            </div>
+          </div>
+
+          <div class="stab" data-stab="cm-rules">
+            <div class="card">
+              <div class="vc-head"><h2>⚡ Từ khóa trả lời nhanh</h2><button class="btn sm primary" id="addRule" type="button">+ Thêm quy tắc</button></div>
+              <p class="hint">Khi bình luận chứa từ khóa, app trả lời ngay bằng câu có sẵn, không cần gọi AI. Từ khóa cách nhau bằng dấu phẩy, không phân biệt dấu. Dùng <code>{name}</code> để chèn tên khách.</p>
+              <div id="ruleList" class="rows"></div>
+            </div>
+            <div class="card">
+              <div class="vc-head"><h2>Câu hỏi khách hay hỏi</h2><button class="btn" id="faqGo" type="button">🤖 AI tổng hợp từ bình luận 7 ngày qua</button></div>
+              <p class="hint">App lưu các bình luận dạng câu hỏi trên máy. AI gom thành nhóm, gợi ý từ khóa + câu trả lời. Bấm "Thêm thành quy tắc" để lần sau trả lời ngay, không tốn phí AI.</p>
+              <div id="faqList" class="rows"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- thẻ này được chuyển sang trang Quy định khi mở app -->
       <div class="card" id="cardPolicy">
         <h2>🛡️ Luật nội dung &amp; từ cấm</h2>
         <p class="hint">Áp dụng cho mọi câu AI viết: trả lời bình luận, kịch bản tự làm mới, kịch bản sản phẩm. <code>{san}</code> = tên sàn đang live.</p>
@@ -529,37 +651,6 @@
           <div class="inline" style="margin-top:6px"><button class="btn sm primary" id="banPasteGo" type="button">Thêm vào bảng</button></div>
         </div>
         <div class="ban-list" id="banList"></div>
-      </div>
-
-      <div class="card" id="cardQa">
-        <h2>❓ Hỏi–đáp chung (mọi sản phẩm)</h2>
-        <p class="hint">Bình luận giống câu hỏi ở đây (hoặc hỏi–đáp riêng của sản phẩm đang ghim / sản phẩm khách gõ mã) thì app đọc ngay câu trả lời có sẵn, không cần AI. Câu gần giống thì AI dùng làm tài liệu để trả lời. Mỗi dòng: <code>câu hỏi | câu trả lời</code>, <code>{ten}</code> = tên khách. Hỏi–đáp riêng sản phẩm được tra trước.</p>
-        <textarea id="qaGeneral" rows="6" placeholder="Shop giao hàng mấy ngày | Dạ nội thành 1-2 ngày, tỉnh 3-4 ngày nha {ten}&#10;Có được kiểm hàng không | Dạ được kiểm hàng trước khi nhận nha"></textarea>
-        <div class="inline" style="margin-top:8px;gap:8px;flex-wrap:wrap">
-          <button class="btn sm ghost" id="qaGenFile" type="button">📥 Nạp từ file (.txt/.docx)</button>
-          <button class="btn sm ghost" id="qaGenSample" type="button">📋 Chèn câu hỏi chung mẫu</button>
-          <label class="inline" style="gap:6px">Đọc thẳng khi giống ≥ <input type="number" data-key="qa_direct_min" min="0.3" max="1" step="0.05" style="width:70px"></label>
-          <span class="hint" id="qaGenCount"></span>
-        </div>
-      </div>
-
-      <div class="card" id="cardCache">
-        <h2>🗂️ Câu trả lời đã lưu <span class="hint" id="rcCount"></span></h2>
-        <p class="hint">Câu hỏi chưa có trong hỏi–đáp thì AI trả lời một lần rồi app lưu lại; khách sau hỏi giống thì đọc lại ngay (không gọi AI, không chờ). Tự xóa sau 48 giờ không dùng, trừ mục tích <b>Giữ</b>. Sửa câu trả lời ở đây để lần sau đọc theo bản đã sửa.</p>
-        <div class="inline" style="gap:8px;margin-bottom:8px"><input id="rcFind" placeholder="🔍 Lọc..." style="flex:1"><button class="btn sm ghost" id="rcReload" type="button">↻ Tải lại</button></div>
-        <div id="rcList" class="rc-list"></div>
-        <h3 class="sub-h" style="margin-top:14px">❓ Câu hỏi khách hỏi mà chưa có trong hỏi–đáp</h3>
-        <p class="hint">Câu hỏi nhiều lần nên đưa vào hỏi–đáp chung để lần sau trả lời đúng ý shop ngay.</p>
-        <div id="rcMiss" class="rc-list"></div>
-      </div>
-
-      <div class="sub-head"><h2>Quy tắc</h2><button class="btn" id="addRule">+ Thêm quy tắc</button></div>
-      <div id="ruleList" class="rows"></div>
-
-      <div class="card">
-        <div class="sub-head"><h2 style="margin:0">Câu hỏi khách hay hỏi</h2><button class="btn" id="faqGo" type="button">🤖 AI tổng hợp từ bình luận 7 ngày qua</button></div>
-        <p class="hint">App lưu các bình luận dạng câu hỏi trên máy. AI gom thành nhóm, gợi ý từ khóa + câu trả lời. Bấm "Thêm thành quy tắc" để lần sau trả lời ngay, không tốn phí AI.</p>
-        <div id="faqList" class="rows"></div>
       </div>
     </section>
 
