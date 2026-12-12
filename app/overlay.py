@@ -19,6 +19,7 @@ IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
 
 PUBLISHED = {"pinned", "reply", "event", "speaking", "avatar", "clock", "pvideo"}
 VIDEO_TYPES = {".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".m4v": "video/mp4"}
+MEDIA_TYPES = {**VIDEO_TYPES, ".wav": "audio/wav", ".mp3": "audio/mpeg"}  # audio: nghe thử đoạn kịch bản trên giao diện
 
 
 def images_dir() -> Path:
@@ -114,7 +115,7 @@ class OverlayServer:
         """Đăng ký 1 file video để overlay phát (chỉ file đã đăng ký mới được phục vụ)."""
         import hashlib
         p = Path(path)
-        if not p.is_file() or p.suffix.lower() not in VIDEO_TYPES:
+        if not p.is_file() or p.suffix.lower() not in MEDIA_TYPES:
             return None
         tok = hashlib.sha1(str(p.resolve()).encode("utf-8")).hexdigest()[:16] + p.suffix.lower()
         self._media[tok] = p
@@ -140,7 +141,7 @@ class OverlayServer:
         length = max(0, end - start + 1)
         try:
             h.send_response(206 if rng else 200)
-            h.send_header("Content-Type", VIDEO_TYPES.get(p.suffix.lower(), "application/octet-stream"))
+            h.send_header("Content-Type", MEDIA_TYPES.get(p.suffix.lower(), "application/octet-stream"))
             h.send_header("Accept-Ranges", "bytes")
             h.send_header("Content-Length", str(length))
             if rng:

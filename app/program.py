@@ -44,7 +44,13 @@ class Program:
         self._sent: set[str] = set()  # đoạn đã gửi avatar dựng (trong phiên avatar này)
         self._fails = 0
         self._retry_at = 0.0
+        self.events: list[dict] = []  # nhật ký tạo kịch bản (hiện trên trang Kịch bản & Audio)
         self._load()
+
+    def _note(self, msg: str, level: str = "info"):
+        self.e.log(msg, level)
+        self.events.append({"t": time.time(), "msg": msg, "level": level})
+        del self.events[:-40]
 
     # ---------- lưu ----------
     def _load(self):
@@ -107,9 +113,9 @@ class Program:
         else:  # hết đoạn mới: phát lại đoạn phát lâu nhất rồi, tránh đoạn vừa phát
             pool = [g for g in ready if g is not self.cur] or ready
             nxt = min(pool, key=lambda g: g.get("last_played") or 0)
-            self.e.log(f"Chưa kịp dựng đoạn mới — phát lại đoạn cũ ({len(ready)} đoạn trong thư viện).")
+            self._note(f"Chưa kịp dựng đoạn mới — phát lại đoạn cũ ({len(ready)} đoạn trong thư viện).")
         self.cur, self.idx = nxt, 1
-        self.e.log(f"Kịch bản: bắt đầu đoạn mới ({len(nxt['lines'])} câu, ~{nxt['dur']:.0f} giây"
+        self._note(f"Kịch bản: bắt đầu đoạn mới ({len(nxt['lines'])} câu, ~{nxt['dur']:.0f} giây"
                    + (", phát lại" if nxt.get("plays") else "") + ").")
         return {"text": nxt["lines"][0]["text"], "who": nxt["lines"][0].get("who", "A")}
 
@@ -166,10 +172,13 @@ class Program:
                       if x is not g and x.get("product") == g["product"] and x["lines"]][-3:]
             angle = SEGMENT_ANGLES[self._angle % len(SEGMENT_ANGLES)]
             self._angle += 1
+            self._note(f"AI đang viết kịch bản cho «{g['product'] or 'chung'}» (~{sec} giây"
+                       + (", live đôi" if self._duo(s) else "") + ")…")
             texts = await self.e.ai.generate_segment(s, p, recent, sec, angle, duo=self._duo(s))
             if not texts:
                 raise RuntimeError("AI không viết được kịch bản (kiểm tra khóa AI).")
             g["status"] = "voice"
+            self._note(f"Đang đọc thành audio {len(texts)} câu…")
             for who, t in texts:
                 voice = s["voice2"] if who == "B" and self._duo(s) else s["voice"]
                 if (s.get("reply_language") or "vi") not in ("vi", "auto"):  # live tiếng nước ngoài
@@ -188,7 +197,7 @@ class Program:
                 g["lines"].append({"text": t, "key": key, "wav": str(wav), "dur": round(dur, 2), "who": who})
             g["dur"] = round(sum(ln["dur"] for ln in g["lines"]), 1)
             g["status"] = "render" if self.e.avatar_real.running else "ready"
-            self.e.log(f"Đã viết đoạn kịch bản mới ({len(texts)} câu, ~{g['dur']:.0f} giây)"
+            self._note(f"Đã viết đoạn kịch bản mới ({len(texts)} câu, ~{g['dur']:.0f} giây)"
                        + (" — đang dựng avatar." if g["status"] == "render" else "."), "success")
             self.last_error = ""
             self._fails = 0
@@ -198,7 +207,7 @@ class Program:
             self._fails += 1
             wait = min(600, 30 * 2 ** (self._fails - 1))  # lỗi mạng/khóa AI: giãn dần 30s, 60s, 2 phút... tối đa 10 phút
             self._retry_at = time.monotonic() + wait
-            self.e.log(f"Lỗi tạo đoạn kịch bản: {exc} — thử lại sau {wait} giây.", "error")
+            self._note(f"Lỗi tạo đoạn kịch bản: {exc} — thử lại sau {wait} giây.", "error")
         finally:
             self._cleanup(s)
             self._save()
@@ -228,7 +237,7 @@ class Program:
             for g in rendering:
                 if all(done.get(ln["key"]) for ln in g["lines"] if ln.get("who", "A") != "B"):
                     g["status"], g["rendered"] = "ready", True
-                    self.e.log(f"Avatar đã dựng xong đoạn kịch bản (~{g['dur']:.0f} giây).", "success")
+                    self._note(f"Avatar đã dựng xong đoạn kịch bản (~{g['dur']:.0f} giây).", "success")
                     self._save()
 
     def _cleanup(self, s: dict):
@@ -300,7 +309,7 @@ class Program:
                 raise RuntimeError("Chưa có câu nào.")
             g["dur"] = round(sum(ln["dur"] for ln in g["lines"]), 1)
             g["status"] = "render" if self.e.avatar_real.running else "ready"
-            self.e.log(f"Đã thêm đoạn thủ công ({len(g['lines'])} câu, ~{g['dur']:.0f} giây).", "success")
+            self._note(f"Đã thêm đoạn thủ công ({len(g['lines'])} câu, ~{g['dur']:.0f} giây).", "success")
             return {"ok": True, "id": g["id"], "dur": g["dur"]}
         except Exception as exc:  # noqa: BLE001
             self.segments.remove(g)
@@ -314,6 +323,86 @@ class Program:
         n = max(1, min(20, round(float(minutes) * 60 / sec)))
         self.plan += [name] * n
         return {"ok": True, "segments": n, "queued": len(self.plan)}
+
+    def plan_many(self, names: list[str], minutes: float, loops: int = 1) -> dict:
+        """Tạo kịch bản + audio cho nhiều sản phẩm: mỗi vòng đi lần lượt từng sản phẩm, mỗi sản phẩm `minutes` phút."""
+        names = [n for n in names if n]
+        if not names:
+            return {"ok": False, "error": "Chưa chọn sản phẩm nào."}
+        total = 0
+        for _ in range(max(1, min(10, int(loops or 1)))):
+            for n in names:
+                total += self.plan_product(n, minutes)["segments"]
+        self._retry_at = 0.0
+        self._note(f"Đã xếp lịch tạo {total} đoạn kịch bản cho {len(names)} sản phẩm.")
+        return {"ok": True, "segments": total, "queued": len(self.plan)}
+
+    def stop_plan(self) -> dict:
+        n = len(self.plan)
+        self.plan.clear()
+        if n:
+            self._note(f"Đã dừng — bỏ {n} đoạn chưa tạo trong lịch.")
+        return {"ok": True, "removed": n}
+
+    def clear_queue(self, product: str | None = None) -> dict:
+        """Xóa các đoạn đang chờ (chưa đọc) — của 1 sản phẩm hoặc tất cả. Đoạn đang phát/đang tạo giữ lại."""
+        n = 0
+        for g in list(self.segments):
+            if g.get("plays") or g is self.cur or g.get("status") in ("writing", "voice"):
+                continue
+            if product is None or g.get("product") == product:
+                self._forget(g)
+                n += 1
+        if product is None:
+            self.plan.clear()
+        else:
+            self.plan = [x for x in self.plan if x != product]
+        self._save()
+        return {"ok": True, "removed": n}
+
+    def delete_product(self, product: str) -> dict:
+        n = 0
+        for g in list(self.segments):
+            if g.get("product") == product and g is not self.cur and g.get("status") not in ("writing", "voice"):
+                self._forget(g)
+                n += 1
+        self.plan = [x for x in self.plan if x != product]
+        self._save()
+        return {"ok": True, "removed": n}
+
+    def preview_wav(self, gid: str) -> Path:
+        """Ghép các câu của 1 đoạn thành 1 file để nghe thử trên giao diện (không phát ra live)."""
+        import numpy as np
+        from .engine import _write_wav  # noqa: PLC0415
+        g = next((x for x in self.segments if x["id"] == gid), None)
+        if not g or not g["lines"]:
+            raise RuntimeError("Đoạn này chưa có audio.")
+        out = config_dir() / "preview" / f"{gid}_{len(g['lines'])}.wav"
+        if out.exists():
+            return out
+        out.parent.mkdir(parents=True, exist_ok=True)
+        for old in out.parent.glob("*.wav"):  # chỉ giữ vài file nghe thử gần nhất
+            if old.stat().st_mtime < time.time() - 3600:
+                old.unlink(missing_ok=True)
+        parts, rate = [], 0
+        for ln in g["lines"]:
+            try:
+                x, sr = decode(Path(ln["wav"]))
+            except Exception:  # noqa: BLE001
+                continue
+            x = np.asarray(x, dtype=np.float32)
+            if x.ndim > 1:
+                x = x.mean(axis=1)
+            if not rate:
+                rate = sr
+            elif sr != rate:  # giọng phụ khác tần số mẫu: đổi cho khớp
+                n = int(len(x) * rate / sr)
+                x = np.interp(np.linspace(0, len(x) - 1, n), np.arange(len(x)), x).astype(np.float32)
+            parts += [x, np.zeros(int(rate * 0.25), dtype=np.float32)]
+        if not parts:
+            raise RuntimeError("Không đọc được file audio của đoạn này.")
+        _write_wav(out, np.concatenate(parts), rate)
+        return out
 
     def requeue(self, gid: str) -> dict:
         """Đưa đoạn đã đọc về đầu hàng chờ (phát sớm như đoạn mới)."""
@@ -371,13 +460,15 @@ class Program:
                          "plays": g.get("plays", 0), "product": g.get("product"), "usable": self._usable(g, s),
                          "current": g is self.cur, "preview": (g["lines"][0]["text"] if g["lines"] else "")[:90],
                          "manual": bool(g.get("manual")), "duo": any(ln.get("who") == "B" for ln in g["lines"]),
+                         "file": bool(g["lines"]) and g["lines"][0]["text"].startswith("[file]"),
+                         "created": g.get("created"), "last_played": g.get("last_played"),
                          "text": "\n".join(("[Phụ] " if ln.get("who") == "B" else "") + ln["text"]
                                            for ln in g["lines"])[:1500]})
         sec = float(s.get("program_segment_sec") or 120)
         render_min = sec * 25 / gen_fps / 60 if gen_fps else None  # phút để dựng 1 đoạn
         return {"enabled": self.enabled(), "segments": segs, "busy": self.task is not None and not self.task.done(),
                 "fresh_sec": round(self.fresh_seconds(s)), "want_ready": self.want_ready, "error": self.last_error,
-                "plan": list(self.plan),
+                "plan": list(self.plan), "events": self.events[-25:],
                 "gen_fps": round(gen_fps, 1) or None,
                 "render_min_per_segment": round(render_min, 1) if render_min else None,
                 "keeps_up": (gen_fps >= 25) if gen_fps else None}

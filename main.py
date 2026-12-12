@@ -203,15 +203,15 @@ class Api:
             pst = e.program.status()
             fresh = pst.get("fresh_sec") or 0
             if fresh >= 120:
-                add("program", "Kịch bản dựng sẵn", "ok", f"Còn {fresh / 60:.1f} phút nội dung mới đã dựng.")
+                add("program", "Hàng đợi audio", "ok", f"Còn {fresh / 60:.1f} phút audio mới cho sản phẩm đang ghim.", goto="program")
             elif pst.get("busy"):
-                add("program", "Kịch bản dựng sẵn", "run", f"Đang chuẩn bị đoạn mới · có sẵn {fresh / 60:.1f} phút.")
+                add("program", "Hàng đợi audio", "run", f"Đang tạo đoạn mới · có sẵn {fresh / 60:.1f} phút.", goto="program")
             else:
-                add("program", "Kịch bản dựng sẵn", "warn", f"Mới có {fresh / 60:.1f} phút — nên chuẩn bị trước 2 đoạn.",
-                    "program_prepare", "Chuẩn bị ngay", goto="script#cardProgram")
+                add("program", "Hàng đợi audio", "warn", f"Mới có {fresh / 60:.1f} phút audio mới — nên tạo trước ít nhất 2 đoạn.",
+                    "program_prepare", "Chuẩn bị ngay", goto="program")
         else:
-            add("program", "Kịch bản dựng sẵn", "off", "Đang tắt kịch bản tự làm mới — app đọc kịch bản thường.",
-                goto="script#cardProgram", required=False)
+            add("program", "Hàng đợi audio", "off", "Đang tắt tự viết đoạn mới — app phát hàng đợi có sẵn / kịch bản thường.",
+                goto="sources#cardProgram", required=False)
 
         services = self._services(s, items)
         need = [i for i in items if i["required"]]
@@ -315,6 +315,32 @@ class Api:
             return {"ok": False}
         e = self._engine
         return e.call(e.program.add_manual(self._settings.all(), "", product, str(files[0]))).result(timeout=300)
+
+    def program_plan_many(self, products: list, minutes: float, loops: int = 1):
+        if not self._settings.get("program_enabled"):
+            self._settings.update({"program_enabled": True})
+        return self._engine.program.plan_many(list(products or []), float(minutes or 5), int(loops or 1))
+
+    def program_stop(self):
+        return self._engine.program.stop_plan()
+
+    def program_clear_queue(self, product: str = "", all: bool = False):  # noqa: A002
+        return self._engine.program.clear_queue(None if all else (product or ""))
+
+    def program_delete_product(self, product: str):
+        return self._engine.program.delete_product(product)
+
+    def program_audio(self, gid: str):
+        """Link nghe thử 1 đoạn (qua máy chủ nội bộ 127.0.0.1 của app, không phát ra live)."""
+        e = self._engine
+        try:
+            wav = e.program.preview_wav(gid)
+            if not e.overlay.running:
+                e.overlay.start(int(self._settings.get("overlay_port") or 17890))
+            path = e.overlay.media_url(str(wav))
+            return {"ok": True, "url": f"http://127.0.0.1:{e.overlay.port}{path}"}
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}
 
     def program_requeue(self, gid: str):
         return self._engine.program.requeue(gid)

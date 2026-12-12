@@ -4,7 +4,7 @@
   const byH2 = (p) => [...document.querySelectorAll(".card")].find((c) => ((c.querySelector("h2") || {}).textContent || "").trim().startsWith(p));
   const plan = {
     voice: ["#cardVoice", "#cardClone", "#cardOutput"],
-    program: [() => byH2("Live tự động"), "#cardProgram"],
+    sources: [() => byH2("Live tự động"), "#cardProgram"],
     avatar: ["#cardAvatarReal", () => byH2("Overlay hiển thị")],
     ai: ["#cardAI"],
     policy: ["#cardPolicy"],
@@ -419,6 +419,8 @@ function fillForm() {
     else el.value = v ?? "";
   });
   $("#rateVal").textContent = settings.rate;
+  $$(".rateVal2").forEach((x) => (x.textContent = settings.rate));
+  pgModeRender();
   $("#volVal").textContent = settings.volume;
   $("#sfxVolVal").textContent = settings.sfx_volume;
   $("#bounceVal").textContent = settings.avatar_bounce;
@@ -935,48 +937,6 @@ async function hwShow() {
   };
 }
 
-// ---------- kịch bản tự làm mới ----------
-function pgRender(st) {
-  if (!st) return;
-  const ST = { writing: "✍️ AI đang viết", voice: "🔊 đang đọc", render: "🎬 đang dựng", ready: "✅ sẵn sàng", error: "⚠ lỗi" };
-  const ready = st.segments.filter((g) => g.status === "ready" && g.usable);
-  const fresh = ready.filter((g) => !g.plays);
-  let line = st.enabled ? `Thư viện: ${ready.length} đoạn dùng được (${fresh.length} chưa phát) · nội dung mới còn ~${Math.round(st.fresh_sec / 60 * 10) / 10} phút`
-    : "Đang tắt — bật ô trên hoặc bấm Chuẩn bị ngay.";
-  if (st.busy) line += " · đang chuẩn bị đoạn mới...";
-  if (st.render_min_per_segment) {
-    line += ` · avatar dựng 1 đoạn mất ~${st.render_min_per_segment} phút`;
-  }
-  if (st.error) line += ` · lỗi gần nhất: ${st.error}`;
-  $("#pgStatus").textContent = line;
-  if (st.plan && st.plan.length) $("#pgStatus").textContent += ` · còn ${st.plan.length} đoạn trong kế hoạch theo sản phẩm`;
-  const showPlayed = $("#pgShowPlayed").checked;
-  const open = new Set([...$$("#pgList details[open]")].map((d) => d.dataset.id));
-  $("#pgList").innerHTML = st.segments.filter((g) => showPlayed || !g.plays).slice(0, 30).map((g) => `
-    <details class="seg-row" data-id="${esc(g.id)}" ${open.has(g.id) ? "open" : ""}><summary><span class="seg-st">${ST[g.status] || esc(g.status)}</span>
-      <span>${g.current ? "▶ " : ""}${esc(g.product || "chung")} · ${g.lines} câu · ${Math.round(g.dur)}s · phát ${g.plays} lần${g.manual ? " · ✍️ thủ công" : ""}${g.duo ? " · 👥 live đôi" : ""}${g.usable ? "" : " · (chờ ghim sản phẩm/giọng khớp)"}</span>
-      <span class="seg-txt">${esc(g.preview)}</span>
-      <span class="seg-acts">${g.plays ? `<button class="btn sm ghost" data-pg-re="${esc(g.id)}" type="button">↺ Phát lại sớm</button>` : ""}<button class="btn sm ghost" data-pg-del="${esc(g.id)}" type="button">🗑</button></span></summary>
-      <pre class="seg-full">${esc(g.text || "")}</pre></details>`).join("");
-}
-async function pgPoll() {
-  try { pgRender(await api.program_status()); } catch (e) { /* bỏ qua */ }
-}
-$("#pgPrepare").addEventListener("click", async () => {
-  await save();
-  const r = await api.program_prepare(parseInt($("#pgN").value, 10) || 2);
-  settings.program_enabled = true;
-  const cb = $("[data-key=program_enabled]");
-  if (cb) cb.checked = true;
-  toast(r && r.ok ? `Đang chuẩn bị ${r.want} đoạn kịch bản (chạy nền).` : "Lỗi");
-  pgPoll();
-});
-$("#pgClear").addEventListener("click", async () => {
-  if (!confirm("Xóa toàn bộ đoạn kịch bản đã chuẩn bị (cả video avatar đã dựng)?")) return;
-  await api.program_clear();
-  pgPoll();
-});
-setInterval(() => { if (api && $("#pgStatus").offsetParent) pgPoll(); }, 3000);
 
 // ---------- giọng đọc: Edge / offline / nhân bản ----------
 let voicesKey = "";
@@ -991,8 +951,7 @@ function renderVoices(list) {
   }).join("");
   const sel = $("#voiceSelect");
   const cur = sel.value || (settings && settings.voice);
-  sel.innerHTML = html;
-  if (cur) sel.value = cur;
+  for (const s of [sel, $("#pgVoice")]) { if (!s) continue; s.innerHTML = html; if (cur) s.value = cur; }
   const sel2 = $("#voice2Select");
   const cur2 = sel2.value || (settings && settings.voice2) || "";
   sel2.innerHTML = '<option value="">— chọn giọng người phụ live —</option>' + html;
@@ -1208,7 +1167,7 @@ const RD_ACT = {
   test_ai: () => { api.test_ai(); toast("Đang thử AI..."); },
   test_voice: () => $("#testVoice").click(),
   avatar_start: () => $("#arStart").click(),
-  program_prepare: () => $("#pgPrepare").click(),
+  program_prepare: async () => { await save(); const r = await api.program_prepare(2); toast(r && r.ok ? `Đang tạo trước ${r.want} đoạn cho sản phẩm đang ghim (chạy nền).` : "Lỗi"); },
   auto_on: () => $("#btnAuto").click(),
   use_cable: () => $("#useCable").click(),
 };
@@ -1669,56 +1628,203 @@ $("#qaGenSample").addEventListener("click", async () => {
   await save();
 });
 
-// ---------- kịch bản theo sản phẩm / thủ công / kho đã đọc ----------
+// ---------- Kịch bản & Audio: tạo, hàng đợi, kho đã đọc, kho theo sản phẩm ----------
+let pgSel = null, pgSigs = {};
+const PG_ST = { writing: "✍️ AI đang viết", voice: "🔊 đang đọc", render: "🎬 đang dựng avatar", error: "⚠ lỗi" };
+function pgNames() { return $$("#productList .row").map((r) => r.querySelector(".p-name").value.trim()).filter(Boolean); }
+function pgChosen() { return $$("#pgProds input:checked").map((x) => x.value); }
 function pgFillProducts() {
-  const names = [...$$("#productList .row")].map((r) => r.querySelector(".p-name").value.trim()).filter(Boolean);
-  const opts = names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
-  for (const id of ["#pgProd", "#pgManProd"]) {
-    const sel = $(id), cur = sel.value;
-    sel.innerHTML = (id === "#pgManProd" ? '<option value="">(câu chung — phát lúc chưa ghim sản phẩm)</option>' : "") + opts;
-    if (cur) sel.value = cur;
+  const names = pgNames(), box = $("#pgProds"), key = names.join("\n");
+  if (box.dataset.k !== key) {
+    box.dataset.k = key;
+    if (!pgSel) pgSel = new Set(names);
+    box.innerHTML = names.length
+      ? names.map((n) => `<label class="pg-prod"><input type="checkbox" value="${esc(n)}" ${pgSel.has(n) ? "checked" : ""}><span>${esc(n)}</span></label>`).join("")
+      : '<div class="empty">Chưa có sản phẩm — thêm ở mục Sản phẩm.</div>';
   }
+  const opts = names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+  for (const id of ["#pgManProd", "#pgFileProd"]) {
+    const sel = $(id), cur = sel.value;
+    const html = '<option value="">(câu chung — phát lúc chưa ghim sản phẩm)</option>' + opts;
+    if (sel.dataset.k !== html) { sel.dataset.k = html; sel.innerHTML = html; if (cur) sel.value = cur; }
+  }
+  pgHints();
 }
-setInterval(() => { if ($("#pgProd").offsetParent) pgFillProducts(); }, 4000);
-$("#pgPlan").addEventListener("click", async () => {
+function pgHints() {
+  const min = Number($("#pgMin").value) || 5, loops = Number($("#pgLoops").value) || 1, n = pgChosen().length;
+  const sec = Number(($("[data-key=program_segment_sec]") || {}).value) || 120;
+  const per = Math.max(1, Math.min(20, Math.round(min * 60 / sec)));
+  $("#pgMinHint").textContent = `≈ ${per} đoạn · ${fmt(min * 900)}–${fmt(min * 1100)} ký tự`;
+  $("#pgLoopHint").textContent = `${n} SP × ${loops} vòng = ${n * loops * per} đoạn ≈ ${n * loops * min} phút`;
+  const all = $("#pgAll"), tot = $$("#pgProds input").length;
+  all.checked = tot > 0 && n === tot; all.indeterminate = n > 0 && n < tot;
+}
+$("#pgProds").addEventListener("change", () => { pgSel = new Set(pgChosen()); pgHints(); });
+$("#pgAll").addEventListener("change", (e) => { $$("#pgProds input").forEach((x) => (x.checked = e.target.checked)); pgSel = new Set(pgChosen()); pgHints(); });
+["#pgMin", "#pgLoops"].forEach((id) => $(id).addEventListener("input", pgHints));
+document.addEventListener("input", (e) => { if (e.target.dataset && e.target.dataset.key === "program_segment_sec") pgHints(); });
+function pgModeRender() {
+  const duo = $("#pgDuo").checked;
+  $$("[name=pgMode]").forEach((r) => (r.checked = (r.value === "duo") === duo));
+  $$(".pg-mode-opt").forEach((l) => l.classList.toggle("on", l.querySelector("input").checked));
+  $("#pgVoice2Row").classList.toggle("hidden", !duo);
+}
+$$("[name=pgMode]").forEach((r) => r.addEventListener("change", () => { if (r.checked) $("#pgDuo").checked = r.value === "duo"; pgModeRender(); }));
+// các ô cùng một cài đặt (vd giọng, tốc độ ở 2 trang) luôn giống nhau
+function syncKey(e) {
+  const el = e.target, k = el && el.dataset && el.dataset.key;
+  if (!k) return;
+  $$(`[data-key="${k}"]`).forEach((o) => { if (o !== el) { if (o.type === "checkbox") o.checked = el.checked; else o.value = el.value; } });
+  if (k === "rate") { $("#rateVal").textContent = el.value; $$(".rateVal2").forEach((s) => (s.textContent = el.value)); }
+}
+document.addEventListener("input", syncKey, true);
+document.addEventListener("change", syncKey, true);
+
+async function pgPlan(loops) {
+  const names = pgChosen();
+  if (!names.length) return toast("Chọn ít nhất một sản phẩm");
+  if ($("#pgDuo").checked && !$("#voice2Select").value) return toast("Live đôi: chọn giọng người phụ live");
   await save();
-  const name = $("#pgProd").value;
-  if (!name) { toast("Thêm sản phẩm trước"); return; }
-  const r = await api.program_plan(name, Number($("#pgMin").value) || 5);
-  toast(`Đã xếp ${r.segments} đoạn cho "${name}" — AI viết lần lượt (chạy nền).`);
+  const r = await api.program_plan_many(names, Number($("#pgMin").value) || 5, loops);
+  if (!r.ok) return toast(r.error);
+  toast(`Đã xếp ${r.segments} đoạn — AI viết + đọc lần lượt (chạy nền), xong đoạn nào vào hàng đợi đoạn đó.`);
   pgPoll();
+}
+$("#pgGo").addEventListener("click", () => pgPlan(Number($("#pgLoops").value) || 1));
+$("#pgMore").addEventListener("click", () => pgPlan(1));
+$("#pgStop").addEventListener("click", async () => { const r = await api.program_stop(); toast(r.removed ? `Đã dừng — bỏ ${r.removed} đoạn chưa tạo` : "Không có đoạn nào đang chờ tạo"); pgPoll(); });
+$("#pgQClear").addEventListener("click", async () => {
+  if (!confirm("Xóa mọi đoạn đang chờ trong hàng đợi (cả audio) và bỏ lịch tạo? Đoạn đã đọc vẫn giữ.")) return;
+  const r = await api.program_clear_queue("", true); toast(`Đã xóa ${r.removed} đoạn`); pgPoll();
 });
 $("#pgManGo").addEventListener("click", async () => {
   const text = $("#pgManText").value.trim();
-  if (!text) { toast("Gõ ít nhất một câu"); return; }
+  if (!text) return toast("Gõ ít nhất một câu");
   await save();
-  const b = $("#pgManGo"); b.disabled = true; b.textContent = "Đang đọc...";
-  const r = await api.program_add_text(text, $("#pgManProd").value);
-  b.disabled = false; b.textContent = "🔊 Đọc & xếp vào hàng";
-  if (!r.ok) { toast(r.error); return; }
-  $("#pgManText").value = "";
-  toast(`Đã thêm đoạn ~${Math.round(r.dur)} giây vào hàng`);
-  pgPoll();
+  const b = $("#pgManGo"); b.disabled = true; b.textContent = "⏳ Đang đọc thành audio…";
+  try {
+    const r = await api.program_add_text(text, $("#pgManProd").value);
+    if (!r.ok) return toast(r.error);
+    $("#pgManText").value = "";
+    toast(`Đã thêm đoạn ~${Math.round(r.dur)} giây vào hàng đợi`);
+  } finally { b.disabled = false; b.textContent = "🔊 Tạo audio và xếp hàng"; pgPoll(); }
 });
 $("#pgManFile").addEventListener("click", async () => {
-  const r = await api.program_add_audio($("#pgManProd").value);
-  if (r && r.ok) toast(`Đã thêm file ~${Math.round(r.dur)} giây vào hàng`);
+  const r = await api.program_add_audio($("#pgFileProd").value);
+  if (r && r.ok) toast(`Đã thêm file ~${Math.round(r.dur)} giây vào hàng đợi`);
   else if (r && r.error) toast(r.error);
   pgPoll();
 });
-$("#pgShowPlayed").addEventListener("change", pgPoll);
 $("#pgClearPlayed").addEventListener("click", async () => {
-  if (!confirm("Xóa mọi đoạn đã đọc (kho dự phòng)?")) return;
-  const r = await api.program_clear_played();
-  toast(`Đã xóa ${r.removed} đoạn`);
-  pgPoll();
+  if (!confirm("Xóa mọi đoạn đã đọc? Khi hết hàng đợi app sẽ không còn đoạn cũ để đọc lại.")) return;
+  const r = await api.program_clear_played(); toast(`Đã xóa ${r.removed} đoạn`); pgPoll();
 });
+$("#pgClear").addEventListener("click", async () => {
+  if (!confirm("Xóa TOÀN BỘ đoạn kịch bản của mọi sản phẩm (cả audio, video avatar đã dựng)?")) return;
+  await api.program_clear(); await api.program_stop(); pgPoll();
+});
+$("#pgReload").addEventListener("click", () => { pgSigs = {}; pgPoll(); });
+
+function pgItem(g, kind) {
+  const tag = g.file ? "File tải lên" : g.manual ? "Gõ tay" : g.duo ? "AI · live đôi" : "AI tự sinh";
+  const st = g.status !== "ready" ? `<span class="tagx ${g.status === "error" ? "no" : "run"}">${PG_ST[g.status] || esc(g.status)}</span>` : "";
+  const note = g.current ? '<span class="tagx run">▶ đang phát</span>'
+    : (kind === "queue" && g.status === "ready" && !g.usable ? '<span class="tagx warn" title="Chỉ phát khi sản phẩm này đang ghim và đúng giọng/tốc độ đang chọn">chờ ghim / khác giọng</span>' : "");
+  const when = kind === "played" && g.last_played
+    ? ` · đọc ${new Date(g.last_played * 1000).toLocaleString("vi-VN", { hour12: false, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : "";
+  const canPlay = g.lines > 0 && (g.status === "ready" || g.status === "render");
+  return `<div class="pg-item" data-id="${esc(g.id)}">
+    <div class="pg-it-main"><b>${esc(g.product || "Câu chung")}</b>
+      <div class="pg-it-sub"><span class="tagx src">${tag}</span>${st}${note}<span class="hint">${g.lines} câu · ${Math.round(g.dur)} giây${when}${g.plays > 1 ? ` · đã đọc ${g.plays} lần` : ""}</span></div>
+      ${g.preview ? `<details class="pg-it-txt"><summary>${esc(g.preview)}</summary><pre>${esc(g.text || "")}</pre></details>` : ""}</div>
+    <div class="pg-it-act">${canPlay ? `<span class="pg-player"><button class="btn sm" data-pg-play="${esc(g.id)}" type="button">▶ Nghe</button></span>` : ""}
+      ${kind === "played" ? `<button class="btn sm" data-pg-re="${esc(g.id)}" type="button">Thêm lại vào hàng đợi</button>` : ""}
+      <button class="btn sm danger" data-pg-del="${esc(g.id)}" type="button">Xóa</button></div></div>`;
+}
+function pgSet(id, sig, html) {  // chỉ vẽ lại khi thay đổi (không làm tắt audio đang nghe)
+  if (pgSigs[id] === sig) return;
+  pgSigs[id] = sig;
+  $(id).innerHTML = html;
+}
+function pgRender(st) {
+  if (!st) return;
+  const segs = st.segments || [];
+  const queue = segs.filter((g) => !g.plays).sort((a, b) => a.created - b.created);
+  const played = segs.filter((g) => g.plays).sort((a, b) => (b.last_played || 0) - (a.last_played || 0));
+  const sig = (list) => list.map((g) => [g.id, g.status, g.plays, g.usable, g.current, g.lines].join(":")).join("|");
+  const mins = (list) => Math.round(list.reduce((s, g) => s + (g.dur || 0), 0) / 6) / 10;
+  const readyQ = queue.filter((g) => g.status === "ready");
+  $("#pgQSum").innerHTML = `${esc(LP_NAMES[curPlat()] || "")}: <b>${readyQ.length}</b> đoạn sẵn sàng (${mins(readyQ)} phút)`
+    + (queue.length > readyQ.length ? ` · ${queue.length - readyQ.length} đang tạo/lỗi` : "")
+    + (st.plan && st.plan.length ? ` · còn ${st.plan.length} đoạn trong lịch tạo` : "")
+    + ` · audio mới cho sản phẩm đang ghim: ~${Math.round((st.fresh_sec || 0) / 6) / 10} phút`;
+  pgSet("#pgQueue", sig(queue), queue.length ? queue.map((g) => pgItem(g, "queue")).join("") : '<div class="empty">Hàng đợi trống — chọn sản phẩm rồi bấm «Tạo kịch bản + audio».</div>');
+  pgSet("#pgPlayed", sig(played), played.length ? played.map((g) => pgItem(g, "played")).join("") : '<div class="empty">Chưa có đoạn nào đọc xong.</div>');
+  $("#pgPlayedN").textContent = played.length; $("#pgPlayedN2").textContent = played.length;
+  $("#pgPlayedSum").textContent = played.length ? `${played.length} đoạn · ${mins(played)} phút` : "";
+  // kho theo sản phẩm
+  const groups = {};
+  segs.forEach((g) => {
+    const x = (groups[g.product || ""] ||= { n: 0, wait: 0, played: 0, making: 0, dur: 0 });
+    if (g.status === "writing" || g.status === "voice") x.making++;
+    else { x.n++; x.dur += g.dur || 0; if (g.plays) x.played++; else x.wait++; }
+  });
+  (st.plan || []).forEach((k) => (groups[k] ||= { n: 0, wait: 0, played: 0, making: 0, dur: 0 }));
+  const keys = Object.keys(groups);
+  const libSig = JSON.stringify([groups, st.plan]);
+  pgSet("#pgLib", libSig, keys.length ? keys.map((k) => {
+    const x = groups[k], planned = (st.plan || []).filter((p) => p === k).length;
+    return `<div class="pg-item"><div class="pg-it-main"><b>${esc(k || "Câu chung")}</b>
+      <div class="pg-it-sub"><span class="hint">${x.n} đoạn có audio (${Math.round(x.dur / 6) / 10} phút) · ${x.wait} đang chờ · ${x.played} đã đọc${x.making ? " · đang tạo 1 đoạn" : ""}${planned ? ` · còn ${planned} đoạn trong lịch` : ""}</span></div></div>
+      <div class="pg-it-act"><button class="btn sm" data-pg-qclear="${esc(k)}" type="button">Xóa đoạn chờ</button>
+      <button class="btn sm danger" data-pg-pdel="${esc(k)}" type="button">🗑 Xóa hết</button></div></div>`;
+  }).join("") : '<div class="empty">Chưa có kịch bản nào.</div>');
+  $("#pgLibSum").textContent = `${keys.filter((k) => groups[k].n).length} sản phẩm có kịch bản · ${queue.length} đoạn chờ`;
+  // trạng thái + nhật ký
+  let line = st.busy ? "⏳ Đang tạo đoạn mới…" : (st.plan && st.plan.length ? "⏳ Chờ tạo đoạn tiếp…" : "");
+  if (st.error) line += (line ? " · " : "") + "Lỗi gần nhất: " + st.error;
+  if (!st.enabled && !(st.plan || []).length) line += (line ? " · " : "") + "Tự viết đoạn mới khi live đang tắt (bật ở mục Setup Live).";
+  $("#pgStatus").textContent = line;
+  const ev = st.events || [];
+  pgSet("#pgLog", ev.length + ":" + (ev.length ? ev[ev.length - 1].t : 0), ev.length
+    ? ev.map((x) => `<div class="${esc(x.level)}"><span class="hint">${new Date(x.t * 1000).toLocaleTimeString("vi-VN", { hour12: false })}</span> ${esc(x.msg)}</div>`).join("")
+    : '<div class="empty">Chưa có tác vụ tạo kịch bản.</div>');
+  const lg = $("#pgLog"); lg.scrollTop = lg.scrollHeight;
+}
+const LP_NAMES = { tiktok: "TikTok", shopee: "Shopee", facebook: "Facebook" };
+async function pgPoll() {
+  try { pgRender(await api.program_status()); } catch (e) { /* bỏ qua */ }
+}
+setInterval(() => {
+  if (!api || !$("#page-program").classList.contains("active")) return;
+  pgFillProducts(); pgPoll();
+}, 2500);
+$$(".nav-item").forEach((b) => b.addEventListener("click", () => { if (b.dataset.page === "program" && api) { pgFillProducts(); pgModeRender(); pgPoll(); } }));
 document.addEventListener("click", async (e) => {
+  const play = e.target.closest("[data-pg-play]");
+  if (play) {
+    play.disabled = true; play.textContent = "⏳";
+    const r = await api.program_audio(play.dataset.pgPlay);
+    if (!r.ok) { play.disabled = false; play.textContent = "▶ Nghe"; return toast(r.error); }
+    $$("#page-program audio").forEach((a) => a.pause());
+    play.parentElement.innerHTML = `<audio controls autoplay src="${esc(r.url)}"></audio>`;
+    return;
+  }
   const re = e.target.closest("[data-pg-re]"), del = e.target.closest("[data-pg-del]");
-  if (!re && !del) return;
+  const qc = e.target.closest("[data-pg-qclear]"), pd = e.target.closest("[data-pg-pdel]");
+  if (!re && !del && !qc && !pd) return;
   e.preventDefault();
-  const r = re ? await api.program_requeue(re.dataset.pgRe) : await api.program_delete(del.dataset.pgDel);
+  let r;
+  if (re) r = await api.program_requeue(re.dataset.pgRe);
+  else if (del) r = await api.program_delete(del.dataset.pgDel);
+  else if (qc) r = await api.program_clear_queue(qc.dataset.pgQclear, false);
+  else {
+    if (!confirm(`Xóa hết đoạn kịch bản của «${pd.dataset.pgPdel || "Câu chung"}» (cả audio)?`)) return;
+    r = await api.program_delete_product(pd.dataset.pgPdel);
+  }
   if (r && !r.ok) toast(r.error);
+  else if (re) toast("Đã đưa lên đầu hàng đợi");
+  else if (r && r.removed != null) toast(`Đã xóa ${r.removed} đoạn`);
   pgPoll();
 });
 
@@ -1970,10 +2076,11 @@ $("#vdPresets").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-vd]");
   if (!b) return;
   const p = VD_PRESETS[+b.dataset.vd];
-  $("#voiceSelect").value = p.voice;
+  $$("[data-key=voice]").forEach((x) => (x.value = p.voice));
   $("[data-key=voice_pitch]").value = p.pitch;
-  $("[data-key=rate]").value = p.rate;
+  $$("[data-key=rate]").forEach((x) => (x.value = p.rate));
   $("#rateVal").textContent = p.rate;
+  $$(".rateVal2").forEach((x) => (x.textContent = p.rate));
   vdLabels();
   await save();
   api.test_voice("Chào cả nhà, hôm nay shop có nhiều ưu đãi lắm nha.");

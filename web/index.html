@@ -28,7 +28,7 @@
       <div class="nav-group">
         <div class="nav-title">2 · Phát live</div>
         <button class="nav-item active" data-page="live"><span class="ico">📺</span><span class="nav-txt">Bảng live</span><span class="nav-dot" data-dot="live"></span></button>
-        <button class="nav-item" data-page="sources"><span class="ico">📡</span><span class="nav-txt">Kết nối live</span><span class="nav-dot" data-dot="source"></span></button>
+        <button class="nav-item" data-page="sources"><span class="ico">📡</span><span class="nav-txt">Setup Live</span><span class="nav-dot" data-dot="source"></span></button>
         <button class="nav-item" data-page="rules"><span class="ico">💬</span><span class="nav-txt">Bình luận</span></button>
       </div>
       <div class="nav-group">
@@ -212,7 +212,7 @@
     </section>
 
     <section class="page" id="page-sources">
-      <header class="page-head"><h1>Kết nối live</h1></header>
+      <header class="page-head"><h1>Setup Live</h1><button class="btn primary save-btn">Lưu</button></header>
       <p class="hint">Mỗi lần chỉ live <b>một sàn</b>. Đang chọn: <b id="platNow">TikTok</b> — đổi ở ô <b>Sàn đang live</b> trên trang Bảng live. Trang này chỉ hiện phần dùng cho sàn đó; kết nối sàn này sẽ tự ngắt sàn khác.</p>
 
       <div class="card" data-plat="tiktok">
@@ -367,59 +367,25 @@
           <label class="switch-row"><input type="checkbox" data-key="rotation_enabled"> Tự chuyển sản phẩm ghim theo thời gian</label>
           <label>Thời gian ghim mặc định (phút)<input type="number" data-key="default_pin_minutes" min="0.5" max="120" step="0.5"></label>
           <label class="switch-row full"><input type="checkbox" data-key="auto_ai_rewrite"> AI diễn đạt lại câu kịch bản mỗi lần đọc để đỡ lặp (tốn thêm phí AI, chậm hơn 1-3 giây; không dùng được với avatar dựng sẵn)</label>
-          <label class="full"><span class="label-row">Câu chung (mỗi dòng một câu, <code>{product}</code> = sản phẩm đang ghim)
+          <label class="full"><span class="label-row"><span>Câu chung (mỗi dòng một câu, <code>{product}</code> = sản phẩm đang ghim)</span>
             <button class="btn sm" id="sampleGeneral" type="button">Chèn câu mẫu</button></span>
             <textarea id="generalLines" rows="6" placeholder="Bạn nào mới vào live thì thả tim và follow shop nha."></textarea></label>
         </div>
       </div>
 
       <div class="card" id="cardProgram">
-        <h2>🔄 Kịch bản tự làm mới (AI viết + dựng sẵn)</h2>
-        <p class="hint">AI viết từng đoạn kịch bản mới cho sản phẩm đang ghim (mỗi đoạn một góc nói khác, không lặp các đoạn vừa phát), đọc thành tiếng và dựng sẵn avatar. Live phát lần lượt; khi nội dung mới còn ≤ X phút thì tự viết đoạn tiếp. Máy dựng chậm hơn thời gian thật sẽ phát lại đoạn cũ trong lúc chờ đoạn mới — hình luôn mượt, không chớp đen. Đoạn cũ tự xóa để không đầy ổ cứng. Cần bật AI.</p>
+        <h2>🔄 Kịch bản tự làm mới khi live</h2>
+        <p class="hint">Khi live tự động, app phát lần lượt các đoạn trong Hàng đợi audio (mục Kịch bản &amp; Audio) của sản phẩm đang ghim. Bật ô dưới thì khi nội dung mới còn ≤ X phút, AI tự viết + đọc đoạn tiếp (mỗi đoạn một góc nói khác, không lặp). Hết đoạn mới thì phát lại đoạn đã đọc lâu nhất — không bao giờ im lặng. Cần bật AI.</p>
         <div class="form-grid">
-          <label class="switch-row"><input type="checkbox" data-key="program_enabled"> Bật kịch bản tự làm mới khi live tự động</label>
-          <label class="switch-row"><input type="checkbox" data-key="program_duo"> 👥 Live đôi: AI viết hội thoại người dẫn + người phụ live (2 giọng)</label>
-          <label>Giọng người phụ live<select data-key="voice2" id="voice2Select"></select></label>
+          <label class="switch-row"><input type="checkbox" data-key="program_enabled"> Tự viết đoạn mới khi sắp hết</label>
+          <label>Viết đoạn mới khi nội dung mới còn ≤ (phút)<input type="number" data-key="program_refresh_min" min="2" max="30" step="0.5"></label>
+          <label>Giữ tối đa bao nhiêu đoạn mỗi sản phẩm<input type="number" data-key="program_keep" min="2" max="20"></label>
           <label>Người phụ gọi người dẫn là<select data-key="duo_call_host"><option value="chị">chị</option><option value="anh">anh</option><option value="">(không xưng hô)</option></select></label>
           <label>Người phụ đọc bình luận cho người dẫn trả lời<select data-key="duo_read_comments"><option value="alternate">Xen kẽ</option><option value="always">Luôn luôn</option><option value="off">Tắt</option></select></label>
           <label>Người phụ "xin deal" mỗi<select data-key="duo_deal_min"><option value="0">Tắt</option><option value="5">5 phút</option><option value="8">8 phút</option><option value="10">10 phút</option><option value="15">15 phút</option><option value="20">20 phút</option></select></label>
           <label data-plat="tiktok" class="switch-row"><input type="checkbox" data-key="duo_greets"> Người phụ chào người vào / cảm ơn follow, quà, chốt đơn</label>
           <label class="switch-row"><input type="checkbox" data-key="duo_real_coupon"> Giỏ hàng có mã giảm giá thật (người dẫn nhắc lấy mã; vẫn không tự bịa ưu đãi)</label>
-          <label>Viết đoạn mới khi nội dung mới còn ≤ (phút)<input type="number" data-key="program_refresh_min" min="2" max="30" step="0.5"></label>
-          <label>Độ dài mỗi đoạn (giây)<input type="number" data-key="program_segment_sec" min="45" max="300" step="15"></label>
-          <label>Giữ tối đa bao nhiêu đoạn mỗi sản phẩm<input type="number" data-key="program_keep" min="2" max="20"></label>
         </div>
-        <div class="inline" style="margin-top:10px">
-          <label class="inline" style="align-items:center;gap:6px">Chuẩn bị trước <input type="number" id="pgN" value="2" min="1" max="10" style="width:64px"> đoạn</label>
-          <button class="btn primary" id="pgPrepare" type="button">🎬 Chuẩn bị ngay</button>
-          <button class="btn ghost" id="pgClear" type="button">🗑 Xóa thư viện</button>
-        </div>
-        <div class="pg-tools">
-          <div>
-            <h3 class="sub-h">🎯 Tạo kịch bản cho sản phẩm</h3>
-            <div class="inline" style="flex-wrap:wrap;gap:8px">
-              <select id="pgProd"></select>
-              <label class="inline" style="gap:6px"><input type="number" id="pgMin" value="5" min="1" max="60" style="width:64px"> phút</label>
-              <button class="btn" id="pgPlan" type="button">✨ AI viết + đọc</button>
-            </div>
-            <p class="hint">Đoạn của sản phẩm nào chỉ phát khi sản phẩm đó đang ghim. Hết đoạn mới thì app tự phát lại đoạn cũ.</p>
-          </div>
-          <div>
-            <h3 class="sub-h">✍️ Kịch bản thủ công (không qua AI)</h3>
-            <select id="pgManProd"></select>
-            <textarea id="pgManText" rows="3" placeholder="Mỗi dòng một câu cho người dẫn đọc nguyên văn"></textarea>
-            <div class="inline" style="gap:8px;margin-top:6px">
-              <button class="btn" id="pgManGo" type="button">🔊 Đọc &amp; xếp vào hàng</button>
-              <button class="btn ghost" id="pgManFile" type="button">⬆️ Tải file âm thanh có sẵn</button>
-            </div>
-          </div>
-        </div>
-        <p class="hint" id="pgStatus"></p>
-        <div class="inline" style="gap:8px;margin:4px 0">
-          <label class="inline" style="gap:6px"><input type="checkbox" id="pgShowPlayed" checked> Hiện cả đoạn đã đọc (kho dự phòng)</label>
-          <button class="btn sm ghost" id="pgClearPlayed" type="button">🗑 Xóa hết đoạn đã đọc</button>
-        </div>
-        <div id="pgList"></div>
       </div>
     </section>
 
@@ -493,7 +459,96 @@
     </section>
     <section class="page" id="page-program">
       <header class="page-head"><h1>Kịch bản &amp; Audio</h1><button class="btn primary save-btn">Lưu</button></header>
-      <p class="hint">Live tự động, kịch bản AI viết và dựng sẵn, đoạn đọc tay và file âm thanh.</p>
+      <div class="ptabs">
+        <button class="ptab-btn on" type="button" data-ptab-go="pg-auto">⚡ Audio tự động</button>
+        <button class="ptab-btn" type="button" data-ptab-go="pg-manual">✍️ Kịch bản thủ công</button>
+        <button class="ptab-btn" type="button" data-ptab-go="pg-played">📁 Kho đã đọc <span class="pill-n" id="pgPlayedN">0</span></button>
+        <button class="ptab-btn" type="button" data-ptab-go="pg-lib">🗂 Kho theo sản phẩm</button>
+      </div>
+
+      <div class="ptab on" data-ptab="pg-auto">
+        <div class="pg-grid">
+          <div class="card">
+            <h2>🎬 Tạo kịch bản + audio</h2>
+            <p class="hint">Chọn sản phẩm, số phút mỗi sản phẩm, giọng đọc → AI viết kịch bản rồi đọc thành audio, xếp vào Hàng đợi. Lên live, app phát đúng audio của sản phẩm đang ghim.</p>
+            <div class="label-row"><span class="mini-h">Sản phẩm</span><label class="inline hint" style="gap:6px"><input type="checkbox" id="pgAll"> chọn tất cả</label></div>
+            <div class="pg-prods" id="pgProds"></div>
+            <div class="pg-nums">
+              <label>Số phút / sản phẩm<input type="number" id="pgMin" value="5" min="1" max="60"><span class="hint" id="pgMinHint"></span></label>
+              <label>Số vòng<input type="number" id="pgLoops" value="1" min="1" max="10"><span class="hint" id="pgLoopHint"></span></label>
+              <label>Tốc độ đọc (<span class="rateVal2">0</span>%)<input type="range" data-key="rate" min="-50" max="50" step="5"><span class="hint">âm = chậm · dương = nhanh</span></label>
+              <label>Độ dài mỗi đoạn (giây)<input type="number" data-key="program_segment_sec" min="45" max="300" step="15"><span class="hint">đoạn ngắn = đổi ý nhiều hơn</span></label>
+            </div>
+            <span class="mini-h">Kiểu live</span>
+            <div class="pg-mode">
+              <label class="pg-mode-opt"><input type="radio" name="pgMode" value="solo"> 🎙️ <b>Live đơn</b><span class="hint">1 người dẫn</span></label>
+              <label class="pg-mode-opt"><input type="radio" name="pgMode" value="duo"> 👥 <b>Live đôi</b><span class="hint">người dẫn + người phụ (2 giọng)</span></label>
+              <input type="checkbox" data-key="program_duo" id="pgDuo" hidden>
+            </div>
+            <div class="pg-voice">
+              <label>Giọng người dẫn<select data-key="voice" id="pgVoice"></select></label>
+              <label id="pgVoice2Row">Giọng người phụ live<select data-key="voice2" id="voice2Select"></select></label>
+              <span class="hint">Giọng và tốc độ dùng chung với mục Giọng nói. Đổi giọng thì audio cũ (giọng khác) không phát nữa.</span>
+            </div>
+            <div class="inline" style="gap:8px;margin-top:12px;flex-wrap:wrap">
+              <button class="btn primary" id="pgGo" type="button">✨ Tạo kịch bản + audio</button>
+              <button class="btn ghost" id="pgStop" type="button">⏹ Dừng tạo</button>
+            </div>
+            <p class="hint" id="pgStatus"></p>
+            <div class="pg-log" id="pgLog"><div class="empty">Chưa có tác vụ tạo kịch bản.</div></div>
+          </div>
+          <div class="card">
+            <div class="sub-head"><h2>🔊 Hàng đợi audio</h2>
+              <span class="inline" style="gap:6px;flex-wrap:wrap">
+                <button class="btn sm" type="button" data-ptab-go="pg-played">✅ Đã đọc (<span id="pgPlayedN2">0</span>)</button>
+                <button class="btn sm" id="pgMore" type="button" title="Tạo thêm cho các sản phẩm đang chọn">➕ Sinh thêm</button>
+                <button class="btn sm danger" id="pgQClear" type="button">Xóa hết hàng đợi</button>
+              </span></div>
+            <p class="hint" id="pgQSum"></p>
+            <div class="pg-list" id="pgQueue"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ptab" data-ptab="pg-manual">
+        <div class="pg-grid">
+          <div class="card">
+            <h2>✍️ Kịch bản gõ tay → audio</h2>
+            <p class="hint">Tự gõ lời muốn đọc — <b>không gọi AI</b>. Mỗi dòng một câu. Audio vào chung Hàng đợi, phát khi sản phẩm đã chọn đang ghim.</p>
+            <label class="mini-h">Sản phẩm<select id="pgManProd"></select></label>
+            <label class="mini-h">Nội dung sẽ đọc<textarea id="pgManText" rows="8" placeholder="Dạ em xin phép tư vấn thêm về sản phẩm..."></textarea></label>
+            <p class="hint">🎙️ Đọc bằng giọng và tốc độ đang chọn ở tab Audio tự động.</p>
+            <button class="btn primary wide" id="pgManGo" type="button">🔊 Tạo audio và xếp hàng</button>
+          </div>
+          <div class="card">
+            <h2>⬆️ Tải file âm thanh có sẵn</h2>
+            <p class="hint">Dùng file bạn tự thu sẵn: <code>.wav</code>, <code>.mp3</code>, <code>.flac</code>, <code>.ogg</code>. File được đổi sang WAV khi tải lên, vào chung Hàng đợi và phát khi sản phẩm đã chọn đang ghim.</p>
+            <label class="mini-h">Sản phẩm<select id="pgFileProd"></select></label>
+            <button class="btn primary wide" id="pgManFile" type="button">📂 Chọn file và xếp hàng</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ptab" data-ptab="pg-played">
+        <div class="card">
+          <div class="sub-head"><h2>✅ Đã đọc xong</h2>
+            <span class="inline" style="gap:8px;align-items:center"><span class="hint" id="pgPlayedSum"></span>
+              <button class="btn sm danger" id="pgClearPlayed" type="button">Xóa hết mục đã đọc</button></span></div>
+          <p class="hint">Đoạn đọc xong chuyển vào đây, <b>không bị xóa</b>. Khi hàng đợi hết mà đoạn mới chưa kịp tạo, app tự đọc lại đoạn ở đây (đoạn đọc lâu nhất trước) thay vì im lặng. Bấm <b>Thêm lại vào hàng đợi</b> để phát lại sớm.</p>
+          <div class="pg-list" id="pgPlayed"></div>
+        </div>
+      </div>
+
+      <div class="ptab" data-ptab="pg-lib">
+        <div class="card">
+          <div class="sub-head"><h2>🗂 Kịch bản theo sản phẩm &amp; hàng chờ</h2>
+            <span class="inline" style="gap:8px;align-items:center"><span class="hint" id="pgLibSum"></span>
+              <button class="btn sm" id="pgReload" type="button">↻ Tải lại</button>
+              <button class="btn sm danger" id="pgClear" type="button">Xóa tất cả</button></span></div>
+          <p class="hint"><b>Xóa đoạn chờ</b>: bỏ các đoạn chưa đọc của sản phẩm (giữ đoạn đã đọc). <b>Xóa hết</b>: bỏ mọi đoạn của sản phẩm, cả audio — lần tạo sau AI viết lại từ đầu (tốn phí AI). Đoạn gõ tay / file tải lên cũng bị xóa theo.</p>
+          <div class="pg-list" id="pgLib"></div>
+        </div>
+      </div>
     </section>
     <section class="page" id="page-avatar">
       <header class="page-head"><h1>Avatar &amp; Overlay</h1><button class="btn primary save-btn">Lưu</button></header>
