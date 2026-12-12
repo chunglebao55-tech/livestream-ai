@@ -71,7 +71,7 @@ def main():
             req = urllib.request.Request(url + "/v1/generate", method="POST",
                                          data=json.dumps({"machine": "DEPLOY-CHECK",
                                                           "prompt": "Trả lời đúng một chữ: OK"}).encode(),
-                                         headers={"Content-Type": "application/json", "User-Agent": "LivestreamAI"})
+                                         headers={"Content-Type": "application/json", "User-Agent": "LiveMate"})
             with urllib.request.urlopen(req, timeout=30) as r:
                 out = json.loads(r.read())
             print(f"     Gemini trả lời: {out.get('text')!r} (mô hình {out.get('model')})")

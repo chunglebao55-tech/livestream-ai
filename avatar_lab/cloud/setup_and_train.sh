@@ -10,7 +10,7 @@ VIDEOS=()
 for v in "$@"; do VIDEOS+=("$(readlink -f "$v")"); done
 [ ${#VIDEOS[@]} -gt 0 ] || { echo "Thiếu video"; exit 1; }
 LAB=$(cd "$(dirname "$0")/.." && pwd)
-export AVATAR_HOME=${AVATAR_HOME:-$HOME/LivestreamAI-Avatar}
+export AVATAR_HOME=${AVATAR_HOME:-$HOME/LiveMate-Avatar}
 MUSETALK_COMMIT=c7513c27150a86d8c11222a5058940269fd06196   # bản đã kiểm tra
 mkdir -p "$AVATAR_HOME" && cd "$AVATAR_HOME"
 

@@ -8,7 +8,8 @@ import sys
 import threading
 from pathlib import Path
 
-APP_NAME = "LivestreamAI"
+APP_NAME = "LiveMate"
+LEGACY_NAME = "LivestreamAI"  # tên cũ: dữ liệu ở thư mục này được tự chuyển sang tên mới
 
 # dữ liệu riêng theo sàn (TikTok / Shopee / Facebook): đổi sàn là đổi bộ này
 PLATFORM_KEYS = ("products", "product_sets", "product_set_idx", "qa_general", "general_lines", "rules",
@@ -183,15 +184,70 @@ DEFAULT_SETTINGS: dict = {
 }
 
 
-def config_dir() -> Path:
+_config_dir: Path | None = None
+
+
+def _config_base() -> Path:
     if sys.platform == "win32":
-        base = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
-    elif sys.platform == "darwin":
-        base = Path.home() / "Library" / "Application Support"
-    else:
-        base = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
-    d = base / APP_NAME
+        return Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support"
+    return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+
+
+def _move_legacy(old: Path, new: Path) -> Path:
+    """Đổi tên thư mục cũ sang tên mới (cùng ổ đĩa nên tức thì). Đang bị khóa thì dùng tạm thư mục cũ."""
+    if new.exists() or not old.is_dir():
+        return new
+    try:
+        old.rename(new)
+        return new
+    except OSError:
+        return old
+
+
+def _fix_paths(files, pairs) -> None:
+    """Sửa đường dẫn tuyệt đối đã lưu (cài đặt, kịch bản...) sau khi đổi tên thư mục."""
+    pairs = [(json.dumps(str(o))[1:-1], json.dumps(str(n))[1:-1]) for o, n in pairs] + \
+            [(o.as_posix(), n.as_posix()) for o, n in pairs]
+    for f in files:
+        try:
+            t = f.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        t2 = t
+        for o, n in pairs:
+            t2 = t2.replace(o, n)
+        if t2 != t:
+            try:
+                f.write_text(t2, encoding="utf-8")
+            except OSError:
+                pass
+
+
+def pack_home(kind: str) -> Path:
+    """Thư mục gói cài riêng (kind = "Avatar" / "Voice"): ~/LiveMate-<kind>, còn bản cũ thì dùng ~/LivestreamAI-<kind>."""
+    new = Path.home() / f"{APP_NAME}-{kind}"
+    old = Path.home() / f"{LEGACY_NAME}-{kind}"
+    return old if (not new.exists() and old.is_dir()) else new
+
+
+def config_dir() -> Path:
+    global _config_dir
+    if _config_dir is not None:
+        return _config_dir
+    base = _config_base()
+    d = _move_legacy(base / LEGACY_NAME, base / APP_NAME)
     d.mkdir(parents=True, exist_ok=True)
+    moved = [(base / LEGACY_NAME, d)] if d.name == APP_NAME else []
+    for kind in ("Avatar", "Voice"):  # gói avatar / giọng đọc cài riêng
+        if not os.environ.get(f"{kind.upper()}_HOME"):
+            old, new = Path.home() / f"{LEGACY_NAME}-{kind}", Path.home() / f"{APP_NAME}-{kind}"
+            if not new.exists() and old.is_dir() and _move_legacy(old, new) == new:
+                moved.append((old, new))
+    if moved:
+        _fix_paths([*d.glob("*.json"), *d.glob("video_check/*.json")], moved)
+    _config_dir = d
     return d
 
 

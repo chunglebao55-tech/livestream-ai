@@ -14,7 +14,7 @@ from typing import Callable
 
 from . import __version__
 
-USER_AGENT = f"LivestreamAI/{__version__}"
+USER_AGENT = f"LiveMate/{__version__}"
 
 
 def _resource(rel: str) -> Path:
@@ -32,8 +32,9 @@ def release_config() -> dict:
 
 def manifest_url() -> str:
     """URL of latest.json: env override (for testing) or release_config.json bundled at build time."""
-    if os.environ.get("LIVESTREAMAI_UPDATE_URL"):
-        return os.environ["LIVESTREAMAI_UPDATE_URL"]
+    url = os.environ.get("LIVEMATE_UPDATE_URL") or os.environ.get("LIVESTREAMAI_UPDATE_URL")
+    if url:
+        return url
     return to_direct_url(release_config().get("manifest_link", ""))
 
 

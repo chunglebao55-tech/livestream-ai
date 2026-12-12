@@ -40,7 +40,10 @@ SR = 48000
 
 
 def voice_home() -> Path:
-    return Path(os.environ.get("VOICE_HOME", Path.home() / "LivestreamAI-Voice"))
+    if os.environ.get("VOICE_HOME"):
+        return Path(os.environ["VOICE_HOME"])
+    new, old = Path.home() / "LiveMate-Voice", Path.home() / "LivestreamAI-Voice"
+    return old if (not new.exists() and old.is_dir()) else new
 
 
 def slug(name: str) -> str:

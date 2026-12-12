@@ -114,7 +114,10 @@ def runs(mask: np.ndarray, value: bool = True):
 # ---------- đo từng khung hình ----------
 def avatar_home() -> Path:
     import os
-    return Path(os.environ.get("AVATAR_HOME", Path.home() / "LivestreamAI-Avatar"))
+    if os.environ.get("AVATAR_HOME"):
+        return Path(os.environ["AVATAR_HOME"])
+    new, old = Path.home() / "LiveMate-Avatar", Path.home() / "LivestreamAI-Avatar"
+    return old if (not new.exists() and old.is_dir()) else new
 
 
 def landmarker_model() -> str:

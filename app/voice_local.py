@@ -2,7 +2,7 @@
 
 Giọng trong cài đặt có dạng "vieneu:<tên giọng có sẵn>" hoặc "vieneu:custom:<id>" (giọng nhân bản).
 Dịch vụ chỉ bật khi cần (lần đầu đọc bằng giọng VieNeu / khi nhân bản), tự khởi động lại nếu chết, tự thoát khi app đóng.
-Gói giọng cài riêng bằng voice_lab/setup_voice.bat (vào %USERPROFILE%\\LivestreamAI-Voice, ~1.5GB, không cần card).
+Gói giọng cài riêng bằng voice_lab/setup_voice.bat (vào %USERPROFILE%\\LiveMate-Voice, ~1.5GB, không cần card).
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from .config import config_dir
+from .config import config_dir, pack_home
 
 PREFIX = "vieneu:"
 # danh sách giọng có sẵn (để hiện ngay khi app mở, trước khi dịch vụ chạy); dịch vụ là nguồn chuẩn
@@ -38,7 +38,7 @@ def _resource(rel: str) -> Path:
 
 
 def voice_home() -> Path:
-    return Path(os.environ.get("VOICE_HOME", Path.home() / "LivestreamAI-Voice"))
+    return Path(os.environ.get("VOICE_HOME") or pack_home("Voice"))
 
 
 def env_python() -> Path:

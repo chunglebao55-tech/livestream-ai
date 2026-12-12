@@ -1,10 +1,12 @@
 @echo off
 rem Cai "goi Avatar nguoi that" (MuseTalk 1.5) tren Windows + card NVIDIA. Can ~12GB dia trong, mang on dinh.
-rem Moi thu nam trong %USERPROFILE%\LivestreamAI-Avatar (Python rieng, MuseTalk, trong so, avatar da chuan bi).
+rem Moi thu nam trong %USERPROFILE%\LiveMate-Avatar (Python rieng, MuseTalk, trong so, avatar da chuan bi).
 rem Khong can cai san Python/Git/CUDA: tu tai uv (quan ly Python) va ffmpeg bang winget, ma nguon bang curl + tar.
 setlocal
 set "LAB=%~dp0"
-set "ROOT=%USERPROFILE%\LivestreamAI-Avatar"
+set "ROOT=%USERPROFILE%\LiveMate-Avatar"
+rem may da cai ban cu (ten LivestreamAI) thi cai tiep vao do; app tu doi ten khi mo
+if not exist "%ROOT%" if exist "%USERPROFILE%\LivestreamAI-Avatar" set "ROOT=%USERPROFILE%\LivestreamAI-Avatar"
 set "COMMIT=c7513c27150a86d8c11222a5058940269fd06196"
 echo === Cai goi Avatar nguoi that vao %ROOT% ===
 

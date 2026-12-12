@@ -1,9 +1,11 @@
 @echo off
 rem Cai "goi giong offline" (VieNeu-TTS v3 Turbo, Apache-2.0): giong co san + nhan ban giong. Khong can card do hoa.
-rem Moi thu nam trong %USERPROFILE%\LivestreamAI-Voice (Python rieng + mo hinh ~1.5GB).
+rem Moi thu nam trong %USERPROFILE%\LiveMate-Voice (Python rieng + mo hinh ~1.5GB).
 setlocal
 set "LAB=%~dp0"
-set "ROOT=%USERPROFILE%\LivestreamAI-Voice"
+set "ROOT=%USERPROFILE%\LiveMate-Voice"
+rem may da cai ban cu (ten LivestreamAI) thi cai tiep vao do; app tu doi ten khi mo
+if not exist "%ROOT%" if exist "%USERPROFILE%\LivestreamAI-Voice" set "ROOT=%USERPROFILE%\LivestreamAI-Voice"
 echo === Cai goi giong offline vao %ROOT% ===
 
 where uv >nul 2>nul || winget install --id astral-sh.uv -e --silent --accept-source-agreements --accept-package-agreements

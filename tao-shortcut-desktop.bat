@@ -1,7 +1,7 @@
 @echo off
 rem Tao shortcut "LiveMate" ngoai Desktop, tro toi ban build trong dist\
 setlocal
-set "EXE=%~dp0dist\LivestreamAI\LivestreamAI.exe"
+set "EXE=%~dp0dist\LiveMate\LiveMate.exe"
 if not exist "%EXE%" (
   echo Chua co ban build. Chay "python build.py" truoc.
   pause
@@ -10,7 +10,7 @@ if not exist "%EXE%" (
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$d=[Environment]::GetFolderPath('Desktop');" ^
   "$s=(New-Object -ComObject WScript.Shell).CreateShortcut(\"$d\LiveMate.lnk\");" ^
-  "$s.TargetPath='%EXE%'; $s.WorkingDirectory='%~dp0dist\LivestreamAI'; $s.IconLocation='%EXE%,0';" ^
+  "$s.TargetPath='%EXE%'; $s.WorkingDirectory='%~dp0dist\LiveMate'; $s.IconLocation='%EXE%,0';" ^
   "$s.Description='LiveMate'; $s.Save()"
 echo Da tao shortcut "LiveMate" ngoai Desktop.
 pause

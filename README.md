@@ -41,9 +41,9 @@ Tạo bản phát hành có link tải cố định: `git tag v1.0.1 && git push
 python build.py                 # ra dist/
 ```
 
-Windows có thêm bộ cài: chạy `tao-bo-cai.bat` (tự cài Inno Setup, build, tạo `installer_output/LivestreamAI-Setup-x.y.z.exe`).
+Windows có thêm bộ cài: chạy `tao-bo-cai.bat` (tự cài Inno Setup, build, tạo `installer_output/LiveMate-Setup-x.y.z.exe`).
 
-macOS: app chưa ký nên lần đầu mở bằng chuột phải → **Open**. Linux: `chmod +x LivestreamAI-Linux-x86_64.AppImage` rồi chạy.
+macOS: app chưa ký nên lần đầu mở bằng chuột phải → **Open**. Linux: `chmod +x LiveMate-Linux-x86_64.AppImage` rồi chạy.
 
 ## Bán app cho khách
 
@@ -60,9 +60,9 @@ macOS: app chưa ký nên lần đầu mở bằng chuột phải → **Open**. 
 
 - Claude API key: nhập trong **Cài đặt**, hoặc đặt biến môi trường `ANTHROPIC_API_KEY`.
 - Cài đặt lưu tại:
-  - Windows: `%APPDATA%\LivestreamAI\settings.json`
-  - macOS: `~/Library/Application Support/LivestreamAI/settings.json`
-  - Linux: `~/.config/LivestreamAI/settings.json`
+  - Windows: `%APPDATA%\LiveMate\settings.json`
+  - macOS: `~/Library/Application Support/LiveMate/settings.json`
+  - Linux: `~/.config/LiveMate/settings.json`
 
 ## Lưu ý
 

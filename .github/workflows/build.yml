@@ -24,7 +24,7 @@ jobs:
         run: iscc installer.iss
       - uses: actions/upload-artifact@v4
         with:
-          name: LivestreamAI-Windows
+          name: LiveMate-Windows
           path: installer_output/*.exe
 
   # Tạm tắt macOS/Linux: làm Windows trước. Bật lại bằng cách xóa dòng "if: false".
@@ -40,13 +40,13 @@ jobs:
       - run: python build.py
       - name: Build DMG
         run: |
-          mkdir -p dmg && cp -R dist/LivestreamAI.app dmg/
+          mkdir -p dmg && cp -R dist/LiveMate.app dmg/
           ln -s /Applications dmg/Applications
-          hdiutil create -volname "LiveMate" -srcfolder dmg -ov -format UDZO LivestreamAI-macOS.dmg
+          hdiutil create -volname "LiveMate" -srcfolder dmg -ov -format UDZO LiveMate-macOS.dmg
       - uses: actions/upload-artifact@v4
         with:
-          name: LivestreamAI-macOS
-          path: LivestreamAI-macOS.dmg
+          name: LiveMate-macOS
+          path: LiveMate-macOS.dmg
 
   linux:
     if: false
@@ -66,29 +66,29 @@ jobs:
       - name: Build AppImage
         run: |
           mkdir -p AppDir/usr/bin
-          cp -R dist/LivestreamAI/. AppDir/usr/bin/
+          cp -R dist/LiveMate/. AppDir/usr/bin/
           cp assets/icon.png AppDir/livestreamai.png
           cat > AppDir/livestreamai.desktop <<'EOF'
           [Desktop Entry]
           Type=Application
           Name=LiveMate
-          Exec=LivestreamAI
+          Exec=LiveMate
           Icon=livestreamai
           Categories=AudioVideo;Network;
           EOF
           cat > AppDir/AppRun <<'EOF'
           #!/bin/sh
           HERE="$(dirname "$(readlink -f "$0")")"
-          exec "$HERE/usr/bin/LivestreamAI" "$@"
+          exec "$HERE/usr/bin/LiveMate" "$@"
           EOF
           chmod +x AppDir/AppRun
           wget -q https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage -O appimagetool
           chmod +x appimagetool
-          ARCH=x86_64 ./appimagetool AppDir LivestreamAI-Linux-x86_64.AppImage
+          ARCH=x86_64 ./appimagetool AppDir LiveMate-Linux-x86_64.AppImage
       - uses: actions/upload-artifact@v4
         with:
-          name: LivestreamAI-Linux
-          path: LivestreamAI-Linux-x86_64.AppImage
+          name: LiveMate-Linux
+          path: LiveMate-Linux-x86_64.AppImage
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')

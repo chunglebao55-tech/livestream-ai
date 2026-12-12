@@ -21,8 +21,9 @@ class BuiltinError(Exception):
 
 def builtin_url() -> str:
     """Máy chủ AI có sẵn của người bán (cloud_ai/, giữ khóa Gemini). Trống = chưa triển khai."""
-    if os.environ.get("LIVESTREAMAI_AI_URL"):
-        return os.environ["LIVESTREAMAI_AI_URL"].rstrip("/")
+    url = os.environ.get("LIVEMATE_AI_URL") or os.environ.get("LIVESTREAMAI_AI_URL")
+    if url:
+        return url.rstrip("/")
     from .updater import release_config
     return (release_config().get("ai_proxy_url") or "").strip().rstrip("/")
 
@@ -197,7 +198,7 @@ class AIResponder:
         body = json.dumps({"license": (s.get("license_key") or "").strip() or None, "machine": machine_code(),
                            "system": system, "prompt": prompt, "schema": schema}).encode()
         req = urllib.request.Request(builtin_url() + "/v1/generate", data=body, method="POST",
-                                     headers={"Content-Type": "application/json", "User-Agent": "LivestreamAI"})
+                                     headers={"Content-Type": "application/json", "User-Agent": "LiveMate"})
 
         def go():
             try:

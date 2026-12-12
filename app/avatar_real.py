@@ -1,7 +1,7 @@
 """Điều khiển dịch vụ avatar người thật (avatar_lab/lab/live.py) chạy trong môi trường Python riêng có GPU.
 
 App chính không cần torch: chỉ bật tiến trình con, gửi lệnh qua HTTP 127.0.0.1, tự khởi động lại nếu tiến trình chết.
-Gói avatar cài riêng bằng avatar_lab/setup_windows.bat (vào %USERPROFILE%\\LivestreamAI-Avatar).
+Gói avatar cài riêng bằng avatar_lab/setup_windows.bat (vào %USERPROFILE%\\LiveMate-Avatar).
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from .config import config_dir
+from .config import config_dir, pack_home
 
 
 def _resource(rel: str) -> Path:
@@ -25,7 +25,7 @@ def _resource(rel: str) -> Path:
 
 
 def avatar_home() -> Path:
-    return Path(os.environ.get("AVATAR_HOME", Path.home() / "LivestreamAI-Avatar"))
+    return Path(os.environ.get("AVATAR_HOME") or pack_home("Avatar"))
 
 
 def env_python() -> Path:

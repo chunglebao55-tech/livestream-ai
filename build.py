@@ -2,7 +2,7 @@
 
     python build.py
 
-Output: dist/LivestreamAI/ (Windows/Linux) or dist/LivestreamAI.app (macOS).
+Output: dist/LiveMate/ (Windows/Linux) or dist/LiveMate.app (macOS).
 PyInstaller cannot cross-compile: build on each OS you want to ship.
 """
 import os
@@ -13,7 +13,7 @@ import PyInstaller.__main__
 sep = ";" if sys.platform == "win32" else ":"
 args = [
     "main.py",
-    "--name=LivestreamAI",
+    "--name=LiveMate",
     "--noconfirm",
     "--windowed",
     f"--add-data=web{sep}web",

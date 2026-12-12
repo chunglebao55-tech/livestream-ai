@@ -105,7 +105,7 @@ cả quy trình. Chưa đủ realtime 25 khung/s → dựng sẵn các câu kị
 - **Không bao giờ đứng hình**: lúc không nói phát chính video gốc (chớp mắt, thở). Khung nghỉ giữ sẵn JPEG trong RAM → đều 25 khung/s.
   Hết câu, trạng thái nghỉ đi tiếp từ đúng khung gốc cuối câu; vào câu có hòa trộn 5 khung.
 - **Dựng sẵn kịch bản** (nút trong app): mọi câu live tự động + câu đệm được đọc sẵn và dựng khi rảnh, lưu ở
-  `%USERPROFILE%\LivestreamAI-Avatar\cache` → lúc live phát ngay, card chỉ dựng tức thời câu trả lời bình luận.
+  `%USERPROFILE%\LiveMate-Avatar\cache` → lúc live phát ngay, card chỉ dựng tức thời câu trả lời bình luận.
 - **Câu đệm**: trả lời bình luận chưa dựng sẵn và card chậm → avatar nói ngay "Dạ, bạn đợi shop xíu nha" (đã dựng sẵn)
   trong lúc card dựng câu trả lời; vừa dựng vừa phát khi tốc độ đuổi kịp.
 - **Tự phục hồi**: tràn VRAM → giảm batch dựng tiếp; dựng lỗi → vẫn phát tiếng trên khung gốc (không mất lời);
