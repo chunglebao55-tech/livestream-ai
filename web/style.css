@@ -917,3 +917,9 @@ input[type=checkbox].sw:checked { background: var(--accent); border-color: var(-
 input[type=checkbox].sw:checked::after { left: 18px; background: #fff; }
 
 .av-mode-k { text-transform: none !important; letter-spacing: 0 !important; font-size: 13px !important; }
+
+/* logo ngang (biểu tượng + chữ LiveMate) ở thanh bên */
+.brand-full { flex-direction: column; align-items: flex-start; gap: 2px; padding: 0 8px 16px; }
+.logo-full { height: 40px; width: auto; display: block; }
+.brand-full .brand-ver { padding-left: 52px; margin-top: -6px; }
+:root[data-theme="light"] .logo-full { content: url(logo_full_light.png); }
