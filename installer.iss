@@ -95,7 +95,9 @@ var
   Code: Integer;
 begin
   Result := '';
-  HadDesktop := FileExists(ExpandConstant('{autodesktop}\{#AppName}.lnk'));
+  { đã có lối tắt Desktop (tên mới, hoặc tên cũ "Livestream AI" sắp bị xóa) thì tạo lại trỏ sang exe mới }
+  HadDesktop := FileExists(ExpandConstant('{autodesktop}\{#AppName}.lnk')) or
+                FileExists(ExpandConstant('{autodesktop}\Livestream AI.lnk'));
   OldDir := PrevAppDir;
   { app tên cũ chạy ở thư mục khác nên trình đóng app của Windows không thấy: tự tắt }
   if (OldDir <> '') and FileExists(AddBackslash(OldDir) + '{#OldExe}') then
