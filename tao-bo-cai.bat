@@ -1,5 +1,5 @@
 @echo off
-rem Tao bo cai Windows: installer_output\LivestreamAI-Setup-1.0.0.exe
+rem Tao bo cai Windows: installer_output\LiveMate-Setup-1.0.0.exe
 setlocal
 cd /d "%~dp0"
 
@@ -23,6 +23,6 @@ echo [3/3] Tao bo cai...
 "%ISCC%" installer.iss || (echo Tao bo cai loi. & pause & exit /b 1)
 
 echo.
-echo Xong! Bo cai: %~dp0installer_output\LivestreamAI-Setup-1.0.0.exe
+echo Xong! Bo cai: %~dp0installer_output\LiveMate-Setup-1.0.0.exe
 start "" "%~dp0installer_output"
 pause

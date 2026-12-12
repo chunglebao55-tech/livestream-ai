@@ -79,7 +79,7 @@ PAGE_JS = r"""
     const bar = document.createElement('div');
     bar.style.cssText = 'position:fixed;z-index:2147483647;top:0;left:0;right:0;padding:12px;font:600 16px sans-serif;' +
       'background:#6c5cff;color:#fff;text-align:center;box-shadow:0 2px 12px #0006';
-    bar.textContent = 'Livestream AI: bấm vào TÊN người bình luận (Esc để hủy)';
+    bar.textContent = 'LiveMate: bấm vào TÊN người bình luận (Esc để hủy)';
     document.documentElement.appendChild(bar);
     let step = 0, nameEl = null, hovered = null;
     const over = (e) => { if (hovered) hovered.style.outline = ''; hovered = e.target; if (hovered !== bar) hovered.style.outline = '2px solid #fbbf24'; };
@@ -114,7 +114,7 @@ PAGE_JS = r"""
     const bar = document.createElement('div');
     bar.style.cssText = 'position:fixed;z-index:2147483647;top:0;left:0;right:0;padding:12px;font:600 16px sans-serif;' +
       'background:#3b82f6;color:#fff;text-align:center;box-shadow:0 2px 12px #0006';
-    bar.textContent = 'Livestream AI: bấm vào nút GHIM của một sản phẩm bất kỳ (Esc để hủy)';
+    bar.textContent = 'LiveMate: bấm vào nút GHIM của một sản phẩm bất kỳ (Esc để hủy)';
     document.documentElement.appendChild(bar);
     let hovered = null;
     const over = (e) => { if (hovered) hovered.style.outline = ''; hovered = e.target; if (hovered !== bar) hovered.style.outline = '2px solid #ffd54f'; };
@@ -170,7 +170,7 @@ PAGE_JS = r"""
     const bar = document.createElement('div');
     bar.style.cssText = 'position:fixed;z-index:2147483647;top:0;left:0;right:0;padding:12px;font:600 16px sans-serif;' +
       'background:#0a9d6e;color:#fff;text-align:center;box-shadow:0 2px 12px #0006';
-    bar.textContent = 'Livestream AI: bấm vào Ô NHẬP BÌNH LUẬN (chỗ bạn gõ chữ để chat) — Esc để hủy';
+    bar.textContent = 'LiveMate: bấm vào Ô NHẬP BÌNH LUẬN (chỗ bạn gõ chữ để chat) — Esc để hủy';
     document.documentElement.appendChild(bar);
     let hovered = null;
     const over = (e) => { if (hovered) hovered.style.outline = ''; hovered = e.target; if (hovered !== bar) hovered.style.outline = '2px solid #4cff9f'; };

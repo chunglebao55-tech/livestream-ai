@@ -46,7 +46,7 @@ cd /d "%LAB%"
 echo [6/6] Kiem tra card do hoa...
 "%PY%" -c "import torch, pkg_resources, mmpose; assert torch.cuda.is_available(); print('GPU:', torch.cuda.get_device_name(0))" || goto :err
 echo.
-echo XONG. Quay lai app Livestream AI - Cai dat - Avatar nguoi that - Khoi dong avatar.
+echo XONG. Quay lai app LiveMate - Cai dat - Avatar nguoi that - Khoi dong avatar.
 pause
 exit /b 0
 :err

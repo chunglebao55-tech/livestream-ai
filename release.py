@@ -78,7 +78,7 @@ def main() -> None:
     print("[3/4] Tạo bộ cài...")
     subprocess.run([find_iscc(), f"/DAppVersion={version}", "installer.iss"], cwd=ROOT, check=True,
                    stdout=subprocess.DEVNULL)
-    setup = ROOT / "installer_output" / f"LivestreamAI-Setup-{version}.exe"
+    setup = ROOT / "installer_output" / f"LiveMate-Setup-{version}.exe"
     data = setup.read_bytes()
     sha = hashlib.sha256(data).hexdigest()
 

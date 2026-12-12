@@ -1,8 +1,8 @@
-﻿; Bộ cài Windows cho Livestream AI (Inno Setup 6)
+﻿; Bộ cài Windows cho LiveMate (Inno Setup 6)
 ; Build: chạy "python build.py" trước, rồi: ISCC installer.iss
-; Kết quả: installer_output\LivestreamAI-Setup-<version>.exe
+; Kết quả: installer_output\LiveMate-Setup-<version>.exe
 
-#define AppName "Livestream AI"
+#define AppName "LiveMate"
 #ifndef AppVersion
   ; release.py truyền vào: ISCC /DAppVersion=1.2.3 installer.iss
   #define AppVersion "1.0.0"
@@ -16,11 +16,13 @@ AppVersion={#AppVersion}
 AppPublisher={#AppName}
 DefaultDirName={autopf}\LivestreamAI
 DefaultGroupName={#AppName}
+; đổi tên app: không dùng lại thư mục Start Menu cũ
+UsePreviousGroup=no
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=installer_output
-OutputBaseFilename=LivestreamAI-Setup-{#AppVersion}
+OutputBaseFilename=LiveMate-Setup-{#AppVersion}
 SetupIconFile=icon.ico
 UninstallDisplayIcon={app}\{#AppExe}
 Compression=lzma2
@@ -40,6 +42,9 @@ Name: "desktopicon"; Description: "Tạo biểu tượng ngoài Desktop"; Flags:
 [InstallDelete]
 ; Xóa thư viện của bản cũ để không lẫn file khi cập nhật
 Type: filesandordirs; Name: "{app}\_internal"
+; lối tắt mang tên cũ (trước khi đổi tên thành LiveMate)
+Type: files; Name: "{autodesktop}\Livestream AI.lnk"
+Type: filesandordirs; Name: "{autoprograms}\Livestream AI"
 
 [Files]
 Source: "dist\LivestreamAI\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

@@ -1,4 +1,4 @@
-// Máy chủ AI trung gian của Livestream AI (Cloudflare Worker).
+// Máy chủ AI trung gian của LiveMate (Cloudflare Worker).
 //
 // App của khách KHÔNG chứa khóa Gemini. App gửi key bản quyền + mã máy -> Worker kiểm chữ ký Ed25519 của key
 // (bằng khóa CÔNG KHAI, giống hệt app), giới hạn số lượt, rồi gọi Gemini bằng khóa của chủ shop (biến bí mật

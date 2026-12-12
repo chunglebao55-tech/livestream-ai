@@ -25,7 +25,7 @@ set "HF_HUB_DISABLE_SYMLINKS_WARNING=1"
 set "PYTHONIOENCODING=utf-8"
 "%PY%" -c "from vieneu import Vieneu; t=Vieneu(); a=t.infer('Xin chào, giọng đọc offline đã sẵn sàng.'); print('OK', len(a)/48000, 'giay')" || goto :err
 echo.
-echo XONG. Mo lai app Livestream AI - Cai dat - Giong doc: chon giong offline hoac tao giong nhan ban.
+echo XONG. Mo lai app LiveMate - Cai dat - Giong doc: chon giong offline hoac tao giong nhan ban.
 pause
 exit /b 0
 :err

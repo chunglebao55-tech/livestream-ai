@@ -285,7 +285,7 @@ Cần máy thuê GPU Linux có card >= 24GB (khuyên 48-80GB): RunPod, Vast.ai, 
      ~/LivestreamAI-Avatar/runs/{name}/best_unet.pth
    (thư mục select/ bên cạnh có video + báo cáo chấm điểm từng bản để xem bằng mắt)
 
-4. Trong app Livestream AI > Avatar người thật > "Mô hình đã train riêng": chọn file best_unet.pth > Khởi động avatar.
+4. Trong app LiveMate > Avatar người thật > "Mô hình đã train riêng": chọn file best_unet.pth > Khởi động avatar.
    Rồi bấm "Tự chấm khẩu hình" để so điểm với mô hình gốc.
 
 Lưu ý: chỉ train trên video của chính bạn hoặc người đã đồng ý. Train xong nhớ TẮT máy thuê để không mất tiền.

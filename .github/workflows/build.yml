@@ -42,7 +42,7 @@ jobs:
         run: |
           mkdir -p dmg && cp -R dist/LivestreamAI.app dmg/
           ln -s /Applications dmg/Applications
-          hdiutil create -volname "Livestream AI" -srcfolder dmg -ov -format UDZO LivestreamAI-macOS.dmg
+          hdiutil create -volname "LiveMate" -srcfolder dmg -ov -format UDZO LivestreamAI-macOS.dmg
       - uses: actions/upload-artifact@v4
         with:
           name: LivestreamAI-macOS
@@ -71,7 +71,7 @@ jobs:
           cat > AppDir/livestreamai.desktop <<'EOF'
           [Desktop Entry]
           Type=Application
-          Name=Livestream AI
+          Name=LiveMate
           Exec=LivestreamAI
           Icon=livestreamai
           Categories=AudioVideo;Network;

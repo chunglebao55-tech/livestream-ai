@@ -88,7 +88,7 @@ def build_system_prompt(s: dict) -> str:
 
 
 PROVIDERS = {
-    "builtin": {"label": "AI có sẵn của Livestream AI", "key": "", "model": ""},
+    "builtin": {"label": "AI có sẵn của LiveMate", "key": "", "model": ""},
     "claude": {"label": "Claude (Anthropic)", "key": "anthropic_api_key", "model": "model"},
     "openai": {"label": "ChatGPT (OpenAI)", "key": "openai_api_key", "model": "openai_model"},
     "gemini": {"label": "Gemini (Google)", "key": "gemini_api_key", "model": "gemini_model"},
@@ -158,7 +158,7 @@ class AIResponder:
         """Chat models the key can use, best default first (fast 'mini'/'flash' tier, newest first)."""
         if effective_provider({**s, "ai_provider": provider}) == "builtin":
             await self._builtin(s, "", "Trả lời đúng một chữ: OK", None)  # kiểm tra kết nối máy chủ AI
-            return ["tự động (máy chủ Livestream AI chọn)"]
+            return ["tự động (máy chủ LiveMate chọn)"]
         key = (s.get(PROVIDERS[provider]["key"]) or "").strip()
         client = self._client(provider, key, (s.get("compat_base_url") or "") if provider == "compat" else "")
         if provider == "claude":

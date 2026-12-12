@@ -1,4 +1,4 @@
-# Livestream AI
+# LiveMate
 
 App desktop hỗ trợ livestream bán hàng TikTok: đọc bình luận theo thời gian thực, AI (Claude) tự trả lời, đọc to bằng giọng tiếng Việt.
 

@@ -82,7 +82,7 @@ def check() -> dict:
 
 def download(info: dict, progress: Callable[[int, int], None]) -> Path:
     """Download the installer to a temp file and verify its SHA-256. Raises on failure."""
-    dest = Path(tempfile.gettempdir()) / f"LivestreamAI-Setup-{info['latest']}.exe"
+    dest = Path(tempfile.gettempdir()) / f"LiveMate-Setup-{info['latest']}.exe"
     h = hashlib.sha256()
     with _open(info["url"], 60) as r:
         ctype = r.headers.get("Content-Type", "")

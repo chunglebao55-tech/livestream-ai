@@ -1,4 +1,4 @@
-"""Livestream AI - desktop entry point."""
+"""LiveMate - desktop entry point."""
 from __future__ import annotations
 
 import json
@@ -602,7 +602,7 @@ class Api:
             return {"ok": False, "error": describe_error(exc)}
 
     def save_report(self, html: str):
-        folder = Path.home() / "Documents" / "Livestream AI - Bao cao"
+        folder = Path.home() / "Documents" / "LiveMate - Bao cao"
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / f"bao-cao-{time.strftime('%Y-%m-%d_%H%M')}.html"
         path.write_text(html, encoding="utf-8")
@@ -619,7 +619,7 @@ class Api:
         if not orders:
             return {"ok": False, "error": "Chưa có đơn chốt nào trong phiên này."}
         import csv
-        folder = Path.home() / "Documents" / "Livestream AI - Bao cao"
+        folder = Path.home() / "Documents" / "LiveMate - Bao cao"
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / f"don-hang-{time.strftime('%Y-%m-%d_%H%M')}.csv"
         with open(path, "w", newline="", encoding="utf-8-sig") as f:  # utf-8-sig: Excel đọc đúng tiếng Việt
@@ -998,7 +998,7 @@ class Api:
         return {"ok": True, "settings": s}
 
     def test_voice(self, text: str):
-        self._engine.test_voice(text or "Xin chào, đây là giọng đọc thử của Livestream AI.")
+        self._engine.test_voice(text or "Xin chào, đây là giọng đọc thử của LiveMate.")
 
     def voice_design_test(self, text: str, voice: str, pitch: int, rate: int):
         ok = {v["id"] for v in VOICES}
@@ -1053,7 +1053,7 @@ def main() -> None:
     engine.start()
     geo = _saved_geometry(settings)
     window = webview.create_window(
-        "Livestream AI",
+        "LiveMate",
         url=resource_path("web/index.html"),
         js_api=Api(settings, engine, window_ref),
         width=geo.get("w", 1280),

@@ -364,7 +364,7 @@ class Engine:
                     pass
             elif tab_id:
                 asyncio.ensure_future(self.web.bring_front(tab_id), loop=self.loop)
-        self._notify_phone(s, f"⚠ Livestream AI: {msg}")
+        self._notify_phone(s, f"⚠ LiveMate: {msg}")
 
     def _notify_phone(self, s: dict, text: str) -> None:
         tok, chat = (s.get("telegram_bot_token") or "").strip(), (s.get("telegram_chat_id") or "").strip()
@@ -428,7 +428,7 @@ class Engine:
             w.ignore(x["hwnd"])
 
     def test_phone(self) -> None:
-        self._notify_phone(self.settings.all(), "✅ Livestream AI: báo về điện thoại đã hoạt động.")
+        self._notify_phone(self.settings.all(), "✅ LiveMate: báo về điện thoại đã hoạt động.")
 
     async def _captcha_watch(self) -> None:
         while True:

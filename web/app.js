@@ -890,7 +890,7 @@ $("#reportSave").addEventListener("click", async () => {
     <body><h1>📊 Báo cáo buổi live</h1><div class="modal-body">${reportHtml(lastReport, lastReview)}</div></body></html>`;
   const r = await api.save_report(doc);
   log(`Đã lưu báo cáo: ${r.path}`, "success");
-  toast("Đã lưu vào Documents\Livestream AI - Bao cao");
+  toast("Đã lưu vào Documents\LiveMate - Bao cao");
   api.open_path(r.path.replace(/[\/][^\/]+$/, ""));
 });
 $("#reportNew").addEventListener("click", async () => {
@@ -2021,9 +2021,9 @@ document.addEventListener("click", async (e) => {
 });
 
 // ---------- AI nhiều tầng ----------
-const TIER_LABEL = { builtin: "AI có sẵn của Livestream AI", gemini: "Gemini (Google)", openai: "ChatGPT (OpenAI)", claude: "Claude (Anthropic)", compat: "Tương thích OpenAI (Ollama/DeepSeek/…)" };
+const TIER_LABEL = { builtin: "AI có sẵn của LiveMate", gemini: "Gemini (Google)", openai: "ChatGPT (OpenAI)", claude: "Claude (Anthropic)", compat: "Tương thích OpenAI (Ollama/DeepSeek/…)" };
 const TIER_DESC = {
-  builtin: "Máy chủ AI của Livestream AI — không cần khóa.",
+  builtin: "Máy chủ AI của LiveMate — không cần khóa.",
   gemini: "Dùng khóa Gemini API của bạn (có gói miễn phí theo hạn mức của Google).",
   openai: "Dùng khóa OpenAI API của bạn (trả theo lượng dùng).",
   claude: "Dùng khóa Anthropic API của bạn (trả theo lượng dùng).",
