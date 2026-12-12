@@ -164,12 +164,12 @@ class Api:
         voice = s.get("voice") or ""
         h = e.tts_health
         if not s.get("tts_enabled"):
-            add("voice", "Giọng đọc", "off", "Đang tắt giọng đọc.", goto="settings#cardVoice", required=False)
+            add("voice", "Giọng đọc", "off", "Đang tắt giọng đọc.", goto="voice#cardVoice", required=False)
         elif voice.startswith("vieneu:") and not e.voice_local.status().get("installed"):
-            add("voice", "Giọng đọc", "bad", "Chọn giọng offline nhưng chưa cài gói giọng.", goto="settings#cardClone")
+            add("voice", "Giọng đọc", "bad", "Chọn giọng offline nhưng chưa cài gói giọng.", goto="voice#cardClone")
         elif h is not None and not h["ok"]:
             add("voice", "Giọng đọc", "bad", f"Lỗi {ago(h)}: {h.get('error', '')[:160]}", "test_voice", "Nghe thử",
-                goto="settings#cardVoice")
+                goto="voice#cardVoice")
         else:
             kind = "giọng offline (không cần mạng)" if voice.startswith("vieneu:") else "giọng online (cần mạng)"
             add("voice", "Giọng đọc", "ok" if h else "warn",
@@ -180,7 +180,7 @@ class Api:
         add("output", "Đưa tiếng lên live", "ok" if "cable" in out.lower() else "warn",
             f"Phát vào {out}" if "cable" in out.lower()
             else "Đang phát ra loa mặc định — phần mềm live cần lấy tiếng từ VB-Cable.",
-            "use_cable", "Dùng VB-Cable", goto="settings#cardOutput", required=False)
+            "use_cable", "Dùng VB-Cable", goto="voice#cardOutput", required=False)
 
         if s.get("avatar_real_enabled"):
             st = e.avatar_real.status()
@@ -903,6 +903,13 @@ class Api:
 
     def test_voice(self, text: str):
         self._engine.test_voice(text or "Xin chào, đây là giọng đọc thử của Livestream AI.")
+
+    def voice_design_test(self, text: str, voice: str, pitch: int, rate: int):
+        ok = {v["id"] for v in VOICES}
+        if voice not in ok:
+            return {"ok": False, "error": "Giọng gốc không hợp lệ"}
+        self._engine.preview_voice(text or "Xin chào cả nhà.", voice, int(pitch), int(rate))
+        return {"ok": True}
 
     def test_ai(self):
         self._engine.test_ai()

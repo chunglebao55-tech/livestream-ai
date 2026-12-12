@@ -3,7 +3,6 @@
 (function arrangePages() {
   const byH2 = (p) => [...document.querySelectorAll(".card")].find((c) => ((c.querySelector("h2") || {}).textContent || "").trim().startsWith(p));
   const plan = {
-    voice: ["#cardVoice", "#cardClone", "#cardOutput"],
     sources: [() => byH2("Live tự động"), "#cardProgram"],
     avatar: ["#cardAvatarReal", () => byH2("Overlay hiển thị")],
     ai: ["#cardAI"],
@@ -79,9 +78,11 @@ function goTarget(t) {
   }
 }
 document.addEventListener("click", (e) => { const g = e.target.closest("[data-goto]"); if (g) goTarget(g.dataset.goto); });
-function ptabGo(name) {
-  $$("[data-ptab]").forEach((x) => x.classList.toggle("on", x.dataset.ptab === name));
-  $$("[data-ptab-go]").forEach((x) => x.classList.toggle("on", x.dataset.ptabGo === name));
+function ptabGo(name) {  // chỉ đổi tab trong trang chứa tab đó (mỗi trang giữ tab riêng)
+  const tab = $(`[data-ptab="${name}"]`);
+  const root = (tab && tab.closest(".page")) || document;
+  root.querySelectorAll("[data-ptab]").forEach((x) => x.classList.toggle("on", x.dataset.ptab === name));
+  root.querySelectorAll("[data-ptab-go]").forEach((x) => x.classList.toggle("on", x.dataset.ptabGo === name));
 }
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-ptab-go]"); if (b) ptabGo(b.dataset.ptabGo); });
 
@@ -433,6 +434,10 @@ function fillForm() {
   renderRules();
   repList = JSON.parse(JSON.stringify(settings.tts_replacements || []));
   repRender();
+  vdList = JSON.parse(JSON.stringify(settings.voice_designs || []));
+  vdRender();
+  vdLabels();
+  vmNowRender();
   banRender(settings.banned_terms || []);
   tierRender(settings.ai_tiers || []);
   $("#qaGeneral").value = qaText(settings.qa_general || []);
@@ -452,6 +457,7 @@ function readForm() {
   out.product_sets = psSets;
   out.product_set_idx = psIdx;
   out.tts_replacements = repList;
+  out.voice_designs = vdList;
   out.banned_terms = banRead();
   out.ai_tiers = tierRead();
   out.qa_general = qaParse($("#qaGeneral").value);
@@ -487,7 +493,7 @@ document.addEventListener("keydown", (e) => { if (e.ctrlKey && e.key === "s") { 
 $("[data-key=rate]").addEventListener("input", (e) => ($("#rateVal").textContent = e.target.value));
 $("[data-key=volume]").addEventListener("input", (e) => ($("#volVal").textContent = e.target.value));
 $("[data-key=sfx_volume]").addEventListener("input", (e) => ($("#sfxVolVal").textContent = e.target.value));
-$("#testVoice").addEventListener("click", async () => { await save(); api.test_voice(); });
+$("#testVoice").addEventListener("click", async () => { await save(); api.test_voice(($("#vmText") || {}).value ? $("#vmText").value.trim() : ""); toast("Đang đọc thử…"); });
 const PROVIDER_NAME = { builtin: "AI có sẵn", gemini: "Gemini", openai: "ChatGPT", claude: "Claude", compat: "AI tương thích OpenAI" };
 const COMPAT_MODEL = { ollama: "qwen2.5:3b", deepseek: "deepseek-chat", openrouter: "", groq: "llama-3.3-70b-versatile" };
 document.addEventListener("click", (e) => {
@@ -952,31 +958,57 @@ function renderVoices(list) {
   const sel = $("#voiceSelect");
   const cur = sel.value || (settings && settings.voice);
   for (const s of [sel, $("#pgVoice")]) { if (!s) continue; s.innerHTML = html; if (cur) s.value = cur; }
-  const sel2 = $("#voice2Select");
-  const cur2 = sel2.value || (settings && settings.voice2) || "";
-  sel2.innerHTML = '<option value="">— chọn giọng người phụ live —</option>' + html;
-  sel2.value = cur2;
+  const cur2 = $("#voice2Select").value || (settings && settings.voice2) || "";
+  for (const s2 of [$("#voice2Select"), $("#vmVoice2")]) {
+    if (!s2) continue;
+    s2.innerHTML = '<option value="">— chọn giọng người phụ live —</option>' + html;
+    s2.value = cur2;
+  }
+  vmNowRender();
 }
+function vmNowRender() {
+  const sel = $("#voiceSelect"), box = $("#vmNow");
+  if (!sel || !box) return;
+  const o = sel.selectedOptions[0];
+  const edge = !String(sel.value).startsWith("vieneu:");
+  const p = Number($("[data-key=voice_pitch]").value) || 0, r = Number($("[data-key=rate]").value) || 0;
+  const d = (settings.voice_designs || []).find((x) => x.voice === sel.value && x.pitch === p && x.rate === r);
+  box.innerHTML = o ? `<span class="ok">✓ Đang dùng:</span> <b>${esc(d ? d.name : o.textContent)}</b>`
+    + (edge ? ` <span class="hint">· cao độ ${p > 0 ? "+" : ""}${p} Hz · tốc độ ${r > 0 ? "+" : ""}${r}% · cần mạng</span>` : ` <span class="hint">· chạy trên máy</span>`) : "";
+}
+document.addEventListener("change", (e) => { if (e.target.closest && e.target.closest("#page-voice")) setTimeout(vmNowRender, 0); });
 function vcRender(st) {
   if (!st) return;
   $("#vcInstall").style.display = st.installed ? "none" : "";
   $("#vcStatus").textContent = !st.installed ? "⚠ Chưa cài gói giọng offline (~1.5GB, không cần card đồ họa) — bấm Cài gói giọng offline."
     : st.running ? `✅ Giọng offline đang chạy${st.rtf ? ` · mất ${st.rtf} giây để tạo 1 giây giọng` : ""}.` : "Giọng offline tự bật khi cần.";
-  $("#vcList").innerHTML = (st.custom || []).map((v) => `
-    <div class="inline" style="margin-top:6px">
-      <b>${esc(v.label)}</b>
-      <span class="hint">${v.source_kind === "avatar_video" ? "từ video avatar" : "từ file mẫu"} · độ giống ${v.similarity != null ? Math.round(v.similarity * 100) + "%" : "?"} · ${esc(v.created || "")}</span>
-      <button class="btn sm" data-vplay="${esc(v.id)}" type="button">▶ Câu mẫu</button>
-      <button class="btn sm" data-vuse="${esc(v.id)}" type="button">Dùng giọng này</button>
-      <button class="btn sm ghost" data-vdel="${esc(v.id)}" type="button">🗑</button>
-    </div>${(v.problems || []).length ? `<p class="hint">⚠ ${esc(v.problems.join(" "))}</p>` : ""}`).join("");
+  const cs = st.custom || [];
+  $("#vcCount").textContent = cs.length;
+  const cur = settings.voice, cur2 = settings.voice2;
+  $("#vcList").innerHTML = cs.length ? cs.map((v, i) => `
+    <div class="vc-item ${v.id === cur ? "on" : ""}">
+      <span class="vc-n">${i + 1}</span>
+      <span class="vc-ic">🎙️</span>
+      <div class="vc-info">
+        <b>${esc(v.label)}</b>${v.id === cur ? ' <span class="tagx ok">giọng chính</span>' : ""}${v.id === cur2 ? ' <span class="tagx src">người phụ</span>' : ""}
+        <div class="hint">${v.source_kind === "avatar_video" ? "từ video avatar" : "từ file mẫu"} · độ giống ${v.similarity != null ? Math.round(v.similarity * 100) + "%" : "?"}${v.created ? " · " + esc(v.created) : ""}</div>
+        ${(v.problems || []).length ? `<div class="hint warn-t">⚠ ${esc(v.problems.join(" "))}</div>` : ""}
+      </div>
+      <div class="vc-act">
+        <button class="btn sm ghost" data-vplay="${esc(v.id)}" type="button" title="Nghe câu mẫu">▶</button>
+        <button class="btn sm" data-vuse="${esc(v.id)}" type="button">Dùng</button>
+        <button class="btn sm ghost" data-vuse2="${esc(v.id)}" type="button">Người phụ</button>
+        <button class="btn sm danger-o" data-vdel="${esc(v.id)}" type="button">Xóa</button>
+      </div>
+    </div>`).join("") : `<p class="hint">Chưa có giọng nhân bản. Chọn file giọng mẫu ở bên trái để tạo.</p>`;
   $$("[data-vplay]").forEach((b) => (b.onclick = () => api.voice_play_sample(b.dataset.vplay)));
-  $$("[data-vuse]").forEach((b) => (b.onclick = async () => { $("#voiceSelect").value = b.dataset.vuse; await save(); toast("Đã chọn giọng — bấm ▶ Nghe thử ở mục Giọng đọc."); }));
+  $$("[data-vuse]").forEach((b) => (b.onclick = async () => { $$("[data-key=voice]").forEach((x) => (x.value = b.dataset.vuse)); await save(); vcPoll(); vmNowRender(); toast("Đã chọn làm giọng chính — bấm 🎧 Nghe thử giọng chính."); }));
+  $$("[data-vuse2]").forEach((b) => (b.onclick = async () => { $$("[data-key=voice2]").forEach((x) => (x.value = b.dataset.vuse2)); await save(); vcPoll(); toast("Đã chọn làm giọng người phụ live."); }));
   $$("[data-vdel]").forEach((b) => (b.onclick = async () => {
     if (!confirm("Xóa giọng nhân bản này?")) return;
     const r = await api.voice_delete(b.dataset.vdel);
     if (r.settings) settings = r.settings;
-    $("#voiceSelect").value = settings.voice;
+    $$("[data-key=voice]").forEach((x) => (x.value = settings.voice));
     renderVoices(r.voices); vcPoll();
   }));
 }
@@ -996,7 +1028,7 @@ async function vcEnroll(source) {
     const r = await api.voice_enroll(source, name, true, "file");
     if (!r || !r.ok) { toast((r && r.error) || "Lỗi nhân bản giọng"); $("#vcStatus").textContent = "⚠ " + ((r && r.error) || "Lỗi"); return; }
     renderVoices(r.voices);
-    $("#voiceSelect").value = r.id; await save();
+    $$("[data-key=voice]").forEach((x) => (x.value = r.id)); await save();
     toast(`Đã tạo giọng "${r.name}" (độ giống ${Math.round(r.similarity * 100)}%) và chọn làm giọng đọc.`);
     $("#vcName").value = "";
     api.voice_play_sample(r.id);
@@ -1016,6 +1048,7 @@ $("#vcInstall").addEventListener("click", async () => {
   toast(r && r.ok ? "Đã mở trình cài gói giọng (~1.5GB, 5–10 phút). Cài xong mở lại app." : (r && r.error) || "Lỗi");
 });
 setInterval(() => { if (api && $("#vcStatus").offsetParent) vcPoll(); }, 5000);
+$("#vcRefresh").addEventListener("click", () => { voicesKey = ""; vcPoll(); });
 
 // ---------- avatar người thật ----------
 $$(".pickFile").forEach((b) => b.addEventListener("click", async () => {
@@ -1493,13 +1526,15 @@ function repApply(text) {
   return text;
 }
 function repRender() {
-  $("#repList").innerHTML = repList.map((r, i) => `
-    <div class="rep-row ${r.on === false ? "off" : ""}">
-      <span class="rep-from">${esc(r.from)}</span><span class="rep-arrow">→</span>
-      <span class="rep-to">${esc(r.to) || "<i>(bỏ từ)</i>"}</span><span class="rep-note">${esc(r.note || "")}</span>
-      <button class="btn sm ${r.on === false ? "ghost" : ""}" data-rep-tog="${i}" type="button">${r.on === false ? "Đang tắt" : "Đang bật"}</button>
-      <button class="btn sm ghost" data-rep-del="${i}" type="button">Xóa</button>
-    </div>`).join("");
+  $("#repCount").textContent = `${repList.length} mục`;
+  $("#repList").innerHTML = repList.length ? repList.map((r, i) => `
+    <div class="vt-row rep-cols ${r.on === false ? "off" : ""}">
+      <span class="rep-from">${esc(r.from)}</span>
+      <span class="rep-to">${esc(r.to) || "<i>(bỏ từ)</i>"}</span>
+      <span class="rep-note">${esc(r.note || "") || "—"}</span>
+      <span><button class="sw-btn ${r.on === false ? "" : "on"}" data-rep-tog="${i}" type="button" title="Bấm để ${r.on === false ? "bật" : "tắt"}">${r.on === false ? "Tắt" : "Bật"}</button></span>
+      <span><button class="btn sm danger-o" data-rep-del="${i}" type="button">Xóa</button></span>
+    </div>`).join("") : `<p class="hint vt-empty">Chưa có từ nào. Thêm ở khung bên trái.</p>`;
   repPreview();
 }
 function repPreview() {
@@ -1520,7 +1555,7 @@ document.addEventListener("click", async (e) => {
   const tg = e.target.closest("[data-rep-tog]"), dl = e.target.closest("[data-rep-del]");
   if (!tg && !dl) return;
   if (tg) { const r = repList[Number(tg.dataset.repTog)]; r.on = r.on === false; }
-  if (dl) repList.splice(Number(dl.dataset.repDel), 1);
+  if (dl) { if (!confirm(`Xóa từ «${repList[Number(dl.dataset.repDel)].from}»?`)) return; repList.splice(Number(dl.dataset.repDel), 1); }
   repRender();
   await save();
 });
@@ -2057,36 +2092,116 @@ $$(".nav-item").forEach((b) => b.addEventListener("click", () => { if (b.dataset
 setTimeout(() => { try { renderAccounts(); renderBoxTaught(); } catch (e) { /* trang chưa sẵn sàng */ } }, 800);
 
 // ---------- thiết kế giọng ----------
-const VD_PRESETS = [
-  { name: "👧 Nữ trẻ, tươi", voice: "vi-VN-HoaiMyNeural", pitch: 6, rate: 10 },
-  { name: "👩 Nữ trưởng thành, ấm", voice: "vi-VN-HoaiMyNeural", pitch: -6, rate: -5 },
-  { name: "👵 Nữ lớn tuổi, chậm rãi", voice: "vi-VN-HoaiMyNeural", pitch: -14, rate: -12 },
-  { name: "👦 Nam trẻ, năng động", voice: "vi-VN-NamMinhNeural", pitch: 4, rate: 10 },
-  { name: "👨 Nam trung niên, trầm", voice: "vi-VN-NamMinhNeural", pitch: -10, rate: -5 },
-  { name: "👴 Nam lớn tuổi, chậm", voice: "vi-VN-NamMinhNeural", pitch: -16, rate: -12 },
-];
-$("#vdPresets").innerHTML = VD_PRESETS.map((p, i) => `<button class="btn sm ghost" type="button" data-vd="${i}">${p.name}</button>`).join("");
+// đặc điểm -> giọng gốc Edge + cao độ (Hz) + tốc độ (%)
+const VD_OPTS = {
+  gender: [["female", "Nữ"], ["male", "Nam"]],
+  age: [["kid", "Trẻ em"], ["teen", "Thiếu niên"], ["young", "Thanh niên"], ["middle", "Trung niên"], ["old", "Cao tuổi"]],
+  tone: [["vlow", "Rất trầm"], ["low", "Trầm"], ["mid", "Vừa"], ["high", "Cao"], ["vhigh", "Rất cao"]],
+  style: [["slow", "Chậm rãi"], ["normal", "Bình thường"], ["lively", "Sôi nổi, nhanh"]],
+};
+const VD_AGE = { kid: [18, 5], teen: [8, 5], young: [0, 0], middle: [-6, -5], old: [-14, -12] };
+const VD_TONE = { vlow: -12, low: -6, mid: 0, high: 6, vhigh: 12 };
+const VD_STYLE = { slow: -12, normal: 0, lively: 12 };
+const VD_BASE = { female: "vi-VN-HoaiMyNeural", male: "vi-VN-NamMinhNeural" };
+const VD_BASE_NAME = { "vi-VN-HoaiMyNeural": "Hoài My (nữ)", "vi-VN-NamMinhNeural": "Nam Minh (nam)" };
+let vdPick = { gender: "female", age: "young", tone: "mid", style: "normal" };
+let vdList = [];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function vdCalc(p) {
+  const [ap, ar] = VD_AGE[p.age] || [0, 0];
+  return {
+    voice: VD_BASE[p.gender] || VD_BASE.female,
+    pitch: clamp(Math.round((ap + (VD_TONE[p.tone] || 0)) / 2) * 2, -40, 40),
+    rate: clamp(Math.round((ar + (VD_STYLE[p.style] || 0)) / 5) * 5, -50, 50),
+  };
+}
+const vdLabel = (k, v) => ((VD_OPTS[k].find((o) => o[0] === v) || [])[1] || "");
+const vdDesc = (p) => ["gender", "age", "tone", "style"].map((k) => vdLabel(k, p[k])).filter(Boolean).join(" · ");
+const sgn = (n, u) => `${n > 0 ? "+" : ""}${n}${u}`;
+function vdChips() {
+  $$("[data-vd-k]").forEach((box) => {
+    const k = box.dataset.vdK;
+    box.innerHTML = VD_OPTS[k].map(([v, t]) => `<button type="button" class="vd-chip ${vdPick[k] === v ? "on" : ""}" data-vd-v="${v}">${t}</button>`).join("");
+  });
+  const c = vdCalc(vdPick);
+  $("#vdSum").innerHTML = `Giọng gốc <b>${VD_BASE_NAME[c.voice]}</b> · cao độ <b>${sgn(c.pitch, " Hz")}</b> · tốc độ <b>${sgn(c.rate, "%")}</b>`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-vd-v]");
+  if (!b) return;
+  vdPick[b.closest("[data-vd-k]").dataset.vdK] = b.dataset.vdV;
+  vdChips();
+});
+$("#vdPlay").addEventListener("click", async () => {
+  const c = vdCalc(vdPick);
+  const r = await api.voice_design_test($("#vdText").value.trim(), c.voice, c.pitch, c.rate);
+  toast(r && r.ok ? "Đang đọc thử (cần mạng)…" : (r && r.error) || "Lỗi");
+});
+$("#vdSave").addEventListener("click", async () => {
+  const c = vdCalc(vdPick);
+  const name = $("#vdName").value.trim() || vdDesc(vdPick);
+  const old = vdList.findIndex((d) => d.name.toLowerCase() === name.toLowerCase());
+  const rec = { name, ...c, ...vdPick, created: new Date().toLocaleString("vi-VN", { hour12: false }) };
+  if (old >= 0) vdList[old] = rec; else vdList.unshift(rec);
+  $("#vdName").value = "";
+  vdRender();
+  await save();
+  toast(`Đã lưu giọng «${name}» — bấm «Giọng chính» để dùng.`);
+});
+function vdRender() {
+  $("#vdCount").textContent = `${vdList.length} giọng`;
+  const v1 = settings.voice, p1 = Number(settings.voice_pitch) || 0, r1 = Number(settings.rate) || 0;
+  const v2 = settings.voice2, p2 = Number(settings.voice2_pitch) || 0;
+  $("#vdList").innerHTML = vdList.length ? vdList.map((d, i) => {
+    const main = d.voice === v1 && d.pitch === p1 && d.rate === r1, sub = d.voice === v2 && d.pitch === p2 && v2 !== v1;
+    return `<div class="vt-row vd-cols">
+      <span><b>${esc(d.name)}</b>${main ? ' <span class="tagx ok">giọng chính</span>' : ""}${sub ? ' <span class="tagx src">người phụ</span>' : ""}</span>
+      <span class="hint">${esc(vdDesc(d))}</span>
+      <span>${esc(VD_BASE_NAME[d.voice] || d.voice)}</span>
+      <span>${sgn(d.pitch, " Hz")}</span>
+      <span>${sgn(d.rate, "%")}</span>
+      <span class="vd-act">
+        <button class="btn sm ghost" data-vdl-play="${i}" type="button" title="Nghe thử">▶</button>
+        <button class="btn sm" data-vdl-use="${i}" type="button">Giọng chính</button>
+        <button class="btn sm ghost" data-vdl-use2="${i}" type="button">Người phụ</button>
+        <button class="btn sm danger-o" data-vdl-del="${i}" type="button">Xóa</button>
+      </span>
+    </div>`;
+  }).join("") : `<p class="hint vt-empty">Chưa có giọng nào. Chọn đặc điểm ở trên, nghe thử rồi bấm «Lưu giọng».</p>`;
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-vdl-play],[data-vdl-use],[data-vdl-use2],[data-vdl-del]");
+  if (!b) return;
+  const i = Number(b.dataset.vdlPlay ?? b.dataset.vdlUse ?? b.dataset.vdlUse2 ?? b.dataset.vdlDel), d = vdList[i];
+  if (!d) return;
+  if (b.dataset.vdlPlay != null) { api.voice_design_test($("#vdText").value.trim(), d.voice, d.pitch, d.rate); return; }
+  if (b.dataset.vdlDel != null) {
+    if (!confirm(`Xóa giọng «${d.name}»?`)) return;
+    vdList.splice(i, 1);
+  } else if (b.dataset.vdlUse != null) {
+    $$("[data-key=voice]").forEach((x) => (x.value = d.voice));
+    $$("[data-key=voice_pitch]").forEach((x) => (x.value = d.pitch));
+    $$("[data-key=rate]").forEach((x) => (x.value = d.rate));
+    $("#rateVal").textContent = d.rate;
+    $$(".rateVal2").forEach((x) => (x.textContent = d.rate));
+    toast(`Đã dùng «${d.name}» làm giọng chính.`);
+  } else {
+    $$("[data-key=voice2]").forEach((x) => (x.value = d.voice));
+    $$("[data-key=voice2_pitch]").forEach((x) => (x.value = d.pitch));
+    toast(`Đã dùng «${d.name}» làm giọng người phụ (tốc độ dùng chung với giọng chính).`);
+  }
+  vdLabels();
+  await save();
+  vdRender();
+  vmNowRender();
+});
 function vdLabels() {
   $("#pitchVal").textContent = $("[data-key=voice_pitch]").value;
   $("#pitch2Val").textContent = $("[data-key=voice2_pitch]").value;
 }
 $("[data-key=voice_pitch]").addEventListener("input", vdLabels);
 $("[data-key=voice2_pitch]").addEventListener("input", vdLabels);
-$("#vdPresets").addEventListener("click", async (e) => {
-  const b = e.target.closest("[data-vd]");
-  if (!b) return;
-  const p = VD_PRESETS[+b.dataset.vd];
-  $$("[data-key=voice]").forEach((x) => (x.value = p.voice));
-  $("[data-key=voice_pitch]").value = p.pitch;
-  $$("[data-key=rate]").forEach((x) => (x.value = p.rate));
-  $("#rateVal").textContent = p.rate;
-  $$(".rateVal2").forEach((x) => (x.textContent = p.rate));
-  vdLabels();
-  await save();
-  api.test_voice("Chào cả nhà, hôm nay shop có nhiều ưu đãi lắm nha.");
-  toast(`Đã chọn kiểu giọng ${p.name.replace(/^\S+\s/, "")} — đang đọc thử`);
-});
-setTimeout(vdLabels, 600);
+vdChips();
 
 // ---------- chỉnh cằm ----------
 (function () {

@@ -86,7 +86,8 @@ def set_local(v) -> None:
     _local = v
 
 
-async def synthesize(text: str, voice: str, rate: int = 0, volume: int = 100, retries: int = 3) -> bytes:
+async def synthesize(text: str, voice: str, rate: int = 0, volume: int = 100, retries: int = 3,
+                     pitch: int | None = None) -> bytes:
     """Đọc câu -> bytes âm thanh (mp3 với Edge, wav với VieNeu).
 
     Giọng "vieneu:..." đọc offline qua dịch vụ giọng; lỗi thì đọc tạm bằng giọng Edge để live không bị câm.
@@ -103,7 +104,7 @@ async def synthesize(text: str, voice: str, rate: int = 0, volume: int = 100, re
         voice = VOICES[0]["id"]
     rate = max(-50, min(50, int(rate)))
     vol = max(-100, min(100, int(volume) - 100))
-    pitch = pitch_for(voice)
+    pitch = pitch_for(voice) if pitch is None else max(-40, min(40, int(pitch)))
     for attempt in range(retries):
         try:
             communicate = edge_tts.Communicate(

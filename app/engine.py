@@ -509,6 +509,18 @@ class Engine:
                 self.log(f"Lỗi giọng đọc: {exc}", "error")
         self.call(_t())
 
+    def preview_voice(self, text: str, voice: str, pitch: int, rate: int) -> None:
+        """Nghe thử giọng đang thiết kế (giọng gốc + cao độ + tốc độ) mà không đổi cài đặt."""
+        async def _t():
+            try:
+                mp3 = await synthesize(text, voice, rate, self.settings.all().get("volume", 100), pitch=pitch)
+                if mp3:
+                    samples, sr = decode(mp3)
+                    await asyncio.to_thread(self.audio.play, samples, sr, "speech")
+            except Exception as exc:  # noqa: BLE001
+                self.log(f"Lỗi nghe thử giọng: {exc}", "error")
+        self.call(_t())
+
     def set_auto(self, on: bool) -> None:
         def _set():
             self.auto_on = on

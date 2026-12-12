@@ -455,7 +455,140 @@
     <!-- SETTINGS -->
     <section class="page" id="page-voice">
       <header class="page-head"><h1>Giọng nói</h1><button class="btn primary save-btn">Lưu</button></header>
-      <p class="hint">Giọng đọc, thiết kế giọng, từ thay thế, giọng nhân bản và đưa tiếng vào phần mềm live.</p>
+      <p class="hint">Chọn giọng đọc, nhân bản giọng, thiết kế giọng và sửa từ khi đọc.</p>
+      <div class="ptabs">
+        <button class="ptab-btn on" type="button" data-ptab-go="vc-rep">🔤 Từ thay thế</button>
+        <button class="ptab-btn" type="button" data-ptab-go="vc-manage">🎙️ Quản lý giọng nói</button>
+        <button class="ptab-btn" type="button" data-ptab-go="vc-design">🪄 Thiết kế giọng</button>
+        <button class="ptab-btn" type="button" data-ptab-go="vc-out">🔌 Đưa tiếng lên live</button>
+      </div>
+
+      <div class="ptab on" data-ptab="vc-rep">
+        <div class="vc-grid">
+          <div class="card" id="cardRep">
+            <h2>🔤 Thêm từ thay thế</h2>
+            <p class="hint">Từ sẽ được thay trước khi đọc thành tiếng, áp dụng cho trả lời bình luận, đọc tay và kịch bản. Dùng để sửa chữ giọng đọc đọc sai hoặc né từ dễ bị sàn hạn chế. Chỉ thay nguyên từ, không phân biệt hoa thường; chữ hiện trên màn hình/phụ đề giữ nguyên.</p>
+            <div class="vc-form">
+              <label>Từ gốc<input id="repFrom" placeholder="vd: ship cod"></label>
+              <label>Thay bằng<input id="repTo" placeholder="vd: giao hàng thu tiền (để trống = bỏ từ)"></label>
+              <label>Ghi chú<input id="repNote" placeholder="Tùy chọn"></label>
+              <button class="btn primary wide" id="repAdd" type="button">+ Thêm từ thay thế</button>
+            </div>
+            <h3 class="mini-h">Thử một câu</h3>
+            <div class="inline"><input id="repTest" placeholder="Gõ câu để xem sau khi thay từ..." style="flex:1"><button class="btn ghost" id="repTestBtn" type="button">▶ Nghe thử</button></div>
+            <p class="hint" id="repPreview"></p>
+          </div>
+          <div class="card">
+            <div class="vc-head"><h2>Danh sách từ thay thế</h2><span class="hint" id="repCount">0 mục</span></div>
+            <div class="vt">
+              <div class="vt-row vt-th rep-cols"><span>Từ gốc</span><span>Thay bằng</span><span>Ghi chú</span><span>Trạng thái</span><span></span></div>
+              <div id="repList"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ptab" data-ptab="vc-manage">
+        <div class="card" id="cardVoice">
+          <h2>🎙️ Giọng đang dùng</h2>
+          <p class="hint">Giọng đọc trả lời bình luận, kịch bản và đọc tay. Giọng <b>Edge</b> cần mạng, chỉ nên dùng thử. Giọng <b>offline</b> (VieNeu) và giọng nhân bản chạy ngay trên máy, không cần card đồ họa, được phép dùng bán hàng.</p>
+          <div class="vm-bar">
+            <label>Giọng chính<select data-key="voice" id="voiceSelect"></select></label>
+            <label>Giọng người phụ live<select data-key="voice2" id="vmVoice2"></select></label>
+            <div class="vm-now" id="vmNow"></div>
+          </div>
+          <div class="inline vm-sw">
+            <label class="switch-row"><input type="checkbox" data-key="tts_enabled"> Đọc to câu trả lời</label>
+            <label class="switch-row"><input type="checkbox" data-key="read_comment_before_reply"> Đọc lại bình luận trước khi trả lời</label>
+          </div>
+        </div>
+        <div class="vc-grid">
+          <div class="card" id="cardClone">
+            <h2><span class="vc-step">1</span> Nhân bản giọng</h2>
+            <p class="hint">Tạo giọng giống giọng thật của bạn/người dẫn từ file ghi âm hoặc video (≥ 10 giây nói rõ, chỉ một người nói), hoặc lấy thẳng từ video avatar. App tự chọn đoạn 6–8 giây sạch nhất và khử ồn.</p>
+            <label>Tên giọng<input id="vcName" placeholder="VD: Giọng chị Lan"></label>
+            <label class="switch-row"><input type="checkbox" id="vcAgree"> Tôi xác nhận đây là giọng của tôi hoặc của người đã đồng ý cho dùng giọng (không nhân bản giọng người nổi tiếng/người khác khi chưa được phép).</label>
+            <button class="vc-drop" id="vcFromFile" type="button"><span class="vc-drop-ic">⬆</span><b>Bấm để chọn file audio/video mẫu</b><span>WAV · MP3 · M4A · FLAC · OGG · MP4 · MOV · MKV · WEBM</span></button>
+            <div class="inline">
+              <button class="btn" id="vcFromAvatar" type="button">🧑 Lấy giọng từ video avatar</button>
+              <button class="btn ghost" id="vcInstall" type="button">📦 Cài gói giọng offline</button>
+            </div>
+            <p class="hint" id="vcStatus"></p>
+          </div>
+          <div class="vc-col">
+            <div class="card">
+              <h2><span class="vc-step">2</span> Nghe thử</h2>
+              <textarea id="vmText" rows="3" placeholder="Nhập câu để nghe thử bằng giọng chính... (để trống = câu mẫu)"></textarea>
+              <details class="vm-adv">
+                <summary>⚙ Cài đặt nâng cao</summary>
+                <div class="form-grid">
+                  <label>Tốc độ (<span id="rateVal">0</span>%)<input type="range" data-key="rate" min="-50" max="50" step="5"></label>
+                  <label>Âm lượng (<span id="volVal">100</span>%)<input type="range" data-key="volume" min="10" max="200" step="10"></label>
+                  <label>Cao độ giọng chính (<span id="pitchVal">0</span> Hz)<input type="range" data-key="voice_pitch" min="-40" max="40" step="2"></label>
+                  <label>Cao độ giọng người phụ (<span id="pitch2Val">0</span> Hz)<input type="range" data-key="voice2_pitch" min="-40" max="40" step="2"></label>
+                </div>
+                <p class="hint">Tốc độ và cao độ chỉ áp dụng cho giọng Edge; giọng offline/nhân bản giữ nguyên giọng thật.</p>
+              </details>
+              <button class="btn primary wide" id="testVoice" type="button">🎧 Nghe thử giọng chính</button>
+            </div>
+            <div class="card">
+              <div class="vc-head"><h2>Giọng đã lưu · <span id="vcCount">0</span></h2><button class="btn sm ghost" id="vcRefresh" type="button" title="Tải lại">↻</button></div>
+              <div id="vcList" class="vc-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ptab" data-ptab="vc-design">
+        <div class="card" id="cardDesign">
+          <h2>🪄 Thiết kế giọng</h2>
+          <p class="hint">Chọn đặc điểm rồi bấm «Nghe thử». Ưng thì đặt tên và lưu, sau đó bấm «Giọng chính» hoặc «Người phụ» để dùng. Giọng thiết kế dựa trên giọng Edge (đổi giọng gốc, cao độ, tốc độ) nên cần mạng và chỉ nên dùng thử; giọng nhân bản/offline giữ nguyên giọng thật.</p>
+          <div class="vd-row"><span>Giới tính</span><div class="vd-chips" data-vd-k="gender"></div></div>
+          <div class="vd-row"><span>Độ tuổi</span><div class="vd-chips" data-vd-k="age"></div></div>
+          <div class="vd-row"><span>Âm điệu</span><div class="vd-chips" data-vd-k="tone"></div></div>
+          <div class="vd-row"><span>Nhịp nói</span><div class="vd-chips" data-vd-k="style"></div></div>
+          <p class="hint" id="vdSum"></p>
+          <label>Câu mẫu (nên đọc khoảng 5–7 giây)<textarea id="vdText" rows="2">Xin chào cả nhà, hôm nay mình mang đến những sản phẩm cực kỳ chất lượng, giá lại siêu tốt nhé.</textarea></label>
+          <div class="inline vd-actions">
+            <button class="btn primary" id="vdPlay" type="button">🎧 Nghe thử</button>
+            <input id="vdName" placeholder="Tên giọng, vd: Nữ trẻ tươi">
+            <button class="btn" id="vdSave" type="button">💾 Lưu giọng</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="vc-head"><h2>Giọng vừa thiết kế</h2><span class="hint" id="vdCount">0 giọng</span></div>
+          <div class="vt">
+            <div class="vt-row vt-th vd-cols"><span>Giọng</span><span>Đặc điểm</span><span>Giọng gốc</span><span>Cao độ</span><span>Tốc độ</span><span></span></div>
+            <div id="vdList"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ptab" data-ptab="vc-out">
+        <div class="card" id="cardOutput">
+        <h2>🔌 Thiết bị phát &amp; đưa tiếng lên live</h2>
+        <div class="cable-status" id="cableStatus"></div>
+        <div class="form-grid">
+          <label>Phát chính (vào live)<select data-key="output_main" class="dev-select"></select></label>
+          <label>Phát thêm ra (để bạn nghe)<select data-key="output_monitor" class="dev-select"></select></label>
+        </div>
+        <div class="inline" style="margin-top:10px">
+          <button class="btn" id="useCable" type="button">Dùng VB-Cable để phát vào live</button>
+          <button class="btn ghost" id="refreshDevices" type="button">↻ Làm mới danh sách</button>
+        </div>
+        <details class="guide">
+          <summary>Hướng dẫn đưa giọng AI vào livestream</summary>
+          <ol>
+            <li>Cài <b>VB-Cable</b> (miễn phí) tại <code>vb-audio.com/Cable</code>: giải nén, chuột phải <code>VBCABLE_Setup_x64.exe</code> → Run as administrator → Install. Khởi động lại máy.</li>
+            <li>Trong app: bấm <b>Dùng VB-Cable để phát vào live</b>. Ô "Phát thêm ra" chọn loa/tai nghe của bạn để bạn cũng nghe được.</li>
+            <li data-plat="tiktok"><b>TikTok LIVE Studio</b>: Thêm nguồn → Âm thanh/Micro → chọn <b>CABLE Output (VB-Audio Virtual Cable)</b>. Giữ micro thật nếu bạn cũng nói.</li>
+            <li><b>OBS</b>: Sources → + → Audio Input Capture → chọn <b>CABLE Output</b>.</li>
+            <li>Bấm <b>🎧 Nghe thử giọng chính</b> ở tab Quản lý giọng nói, xem thanh âm lượng trong phần mềm live có nhảy không.</li>
+          </ol>
+          <p class="hint">macOS: dùng <b>BlackHole</b> thay cho VB-Cable.</p>
+        </details>
+      </div>
+      </div>
     </section>
     <section class="page" id="page-program">
       <header class="page-head"><h1>Kịch bản &amp; Audio</h1><button class="btn primary save-btn">Lưu</button></header>
@@ -667,77 +800,6 @@
           <label>Câu chào khách quen<input data-key="welcome_back_template"></label>
           <label>Từ cấm (cách nhau dấu phẩy)<input data-key="blocked_words" placeholder="VD: lừa đảo, spam"></label>
         </div>
-      </div>
-
-      <div class="card" id="cardVoice">
-        <h2>Giọng đọc</h2>
-        <div class="form-grid">
-          <label class="switch-row"><input type="checkbox" data-key="tts_enabled"> Đọc to câu trả lời</label>
-          <label class="switch-row"><input type="checkbox" data-key="read_comment_before_reply"> Đọc lại bình luận trước khi trả lời</label>
-          <label>Giọng<select data-key="voice" id="voiceSelect"></select></label>
-          <label>Tốc độ (<span id="rateVal">0</span>%)<input type="range" data-key="rate" min="-50" max="50" step="5"></label>
-          <label>Âm lượng (<span id="volVal">100</span>%)<input type="range" data-key="volume" min="10" max="200" step="10"></label>
-          <label>&nbsp;<button class="btn" id="testVoice" type="button">▶ Nghe thử</button></label>
-        </div>
-        <h3 class="sub-h">🎚️ Thiết kế giọng</h3>
-        <p class="hint">Chọn kiểu người đọc theo giới tính và độ tuổi: app chọn giọng gốc, chỉnh cao độ và tốc độ, rồi bạn chỉnh thêm bằng thanh trượt. Áp dụng cho giọng Edge (giọng nhân bản offline giữ nguyên giọng thật).</p>
-        <div class="vd-grid" id="vdPresets"></div>
-        <div class="form-grid" style="margin-top:8px">
-          <label>Cao độ giọng chính (<span id="pitchVal">0</span> Hz)<input type="range" data-key="voice_pitch" min="-40" max="40" step="2"></label>
-          <label>Cao độ giọng người phụ (<span id="pitch2Val">0</span> Hz)<input type="range" data-key="voice2_pitch" min="-40" max="40" step="2"></label>
-        </div>
-        <h3 class="sub-h">🔤 Từ thay thế khi đọc</h3>
-        <p class="hint">Đổi từ/cụm từ trước khi đọc thành tiếng (cả trả lời bình luận, đọc tay và kịch bản): sửa chữ giọng đọc đọc sai (<code>ship cod</code> → <code>giao hàng thu tiền</code>) hoặc né từ dễ bị sàn hạn chế. Chỉ thay nguyên từ, không phân biệt hoa thường. Chữ hiện trên màn hình/phụ đề giữ nguyên.</p>
-        <div class="rep-add">
-          <input id="repFrom" placeholder="Từ gốc, vd: ship cod">
-          <input id="repTo" placeholder="Đọc thành, vd: giao hàng thu tiền">
-          <input id="repNote" placeholder="Ghi chú (tùy chọn)">
-          <button class="btn primary" id="repAdd" type="button">+ Thêm</button>
-        </div>
-        <div class="rep-list" id="repList"></div>
-        <div class="inline" style="margin-top:8px"><input id="repTest" placeholder="Gõ câu để xem sau khi thay từ..." style="flex:1"><button class="btn ghost" id="repTestBtn" type="button">▶ Nghe thử câu này</button></div>
-        <p class="hint" id="repPreview"></p>
-        <p class="hint">Giọng <b>Edge</b> cần mạng, chỉ nên dùng thử. Giọng <b>offline</b> (VieNeu) và giọng nhân bản chạy ngay trên máy, không cần card đồ họa, được phép dùng bán hàng. Tốc độ đọc chỉ áp dụng cho giọng Edge.</p>
-      </div>
-
-      <div class="card" id="cardClone">
-        <h2>🎙️ Giọng riêng (nhân bản giọng)</h2>
-        <p class="hint">Tạo giọng đọc giống giọng thật của bạn/người dẫn từ <b>file giọng mẫu</b> (ghi âm hoặc video, ≥ 10 giây nói rõ) hoặc lấy thẳng từ <b>video avatar</b>. App tự chọn đoạn 6–8 giây sạch nhất, khử ồn và kiểm tra trong file chỉ có một người nói.</p>
-        <div class="form-grid">
-          <label>Tên giọng<input id="vcName" placeholder="VD: Giọng chị Lan"></label>
-          <label class="switch-row"><input type="checkbox" id="vcAgree"> Tôi xác nhận đây là giọng của tôi hoặc của người đã đồng ý cho dùng giọng (không nhân bản giọng người nổi tiếng/người khác khi chưa được phép).</label>
-        </div>
-        <div class="inline" style="margin-top:10px">
-          <button class="btn primary" id="vcFromFile" type="button">📁 Chọn file giọng mẫu…</button>
-          <button class="btn" id="vcFromAvatar" type="button">🧑 Lấy giọng từ video avatar</button>
-          <button class="btn ghost" id="vcInstall" type="button">📦 Cài gói giọng offline</button>
-        </div>
-        <p class="hint" id="vcStatus"></p>
-        <div id="vcList"></div>
-      </div>
-
-      <div class="card" id="cardOutput">
-        <h2>Thiết bị phát & đưa tiếng lên live</h2>
-        <div class="cable-status" id="cableStatus"></div>
-        <div class="form-grid">
-          <label>Phát chính (vào live)<select data-key="output_main" class="dev-select"></select></label>
-          <label>Phát thêm ra (để bạn nghe)<select data-key="output_monitor" class="dev-select"></select></label>
-        </div>
-        <div class="inline" style="margin-top:10px">
-          <button class="btn" id="useCable" type="button">Dùng VB-Cable để phát vào live</button>
-          <button class="btn ghost" id="refreshDevices" type="button">↻ Làm mới danh sách</button>
-        </div>
-        <details class="guide">
-          <summary>Hướng dẫn đưa giọng AI vào livestream</summary>
-          <ol>
-            <li>Cài <b>VB-Cable</b> (miễn phí) tại <code>vb-audio.com/Cable</code>: giải nén, chuột phải <code>VBCABLE_Setup_x64.exe</code> → Run as administrator → Install. Khởi động lại máy.</li>
-            <li>Trong app: bấm <b>Dùng VB-Cable để phát vào live</b>. Ô "Phát thêm ra" chọn loa/tai nghe của bạn để bạn cũng nghe được.</li>
-            <li data-plat="tiktok"><b>TikTok LIVE Studio</b>: Thêm nguồn → Âm thanh/Micro → chọn <b>CABLE Output (VB-Audio Virtual Cable)</b>. Giữ micro thật nếu bạn cũng nói.</li>
-            <li><b>OBS</b>: Sources → + → Audio Input Capture → chọn <b>CABLE Output</b>.</li>
-            <li>Bấm <b>▶ Nghe thử</b> ở mục Giọng đọc, xem thanh âm lượng trong phần mềm live có nhảy không.</li>
-          </ol>
-          <p class="hint">macOS: dùng <b>BlackHole</b> thay cho VB-Cable.</p>
-        </details>
       </div>
 
       <div class="card">

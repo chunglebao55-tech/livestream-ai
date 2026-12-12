@@ -98,6 +98,7 @@ DEFAULT_SETTINGS: dict = {
     "voice_pitch": 0,  # cao độ giọng chính (Hz, -40..+40) — thiết kế giọng theo giới tính/tuổi (giọng Edge)
     "voice2_pitch": 0,  # cao độ giọng người phụ live
     "tts_replacements": [],
+    "voice_designs": [],  # giọng tự thiết kế: {name, voice, pitch, rate, gender, age, tone, style}
     # Luật nội dung (app/policy.py)
     "live_platform": "tiktok",  # tiktok | shopee | facebook — tên sàn cho biến {san}; mỗi sàn giữ dữ liệu riêng
     "platform_data": {},  # {sàn: {khóa trong PLATFORM_KEYS: giá trị}} của các sàn KHÔNG đang chọn
