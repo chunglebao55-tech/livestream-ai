@@ -974,7 +974,7 @@
           <p class="hint">Xoay vòng giữa các avatar trong thư viện mà không tắt camera ảo. Avatar nào chưa chuẩn bị sẽ phải chuẩn bị lúc đổi (chậm), nên chuẩn bị hết trước giờ live.</p>
         </div>
 
-        <div class="card">
+        <div class="card" id="cardAvLive">
           <h2>Cách đưa avatar lên live</h2>
           <p class="hint">Chọn <b>một</b> trong hai cách cho mỗi buổi live, không thêm cả hai vào cùng một cảnh. Tiếng luôn đi qua thiết bị phát chọn ở trang Giọng đọc (VB-Cable).</p>
           <div class="av-ways">
@@ -982,6 +982,7 @@
               <b>📷 Camera ảo — avatar hiện như webcam</b>
               <p class="hint">Trong TikTok LIVE Studio / OBS chọn camera <b>OBS Virtual Camera</b>. Giữ nguyên giỏ hàng, hiệu ứng của sàn. Cần cài OBS Studio.</p>
               <span class="av-way-st" id="avVcamSt">● Avatar chưa chạy</span>
+              <div class="inline av-vcam-reg"><span class="hint" id="avVcamReg">Đang kiểm tra camera ảo…</span><button class="btn sm" id="avVcamFix" type="button" hidden>Sửa camera ảo</button></div>
             </div>
             <div class="av-way">
               <b>🌐 Link trình duyệt (Browser source)</b>

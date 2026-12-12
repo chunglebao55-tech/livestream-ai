@@ -17,6 +17,7 @@ from app.config import Settings
 from app.engine import Engine
 from app.tts import FOREIGN_VOICES, VOICES
 from app import voice_local
+from app import vcam
 
 
 def resource_path(rel: str) -> str:
@@ -201,6 +202,11 @@ class Api:
                 add("avatar", "Avatar người thật", "bad", " ".join(st["problems"])[:200], goto="avatar#cardAvatarReal")
             else:
                 add("avatar", "Avatar người thật", "bad", "Chưa khởi động.", "avatar_start", "Khởi động avatar")
+            vc = vcam.status()
+            if vc["state"] != "na":
+                add("vcam", "Camera ảo", "ok" if vc["state"] == "ok" else vc["state"], vc["detail"],
+                    "vcam_fix" if vc["state"] != "ok" and vc.get("can_fix") else None,
+                    "Sửa camera ảo", goto="avatar#cardAvLive")
         else:
             add("avatar", "Avatar", "ok", "Avatar 2D trên overlay (đổi chế độ ở trang Người dẫn ảo nếu cần).",
                 goto="avatar#cardAvMode", required=False)
@@ -376,6 +382,13 @@ class Api:
             return {"ok": False, "error": "Khởi động avatar trước rồi bấm Chuẩn bị (việc chạy trên card đồ họa)."}
         r = self._engine.avatar_real.prepare(video)
         return {"ok": "error" not in r, "error": r.get("error")}
+
+    def vcam_status(self):
+        return vcam.status()
+
+    def vcam_fix(self):
+        """Đăng ký lại camera ảo (Windows hỏi quyền quản trị) — chỉ khi người dùng bấm nút."""
+        return vcam.fix()
 
     def avatar_real_stop(self):
         return self._engine.avatar_real.stop()

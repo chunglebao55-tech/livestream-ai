@@ -820,6 +820,7 @@ window.addEventListener("pywebviewready", async () => {
   $("#curVersion").textContent = "v" + init.version;
   setTimeout(() => checkUpdate(false), 1500);
   setTimeout(hwShow, 300);
+  setTimeout(() => api.vcam_status().then(vcamShow).catch(() => {}), 500);
   renderVoices(init.voices);
   $("#foreignVoice").innerHTML = init.foreign_voices.map((v) => `<option value="${esc(v.id)}">${esc(v.label)}</option>`).join("");
   renderSfx(init.sfx);
@@ -1223,7 +1224,31 @@ const RD_ACT = {
   program_prepare: async () => { await save(); const r = await api.program_prepare(2); toast(r && r.ok ? `Đang tạo trước ${r.want} đoạn cho sản phẩm đang ghim (chạy nền).` : "Lỗi"); },
   auto_on: () => $("#btnAuto").click(),
   use_cable: () => $("#useCable").click(),
+  vcam_fix: () => vcamFix(),
 };
+// camera ảo: trạng thái đăng ký với Windows + nút đăng ký lại (hỏi quyền quản trị)
+function vcamShow(v) {
+  const el = $("#avVcamReg"), b = $("#avVcamFix");
+  if (!el || !v) return;
+  el.textContent = (v.state === "ok" ? "✓ " : v.state === "na" ? "" : "⚠ ") + v.detail;
+  el.classList.toggle("warn-t", v.state === "bad" || v.state === "warn");
+  b.hidden = v.state === "ok" || v.state === "na" || !v.can_fix;
+}
+async function vcamFix() {
+  const b = $("#avVcamFix");
+  if (b) { b.disabled = true; b.textContent = "Đang chờ xác nhận quyền…"; }
+  toast("Windows sẽ hỏi quyền quản trị — chọn Có để đăng ký lại camera ảo.");
+  try {
+    const r = await api.vcam_fix();
+    if (r && r.status) vcamShow(r.status);
+    toast(r && r.ok ? "Đã sửa camera ảo — trong phần mềm live chọn camera \"OBS Virtual Camera\"." : (r && r.error) || "Lỗi");
+  } finally {
+    if (b) { b.disabled = false; b.textContent = "Sửa camera ảo"; }
+    rdSoon();
+  }
+}
+$("#avVcamFix").addEventListener("click", vcamFix);
+
 let rdBusy = false, rdTimer = null, rdWasReady = null;
 function renderReady(r) {
   if (!r) return;

@@ -923,3 +923,8 @@ input[type=checkbox].sw:checked::after { left: 18px; background: #fff; }
 .logo-full { height: 40px; width: auto; display: block; }
 .brand-full .brand-ver { padding-left: 52px; margin-top: -6px; }
 :root[data-theme="light"] .logo-full { content: url(logo_full_light.png); }
+
+/* camera ảo: trạng thái đăng ký + nút sửa */
+.av-vcam-reg { margin-top: 8px; gap: 8px; align-items: center; flex-wrap: wrap; }
+.av-vcam-reg .hint { margin: 0; }
+.warn-t { color: var(--warn); }
