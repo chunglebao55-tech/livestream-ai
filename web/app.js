@@ -259,7 +259,7 @@ window.onBackend = ({ type, data }) => {
     case "stats": renderStats(data); break;
     case "queue": $("#qSize").textContent = data.size; break;
     case "comment":
-      pushFeed($("#commentFeed"), `<span class="t">${esc(data.time)}</span><span class="plat ${esc(data.platform)}">${esc(PLAT_LABEL[data.platform] || data.platform)}</span>${data.regular ? '<span class="badge-regular">quen</span>' : ""}<span class="who">${esc(data.name)}</span>${esc(data.text)}`);
+      pushFeed($("#commentFeed"), `<span class="t">${esc(data.time)}</span><span class="plat ${esc(data.platform)}">${esc(PLAT_LABEL[data.platform] || data.platform)}</span>${data.tag === "bom" ? '<span class="badge-bom" title="Khách từng bom hàng">bom</span>' : data.tag === "vip" ? '<span class="badge-vip">VIP</span>' : ""}${data.regular ? `<span class="badge-regular"${data.bought ? ` title="Đã chốt ${data.bought} đơn ở các buổi trước"` : ""}>${data.bought ? "đã mua" : "quen"}</span>` : ""}<span class="who">${esc(data.name)}</span>${esc(data.text)}`);
       break;
     case "source": setSource(data); rdSoon(); break;
     case "event":
@@ -348,7 +348,7 @@ function setAuto(on) {
 let flashState = null;  // {name, price, old, until}
 function flashRender() {
   const bar = $("#flashBar");
-  if (!flashState || flashState.until * 1000 <= Date.now()) { bar.classList.add("hidden"); $("#flashOpen").classList.remove("on"); return; }
+  if (!flashState || !(flashState.until * 1000 > Date.now())) { bar.classList.add("hidden"); $("#flashOpen").classList.remove("on"); return; }
   bar.classList.remove("hidden");
   $("#flashOpen").classList.add("on");
   $("#fbName").textContent = flashState.name;
@@ -1102,6 +1102,80 @@ $("#hsTable").addEventListener("click", async (e) => {
   }
 });
 $$('[data-page="history"]').forEach((b) => b.addEventListener("click", hsLoad));
+
+// ---------- khách hàng ----------
+let cuItems = [], cuFilter = "";
+const cuFold = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "d").toLowerCase();
+const CU_TAG = { "": "—", vip: "⭐ VIP", bom: "⚠ Bom hàng" };
+function cuDay(ts) { if (!ts) return "—"; const d = new Date(ts * 1000); return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`; }
+function cuRender() {
+  const q = cuFold($("#cuSearch").value.trim());
+  const buyers = cuItems.filter((c) => c.orders);
+  const kpi = (v, label, cls = "") => `<div class="kpi"><div class="kpi-val ${cls}">${v}</div><div class="kpi-label">${label}</div></div>`;
+  const repeat = buyers.filter((c) => c.sessions >= 2).length;
+  $("#cuKpis").innerHTML = kpi(fmt(buyers.length), "Khách đã chốt đơn", "c-pink")
+    + kpi(buyers.length ? `${Math.round((repeat / buyers.length) * 100)}%` : "—", `Khách mua lại (${fmt(repeat)} người)`, "c-green")
+    + kpi(fmt(cuItems.filter((c) => c.tag === "vip").length), "Khách VIP", "c-cyan")
+    + kpi(fmt(cuItems.filter((c) => c.tag === "bom").length), "Khách bom hàng");
+  const list = cuItems.filter((c) => (!cuFilter || (cuFilter === "repeat" ? c.sessions >= 2 : c.tag === cuFilter))
+    && (!q || cuFold(c.name).includes(q) || c.products.some(([n]) => cuFold(n).includes(q))));
+  $("#cuEmpty").classList.toggle("hidden", cuItems.length > 0);
+  $("#cuTable").innerHTML = !list.length ? (cuItems.length ? '<tbody><tr><td class="hint">Không có khách nào khớp.</td></tr></tbody>' : "")
+    : `<thead><tr><th>Khách</th><th>Sàn</th><th class="n">Đơn</th><th class="n">Món</th><th class="n">Buổi</th><th>Mua gần nhất</th>
+      <th>Hay mua</th><th>Nhãn</th><th>Ghi chú</th></tr></thead><tbody>`
+    + list.slice(0, 500).map((c) => `<tr data-cu="${esc(c.name)}" class="${c.tag ? "cu-" + c.tag : ""}">
+        <td><b>${esc(c.name)}</b></td><td>${esc(c.platforms.map((p) => PLAT_NAME[p] || p).join(", ") || "—")}</td>
+        <td class="n">${fmt(c.orders)}</td><td class="n">${fmt(c.items)}</td><td class="n">${fmt(c.sessions)}</td>
+        <td>${cuDay(c.last)}${c.last_product ? `<div class="hint">${esc(c.last_product)}</div>` : ""}</td>
+        <td class="cu-prods" title="${esc(c.products.map(([n, k]) => `${n} x${k}`).join("\n"))}">${esc(c.products.slice(0, 3).map(([n, k]) => `${n} x${k}`).join(", ") || "—")}${c.products.length > 3 ? ` +${c.products.length - 3}` : ""}</td>
+        <td><select data-cu-tag>${Object.entries(CU_TAG).map(([v, l]) => `<option value="${v}"${v === c.tag ? " selected" : ""}>${l}</option>`).join("")}</select></td>
+        <td><input data-cu-note value="${esc(c.note)}" placeholder="vd: hẹn lấy 2 lần không nhận" maxlength="300"></td></tr>`).join("")
+    + "</tbody>";
+}
+async function cuLoad() {
+  if (!api) return;
+  const r = await api.customers_list();
+  cuItems = r.items || [];
+  cuRender();
+}
+async function cuSave(row) {
+  const name = row.dataset.cu, tag = row.querySelector("[data-cu-tag]").value, note = row.querySelector("[data-cu-note]").value;
+  const r = await api.customer_tag(name, tag, note);
+  if (!r.ok) { toast(r.error || "Không lưu được"); return; }
+  const c = cuItems.find((x) => x.name === name);
+  if (c) { c.tag = tag; c.note = note; }
+  row.className = tag ? "cu-" + tag : "";
+  toast(`Đã lưu: ${name}`);
+}
+$("#cuTable").addEventListener("change", (e) => { const row = e.target.closest("tr[data-cu]"); if (row) cuSave(row); });
+$("#cuSearch").addEventListener("input", cuRender);
+$("#cuChips").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-cu-f]");
+  if (!b) return;
+  cuFilter = b.dataset.cuF;
+  $$("#cuChips .cu-chip").forEach((x) => x.classList.toggle("on", x === b));
+  cuRender();
+});
+$("#cuAdd").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = $("#cuAddName").value.trim();
+  if (!name) return;
+  const old = cuItems.find((x) => cuFold(x.name) === cuFold(name));
+  const r = await api.customer_tag(name, "bom", old ? old.note : "");
+  if (!r.ok) { toast(r.error || "Không lưu được"); return; }
+  $("#cuAddName").value = "";
+  toast(`Đã đánh dấu bom hàng: ${name}`);
+  cuLoad();
+});
+$("#cuRefresh").addEventListener("click", cuLoad);
+$("#cuExport").addEventListener("click", async () => {
+  const r = await api.export_customers();
+  if (!r.ok) { toast(r.error || "Không xuất được"); return; }
+  log(`Đã xuất ${r.count} khách: ${r.path}`, "success");
+  toast("Đã lưu vào Documents\\LiveMate - Bao cao");
+  api.open_path(r.path.replace(/[\\/][^\\/]+$/, ""));
+});
+$$('[data-page="customers"]').forEach((b) => b.addEventListener("click", cuLoad));
 
 // ---------- tự ghim sản phẩm trên sàn ----------
 function renderPinTaught() {

@@ -310,6 +310,8 @@ main > .page { flex: 1; min-height: 0; height: auto; }
 .rp-sec h3 { font-size: 14px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 .rp-sec ol, .rp-sec ul { margin: 0; padding-left: 20px; line-height: 1.7; }
 .rp-ai { white-space: pre-wrap; background: var(--bg2); border-radius: 10px; padding: 12px 14px; line-height: 1.6; }
+.badge-bom { font-size: 10px; padding: 1px 6px; border-radius: 4px; background: #ff525233; color: #ff8a80; margin-right: 6px; font-weight: 700; }
+.badge-vip { font-size: 10px; padding: 1px 6px; border-radius: 4px; background: #40c4ff22; color: #40c4ff; margin-right: 6px; font-weight: 700; }
 .badge-regular { font-size: 10px; padding: 1px 6px; border-radius: 4px; background: #ffd54f22; color: #ffd54f; margin-right: 6px; }
 
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--panel2);
@@ -967,3 +969,18 @@ input[type=checkbox].sw:checked::after { left: 18px; background: #fff; }
 .flash-bar .fb-count { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .flash-bar .fb-count.urgent { color: var(--err); animation: pulse 1s infinite; }
 .flash-box { width: min(560px, 100%); }
+
+/* ---------- khách hàng ---------- */
+.cu-head-acts { display: flex; gap: 6px; }
+.cu-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+.cu-tools #cuSearch { flex: 1 1 220px; min-width: 180px; }
+.cu-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.cu-chips .cu-chip { border: 1px solid var(--border); background: transparent; color: var(--muted); border-radius: 999px; padding: 4px 12px; font-size: 12px; cursor: pointer; }
+.cu-chips .cu-chip.on { border-color: var(--accent, #ff4081); color: var(--text); background: var(--panel2); }
+.cu-add { display: flex; gap: 6px; }
+.cu-add input { width: 210px; }
+.cu-table select { padding: 3px 6px; font-size: 12px; }
+.cu-table input[data-cu-note] { width: 100%; min-width: 160px; padding: 3px 6px; font-size: 12px; }
+.cu-table .cu-prods { max-width: 240px; }
+.cu-table tr.cu-bom td:first-child { box-shadow: inset 3px 0 0 #ff5252; }
+.cu-table tr.cu-vip td:first-child { box-shadow: inset 3px 0 0 #40c4ff; }

@@ -664,6 +664,38 @@ class Api:
         self._engine.save_session()  # buổi đang chạy cũng hiện trong danh sách, số mới nhất
         return {"items": sessions.summaries(), "current": self._engine.session_report()["id"]}
 
+    def customers_list(self):
+        from app import customers
+        return {"items": customers.aggregate(self._engine.session_report())}
+
+    def customer_tag(self, name: str, tag: str = "", note: str = ""):
+        from app import customers
+        r = customers.set_tag(name, tag, note)
+        if r.get("ok"):
+            self._engine.reload_customers()
+        return r
+
+    def export_customers(self):
+        from app import customers
+        items = [c for c in customers.aggregate(self._engine.session_report()) if c["orders"] or c["tag"]]
+        if not items:
+            return {"ok": False, "error": "Chưa có khách nào chốt đơn."}
+        import csv
+        folder = Path.home() / "Documents" / "LiveMate - Bao cao"
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"khach-hang-{time.strftime('%Y-%m-%d_%H%M')}.csv"
+        label = {"vip": "VIP", "bom": "Bom hàng"}
+        with open(path, "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.writer(f)
+            w.writerow(["Tên khách", "Nền tảng", "Số đơn", "Số món", "Số buổi có mua", "Mua lần đầu",
+                        "Mua gần nhất", "Các món đã mua", "Nhãn", "Ghi chú"])
+            day = lambda ts: time.strftime("%d/%m/%Y", time.localtime(ts)) if ts else ""  # noqa: E731
+            for c in items:
+                w.writerow([c["name"], ", ".join(c["platforms"]), c["orders"], c["items"], c["sessions"],
+                            day(c["first"]), day(c["last"]), "; ".join(f"{n} x{q}" for n, q in c["products"]),
+                            label.get(c["tag"], ""), c["note"]])
+        return {"ok": True, "path": str(path), "count": len(items)}
+
     def session_get(self, sid: str):
         from app import sessions
         r = sessions.load(sid)
@@ -712,9 +744,10 @@ class Api:
         path = folder / f"don-hang-{time.strftime('%Y-%m-%d_%H%M')}.csv"
         with open(path, "w", newline="", encoding="utf-8-sig") as f:  # utf-8-sig: Excel đọc đúng tiếng Việt
             w = csv.writer(f)
-            w.writerow(["Giờ", "Tên khách", "Nền tảng", "Sản phẩm", "Số lượng", "Bình luận"])
+            w.writerow(["Giờ", "Tên khách", "Nền tảng", "Sản phẩm", "Số lượng", "Bình luận", "Lưu ý"])
             for o in orders:
-                w.writerow([o["time"], o["name"], o["platform"], o["product"], o.get("qty") or 1, o["text"]])
+                w.writerow([o["time"], o["name"], o["platform"], o["product"], o.get("qty") or 1, o["text"],
+                            "Khách từng bom hàng" if o.get("flag") == "bom" else ""])
         return {"ok": True, "path": str(path), "count": len(orders)}
 
     def pick_image(self):

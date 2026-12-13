@@ -28,6 +28,7 @@
         <button class="nav-item" data-page="sources"><span class="ico">🕹️</span><span class="nav-txt">Điều khiển live</span><span class="nav-dot" data-dot="source"></span></button>
         <button class="nav-item" data-page="rules"><span class="ico">💬</span><span class="nav-txt">Hỏi đáp</span></button>
         <button class="nav-item" data-page="history"><span class="ico">📚</span><span class="nav-txt">Lịch sử live</span></button>
+        <button class="nav-item" data-page="customers"><span class="ico">👥</span><span class="nav-txt">Khách hàng</span></button>
       </div>
       <div class="nav-group">
         <div class="nav-title">Thiết lập</div>
@@ -506,6 +507,32 @@
           <select id="hsPlat"><option value="">Mọi sàn</option><option value="tiktok">TikTok</option><option value="shopee">Shopee</option><option value="facebook">Facebook</option></select></div>
         <div class="hs-table-wrap"><table class="hs-table" id="hsTable"></table></div>
         <p class="hint" id="hsEmpty">Chưa có buổi live nào. Khi có bình luận đến, app sẽ tự lưu buổi live vào đây (mỗi phút một lần, và khi tắt app).</p>
+      </div>
+    </section>
+
+    <section class="page" id="page-customers">
+      <header class="page-head">
+        <div class="head-title"><h1>Khách hàng</h1><p class="head-sub">Ai đã chốt đơn, mua mấy lần, hay lấy món gì. Đánh dấu khách VIP và khách bom hàng</p></div>
+        <div class="cu-head-acts"><button class="btn ghost sm" id="cuExport" type="button">⬇ Xuất Excel (CSV)</button>
+          <button class="btn ghost sm" id="cuRefresh" type="button">↻ Tải lại</button></div>
+      </header>
+      <div class="kpis" id="cuKpis"></div>
+      <div class="card">
+        <div class="cu-tools">
+          <input id="cuSearch" type="search" placeholder="🔍 Tìm tên khách hoặc món…">
+          <div class="cu-chips" id="cuChips">
+            <button class="cu-chip on" data-cu-f="" type="button">Tất cả</button>
+            <button class="cu-chip" data-cu-f="repeat" type="button">Mua từ 2 buổi</button>
+            <button class="cu-chip" data-cu-f="vip" type="button">⭐ VIP</button>
+            <button class="cu-chip" data-cu-f="bom" type="button">⚠ Bom hàng</button>
+          </div>
+          <form class="cu-add" id="cuAdd"><input id="cuAddName" placeholder="Tên khách (đúng như trên sàn)" maxlength="80">
+            <button class="btn sm" type="submit">⚠ Đánh dấu bom</button></form>
+        </div>
+        <div class="hs-table-wrap"><table class="hs-table cu-table" id="cuTable"></table></div>
+        <p class="hint" id="cuEmpty">Chưa có khách nào chốt đơn. Khi khách bình luận chốt đơn trong buổi live, họ sẽ hiện ở đây.</p>
+        <p class="hint">Khách bị đánh dấu <b>bom hàng</b> mà chốt đơn: app báo ngay trong nhật ký live và ghi "Khách từng bom hàng" vào file đơn hàng.
+          Khách đã từng mua quay lại: bot chào kèm món lần trước họ lấy (sửa câu chào ở Cài đặt).</p>
       </div>
     </section>
 
@@ -1338,6 +1365,7 @@
             <label>Giọng đọc câu tiếng nước ngoài<select data-key="foreign_voice" id="foreignVoice"></select></label>
             <label class="switch-row"><input type="checkbox" data-key="welcome_back"> Chào khách quen quay lại (đã bình luận ở buổi trước)</label>
             <label>Câu chào khách quen<input data-key="welcome_back_template"></label>
+            <label>Câu chào khách đã từng mua <span class="hint">({last} = món lần trước khách lấy; để trống thì dùng câu trên)</span><input data-key="welcome_buyer_template"></label>
             <label>Từ cấm (cách nhau dấu phẩy)<input data-key="blocked_words" placeholder="VD: lừa đảo, spam"></label>
           </div>
           <p class="hint">Từ cấm chi tiết: trang <a href="#" data-goto="policy">Luật nội dung</a>. Câu trả lời soạn sẵn: trang <a href="#" data-goto="rules">Hỏi đáp</a>.</p>

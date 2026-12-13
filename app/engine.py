@@ -12,7 +12,7 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Callable
 
-from . import history, sessions
+from . import customers, history, sessions
 from . import ai as ai_mod
 from .ai import PROVIDERS, AIResponder, describe_error
 from .audio import AudioOut, decode, envelope, sfx_path
@@ -104,6 +104,8 @@ class Engine:
         # Phiên live (cho báo cáo) + khách quen
         self.session = self._new_session()
         self._known_names = history.known_names()
+        self._buyers: dict[str, dict] = {}
+        self.reload_customers()
         self._greeted: set[str] = set()
         self._last_activity = time.monotonic()
         self._started = threading.Event()
@@ -668,12 +670,24 @@ class Engine:
 
     def new_session(self) -> None:
         self.save_session()
+        prev = int(self.session["started"])
         self.session = self._new_session()
+        if int(self.session["started"]) <= prev:  # id buổi = giây bắt đầu: không được trùng buổi trước
+            self.session["started"] = prev + 1.0
         self.stats.update({k: 0 for k in self.stats})
         self._greeted.clear()
         self._known_names = history.known_names()
+        self.reload_customers()
         self.emit("stats", self.stats)
         self.log("Đã bắt đầu phiên live mới (số liệu báo cáo được đặt lại).", "success")
+
+    def reload_customers(self) -> None:
+        """Đọc lại khách đã mua ở các buổi trước + nhãn VIP/bom (không tính buổi đang chạy)."""
+        try:
+            self._buyers = customers.index(exclude=str(int(self.session["started"])))
+        except Exception as exc:  # noqa: BLE001 - lỗi đọc file khách không được chặn buổi live
+            self._buyers = {}
+            self.log(f"Không đọc được danh sách khách hàng: {exc}", "warn")
 
     def session_report(self) -> dict:
         ses = self.session
@@ -807,8 +821,10 @@ class Engine:
         self.stats["comments"] += 1
         self._tl("c")
         self.emit("stats", self.stats)
-        regular = name in self._known_names
+        buyer = self._buyers.get(customers.key(name)) or {}
+        regular = name in self._known_names or buyer.get("orders", 0) > 0
         self.emit("comment", {"name": name, "text": text, "platform": platform, "regular": regular,
+                              "tag": buyer.get("tag", ""), "bought": buyer.get("orders", 0),
                               "time": time.strftime("%H:%M:%S")})
         self.recent.append(f"{name}: {text}")
         self._last_activity = time.monotonic()
@@ -817,7 +833,9 @@ class Engine:
             self._greeted.add(name)
             self.session["returning"].append(name)
             if s.get("welcome_back"):
-                greet = (s.get("welcome_back_template") or "").replace("{name}", name)
+                last = buyer.get("last_product", "") if buyer.get("tag") != "bom" else ""
+                tmpl = (s.get("welcome_buyer_template") or "") if last else ""
+                greet = (tmpl or s.get("welcome_back_template") or "").replace("{name}", name).replace("{last}", last)
                 if greet:
                     await self._enqueue(Job("welcome", name, reply=greet))
 
@@ -832,7 +850,13 @@ class Engine:
             self.stats["orders"] += 1
             self._tl("o")
             self.emit("stats", self.stats)
-            self.emit("event", {"type": "order", "name": name, "text": f"chốt đơn: {text}"})
+            bom = buyer.get("tag") == "bom"
+            self.emit("event", {"type": "order", "name": name,
+                                "text": f"chốt đơn: {text}" + (" ⚠ KHÁCH TỪNG BOM HÀNG" if bom else "")})
+            if bom:
+                note = buyer.get("note") or ""
+                self.log(f"⚠ {name} (đã đánh dấu BOM HÀNG{': ' + note if note else ''}) vừa chốt đơn "
+                         "— gọi xác nhận/cọc trước khi gửi hàng.", "warn")
             from .qa import order_items
             items = order_items(text, self._products())  # khách chốt theo mã: đúng món, đúng số lượng
             if not items:  # không nhắc mã: hiểu là món đang ghim
@@ -841,7 +865,7 @@ class Engine:
             for prod, qty in items:
                 self.session["orders"].append({"name": name, "text": text, "platform": platform,
                                                "product": prod.get("name", ""), "qty": qty,
-                                               "time": time.strftime("%H:%M")})
+                                               "time": time.strftime("%H:%M"), **({"flag": "bom"} if bom else {})})
                 if self.flash and prod.get("name") == self.flash["name"]:
                     self.flash["orders"] += qty
                 if prod.get("name"):

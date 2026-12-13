@@ -103,6 +103,7 @@ DEFAULT_SETTINGS: dict = {
     # Khách quen
     "welcome_back": True,
     "welcome_back_template": "Chào {name} quay lại với shop nha, lâu quá không gặp!",
+    "welcome_buyer_template": "Chào {name} quay lại nha! Lần trước {name} lấy {last} đó, hôm nay shop còn nhiều mẫu mới lắm nè!",
     # Hàng đợi
     "cooldown_sec": 2,
     "max_queue": 15,
