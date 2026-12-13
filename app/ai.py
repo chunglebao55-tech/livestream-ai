@@ -11,6 +11,30 @@ import anthropic
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 
+OLLAMA_KEEP = "45m"   # giữ model trong VRAM giữa các bình luận (mặc định Ollama chỉ 5 phút)
+OLLAMA_CTX = 4096
+
+
+def ollama_root(base: str) -> str:
+    """'http://localhost:11434/v1' -> 'http://localhost:11434' nếu địa chỉ là Ollama (cổng 11434), ngược lại ''."""
+    from urllib.parse import urlparse
+    u = urlparse((base or "").strip())
+    return f"{u.scheme}://{u.netloc}" if u.scheme and u.port == 11434 else ""
+
+
+async def ollama_warmup(s: dict) -> bool:
+    """Nạp sẵn model Ollama vào GPU lúc mở app để bình luận đầu không phải chờ."""
+    root = ollama_root(s.get("compat_base_url") or "")
+    model = (s.get("compat_model") or "").strip()
+    if not root or not model:
+        return False
+    import httpx
+    async with httpx.AsyncClient(timeout=300) as c:
+        r = await c.post(f"{root}/api/generate", json={"model": model, "keep_alive": OLLAMA_KEEP,
+                                                       "options": {"num_ctx": OLLAMA_CTX}})
+        return r.status_code == 200
+
+
 class MissingKey(Exception):
     pass
 
@@ -57,6 +81,8 @@ def build_system_prompt(s: dict) -> str:
         lines.append(f"Người dẫn live: {s['host_name']}.")
     if s.get("shop_info"):
         lines.append(f"Thông tin shop (giao hàng, đổi trả, khuyến mãi...):\n{s['shop_info']}")
+    else:  # nói rõ là CHƯA có, để AI (nhất là model nhỏ chạy trên máy) không tự bịa chính sách
+        lines.append("Thông tin shop: CHƯA có (shop chưa ghi chính sách giao hàng, COD, đổi trả, bảo hành, khuyến mãi).")
     products = [p for p in s.get("products") or [] if p.get("name")]
     if products:
         lines.append("Danh sách sản phẩm đang bán:")
@@ -70,6 +96,8 @@ def build_system_prompt(s: dict) -> str:
             if offers:
                 line += " | Ưu đãi có thật: " + "; ".join(offers[:5])
             lines.append(line)
+    else:
+        lines.append("Danh sách sản phẩm: CHƯA có thông tin chi tiết (giá, size, màu, tồn kho).")
     rules = prompt_rules(s)
     if rules:
         lines.append(rules)
@@ -82,6 +110,9 @@ def build_system_prompt(s: dict) -> str:
         "- Không dùng markdown, emoji, ký hiệu đặc biệt, danh sách hay đường link.\n"
         "- Gọi tên người bình luận khi phù hợp.\n"
         "- Chỉ dùng thông tin sản phẩm và shop ở trên. Nếu không biết, mời khách nhắn tin cho shop hoặc chờ người dẫn trả lời; không bịa giá, chính sách hay thông số.\n"
+        "- Câu hỏi về còn hàng, size, màu, giá, ship/COD, giao đi tỉnh hay nước ngoài, đổi trả, bảo hành: CHỈ khẳng định "
+        "khi thông tin ở trên ghi rõ. Không có thì KHÔNG đoán có hay không, mà trả lời theo ý: "
+        "\"Dạ cái này shop kiểm tra lại rồi báo bạn liền nha, bạn nhắn tin cho shop giúp mình nhé.\"\n"
         "- Nếu bình luận là spam, xúc phạm hoặc không cần trả lời, chỉ trả về đúng chữ SKIP.\n"
         + reply_rules(s)
     )
@@ -325,6 +356,9 @@ class AIResponder:
             return "".join(b.text for b in response.content if b.type == "text").strip()
 
         if provider == "compat":
+            root = ollama_root(s.get("compat_base_url") or "")
+            if root:
+                return await self._ollama_chat(root, model, system, prompt, schema)
             return await self._compat_chat(client, model, system, prompt, schema)
 
         if provider == "openai":
@@ -357,6 +391,28 @@ class AIResponder:
         return (r.text or "").strip()
 
     @staticmethod
+    async def _ollama_chat(root: str, model: str, system: str, prompt: str, schema: dict | None) -> str | None:
+        """API gốc của Ollama: đặt được keep_alive / num_ctx và ép JSON theo lược đồ (lối /v1 không có keep_alive)."""
+        import httpx
+        body = {"model": model, "stream": False, "keep_alive": OLLAMA_KEEP,
+                "options": {"temperature": 0.4, "num_ctx": OLLAMA_CTX,  # thấp: model nhỏ ít bịa hơn
+                            **({} if schema else {"num_predict": 320})},  # chặn trả lời lan man
+                "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]}
+        if schema:
+            body["format"] = schema
+        async with httpx.AsyncClient(timeout=180) as c:
+            r = await c.post(f"{root}/api/chat", json=body)
+        if r.status_code == 404:
+            raise RuntimeError(f"Ollama chưa có model {model} (mở cmd gõ: ollama pull {model})")
+        r.raise_for_status()
+        text = ((r.json().get("message") or {}).get("content") or "").strip()
+        text = re.sub(r"(?s)<think>.*?</think>", "", text).strip()
+        if schema:
+            m = re.search(r"\{.*\}", text, re.S)
+            text = m.group(0) if m else text
+        return text
+
+    @staticmethod
     async def _compat_chat(client, model: str, system: str, prompt: str, schema: dict | None) -> str | None:
         """Máy chủ tương thích OpenAI: không phải nơi nào cũng hỗ trợ json_schema -> lùi dần json_object -> chữ thường."""
         import openai
@@ -370,7 +426,7 @@ class AIResponder:
                      {"type": "json_object"}, None]
         last = None
         for rf in tries:
-            kw = {"model": model, "messages": msgs}
+            kw = {"model": model, "messages": msgs, "temperature": 0.4}  # thấp: model nhỏ ít bịa hơn
             if rf:
                 kw["response_format"] = rf
             try:
@@ -651,6 +707,9 @@ def describe_error(exc: Exception) -> str:
         return f"Không tìm thấy model {who}. Để trống ô Model để app tự chọn."
     if name == "RateLimitError" or status == 429:
         return f"{who} đang giới hạn tốc độ hoặc hết hạn mức (429). Thử lại sau hoặc nạp thêm."
+    if module.startswith("httpx") and ("Connect" in name or "Timeout" in name):  # chỉ lối Ollama trên máy dùng httpx trực tiếp
+        return ("Không kết nối được Ollama trên máy. Mở Ollama (biểu tượng con lạc đà ở khay) rồi thử lại."
+                if "Connect" in name else "Ollama trả lời quá lâu (máy yếu hoặc GPU đang bận). Thử model nhỏ hơn.")
     if name in ("APIConnectionError", "APITimeoutError") or "ConnectError" in name:
         return f"Không kết nối được tới {who}. Kiểm tra mạng."
     if status:

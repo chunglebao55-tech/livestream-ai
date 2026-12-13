@@ -206,6 +206,13 @@ class Engine:
                 await synthesize("xin chào", s["voice"])
         except Exception:  # noqa: BLE001 - chưa cài gói giọng / lỗi lúc mở app: báo ở mục kiểm tra trước live
             pass
+        try:  # AI chạy trên máy (Ollama): nạp model vào GPU trước, lần đầu có thể mất vài chục giây
+            s = self.settings.all()
+            if "compat" in self.ai.tiers(s):
+                from .ai import ollama_warmup
+                await ollama_warmup(s)
+        except Exception:  # noqa: BLE001 - Ollama chưa chạy: lỗi sẽ hiện khi trả lời bình luận
+            pass
 
     def call(self, coro):
         """Run a coroutine on the engine loop from another thread."""

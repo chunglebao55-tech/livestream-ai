@@ -538,7 +538,7 @@ $("[data-key=volume]").addEventListener("input", (e) => ($("#volVal").textConten
 $("[data-key=sfx_volume]").addEventListener("input", (e) => ($("#sfxVolVal").textContent = e.target.value));
 $("#testVoice").addEventListener("click", async () => { await save(); api.test_voice(($("#vmText") || {}).value ? $("#vmText").value.trim() : ""); toast("Đang đọc thử…"); });
 const PROVIDER_NAME = { builtin: "AI có sẵn", gemini: "Gemini", openai: "ChatGPT", claude: "Claude", compat: "AI tương thích OpenAI" };
-const COMPAT_MODEL = { ollama: "qwen2.5:3b", deepseek: "deepseek-chat", openrouter: "", groq: "llama-3.3-70b-versatile" };
+const COMPAT_MODEL = { ollama: "qwen3:4b-instruct-2507-q4_K_M", deepseek: "deepseek-chat", openrouter: "", groq: "llama-3.3-70b-versatile" };
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-compat]");
   if (!b) return;
@@ -546,7 +546,7 @@ document.addEventListener("click", (e) => {
   $('[data-key="compat_base_url"]').value = url;
   if (COMPAT_MODEL[kind] !== undefined) $('[data-key="compat_model"]').value = COMPAT_MODEL[kind];
   if (kind === "ollama") $('[data-key="compat_api_key"]').value = "";
-  toast(kind === "ollama" ? "Đã điền Ollama — nhớ cài Ollama và tải model qwen2.5:3b" : "Đã điền địa chỉ — dán API key của hãng rồi bấm Kiểm tra");
+  toast(kind === "ollama" ? "Đã điền Ollama — nhớ cài Ollama và tải model qwen3:4b-instruct-2507-q4_K_M" : "Đã điền địa chỉ — dán API key của hãng rồi bấm Kiểm tra");
 });
 function emptyRow(list, text) {
   if (!list.children.length) list.innerHTML = `<div class="empty">${text}</div>`;
