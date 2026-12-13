@@ -1228,7 +1228,7 @@
               <div class="key-foot"><button class="btn sm" data-key-test type="button">Kiểm tra</button><span class="hint key-res"></span></div>
             </div>
             <div class="key-card" data-prov="compat">
-              <div class="key-h"><b>🖥 Tương thích OpenAI — Ollama trên máy / DeepSeek / OpenRouter / Groq</b><span class="key-st"></span></div>
+              <div class="key-h"><b>🖥 Ollama trên máy / máy chủ tương thích OpenAI khác</b><span class="key-st"></span></div>
               <div class="inline" style="gap:6px;flex-wrap:wrap">Chọn nhanh:
                 <button class="btn sm ghost" type="button" data-compat="http://localhost:11434/v1|ollama">Ollama (trên máy, miễn phí)</button>
                 <button class="btn sm ghost" type="button" data-compat="https://api.deepseek.com/v1|deepseek">DeepSeek</button>
@@ -1239,6 +1239,65 @@
               <label class="ai-l">Model<span class="inline"><input data-key="compat_model" list="ml-compat" placeholder="Để trống = tự chọn"><button class="btn ghost" data-key-models type="button" title="Tải danh sách model">↻</button></span></label>
               <datalist id="ml-compat"></datalist>
               <span class="hint" id="compatHint">Ollama: cài từ <code>ollama.com</code>, mở cmd gõ <code>ollama pull qwen3:4b-instruct-2507-q4_K_M</code> (2,5 GB) — chạy trên máy, không cần khóa, không tốn tiền. Cần card đồ họa ~4 GB trống; chạy bằng CPU sẽ rất chậm. DeepSeek/OpenRouter/Groq: đăng ký trên trang của hãng, tạo API key rồi dán vào đây.</span>
+              <div class="key-foot"><button class="btn sm" data-key-test type="button">Kiểm tra</button><span class="hint key-res"></span></div>
+            </div>
+          </div>
+          <h3 class="key-sub">🌐 Hãng khác: dán khóa là chạy (địa chỉ máy chủ có sẵn, model để trống = app tự chọn)</h3>
+          <div class="key-grid">
+            <div class="key-card" data-prov="deepseek">
+              <div class="key-h"><b>DeepSeek</b><span class="key-st"></span></div>
+              <label class="ai-l">API key<input type="password" data-key="deepseek_api_key" placeholder="sk-..."></label>
+              <label class="ai-l">Model<span class="inline"><input data-key="deepseek_model" list="ml-deepseek" placeholder="Để trống = tự chọn"><button class="btn ghost" data-key-models type="button" title="Tải danh sách model">↻</button></span></label>
+              <datalist id="ml-deepseek"></datalist>
+              <span class="hint">Lấy khóa: <code>platform.deepseek.com</code> → API keys (nạp tiền, giá rẻ).</span>
+              <div class="key-foot"><button class="btn sm" data-key-test type="button">Kiểm tra</button><span class="hint key-res"></span></div>
+            </div>
+            <div class="key-card" data-prov="groq">
+              <div class="key-h"><b>Groq</b><span class="key-st"></span></div>
+              <label class="ai-l">API key<input type="password" data-key="groq_api_key" placeholder="gsk_..."></label>
+              <label class="ai-l">Model<span class="inline"><input data-key="groq_model" list="ml-groq" placeholder="Để trống = tự chọn"><button class="btn ghost" data-key-models type="button" title="Tải danh sách model">↻</button></span></label>
+              <datalist id="ml-groq"></datalist>
+              <span class="hint">Lấy khóa: <code>console.groq.com/keys</code> (trả lời rất nhanh).</span>
+              <div class="key-foot"><button class="btn sm" data-key-test type="button">Kiểm tra</button><span class="hint key-res"></span></div>
+            </div>
+            <div class="key-card" data-prov="openrouter">
+              <div class="key-h"><b>OpenRouter</b><span class="key-st"></span></div>
+              <label class="ai-l">API key<input type="password" data-key="openrouter_api_key" placeholder="sk-or-..."></label>
+              <label class="ai-l">Model<span class="inline"><input data-key="openrouter_model" list="ml-openrouter" placeholder="Để trống = tự chọn"><button class="btn ghost" data-key-models type="button" title="Tải danh sách model">↻</button></span></label>
+              <datalist id="ml-openrouter"></datalist>
+              <span class="hint">Lấy khóa: <code>openrouter.ai/keys</code> (một khóa dùng được rất nhiều model).</span>
+              <div class="key-foot"><button class="btn sm" data-key-test type="button">Kiểm tra</button><span class="hint key-res"></span></div>
+            </div>
+            <div class="key-card" data-prov="xai">
+              <div class="key-h"><b>Grok (xAI)</b><span class="key-st"></span></div>
+              <label class="ai-l">API key<input type="password" data-key="xai_api_key" placeholder="xai-..."></label>
+              <label class="ai-l">Model<span class="inline"><input data-key="xai_model" list="ml-xai" placeholder="Để trống = tự chọn"><button class="btn ghost" data-key-models type="button" title="Tải danh sách model">↻</button></span></label>
+              <datalist id="ml-xai"></datalist>
+              <span class="hint">Lấy khóa: <code>console.x.ai</code> → API Keys.</span>
+              <div class="key-foot"><button class="btn sm" data-key-test type="button">Kiểm tra</button><span class="hint key-res"></span></div>
+            </div>
+            <div class="key-card" data-prov="mistral">
+              <div class="key-h"><b>Mistral</b><span class="key-st"></span></div>
+              <label class="ai-l">API key<input type="password" data-key="mistral_api_key" placeholder=""></label>
+              <label class="ai-l">Model<span class="inline"><input data-key="mistral_model" list="ml-mistral" placeholder="Để trống = tự chọn"><button class="btn ghost" data-key-models type="button" title="Tải danh sách model">↻</button></span></label>
+              <datalist id="ml-mistral"></datalist>
+              <span class="hint">Lấy khóa: <code>console.mistral.ai/api-keys</code>.</span>
+              <div class="key-foot"><button class="btn sm" data-key-test type="button">Kiểm tra</button><span class="hint key-res"></span></div>
+            </div>
+            <div class="key-card" data-prov="qwen">
+              <div class="key-h"><b>Qwen (Alibaba)</b><span class="key-st"></span></div>
+              <label class="ai-l">API key<input type="password" data-key="qwen_api_key" placeholder="sk-..."></label>
+              <label class="ai-l">Model<span class="inline"><input data-key="qwen_model" list="ml-qwen" placeholder="Để trống = tự chọn"><button class="btn ghost" data-key-models type="button" title="Tải danh sách model">↻</button></span></label>
+              <datalist id="ml-qwen"></datalist>
+              <span class="hint">Lấy khóa: trang Alibaba Cloud Model Studio (bản quốc tế) → API Key.</span>
+              <div class="key-foot"><button class="btn sm" data-key-test type="button">Kiểm tra</button><span class="hint key-res"></span></div>
+            </div>
+            <div class="key-card" data-prov="kimi">
+              <div class="key-h"><b>Kimi (Moonshot)</b><span class="key-st"></span></div>
+              <label class="ai-l">API key<input type="password" data-key="kimi_api_key" placeholder="sk-..."></label>
+              <label class="ai-l">Model<span class="inline"><input data-key="kimi_model" list="ml-kimi" placeholder="Để trống = tự chọn"><button class="btn ghost" data-key-models type="button" title="Tải danh sách model">↻</button></span></label>
+              <datalist id="ml-kimi"></datalist>
+              <span class="hint">Lấy khóa: <code>platform.moonshot.ai</code> → API Keys.</span>
               <div class="key-foot"><button class="btn sm" data-key-test type="button">Kiểm tra</button><span class="hint key-res"></span></div>
             </div>
           </div>

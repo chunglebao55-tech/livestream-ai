@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from . import history, sessions
-from .ai import AIResponder, describe_error
+from .ai import PROVIDERS, AIResponder, describe_error
 from .audio import AudioOut, decode, envelope, sfx_path
 from .avatar_real import AvatarReal, audio_dir, speech_key
 from .avatar_tools import AvatarTools
@@ -333,7 +333,7 @@ class Engine:
             items, how = res["products"], "data"
             if not items and len(res["page_text"]) > 80:
                 from .ai import provider_ready
-                if not any(provider_ready(s, p) for p in ("builtin", "gemini", "openai", "anthropic", "compat")):
+                if not any(provider_ready(s, p) for p in PROVIDERS):
                     raise RuntimeError("Không đọc được dữ liệu giỏ từ trang này. Kiểm tra lại link trang giỏ live, "
                                        "hoặc bật AI (trang Nguồn AI) để app đọc chữ trên trang.")
                 items, how = await self.ai.extract_products(s, res["page_text"]), "ai"

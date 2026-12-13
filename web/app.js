@@ -545,7 +545,8 @@ $("[data-key=rate]").addEventListener("input", (e) => ($("#rateVal").textContent
 $("[data-key=volume]").addEventListener("input", (e) => ($("#volVal").textContent = e.target.value));
 $("[data-key=sfx_volume]").addEventListener("input", (e) => ($("#sfxVolVal").textContent = e.target.value));
 $("#testVoice").addEventListener("click", async () => { await save(); api.test_voice(($("#vmText") || {}).value ? $("#vmText").value.trim() : ""); toast("Đang đọc thử…"); });
-const PROVIDER_NAME = { builtin: "AI có sẵn", gemini: "Gemini", openai: "ChatGPT", claude: "Claude", compat: "AI tương thích OpenAI" };
+const AI_PRESETS = {deepseek: "DeepSeek", groq: "Groq", openrouter: "OpenRouter", xai: "Grok (xAI)", mistral: "Mistral", qwen: "Qwen (Alibaba)", kimi: "Kimi (Moonshot)"};
+const PROVIDER_NAME = { builtin: "AI có sẵn", gemini: "Gemini", openai: "ChatGPT", claude: "Claude", compat: "AI tương thích OpenAI", ...AI_PRESETS };
 const COMPAT_MODEL = { ollama: "qwen3:4b-instruct-2507-q4_K_M", deepseek: "deepseek-chat", openrouter: "", groq: "llama-3.3-70b-versatile" };
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-compat]");
@@ -2220,13 +2221,14 @@ document.addEventListener("click", async (e) => {
 });
 
 // ---------- AI nhiều tầng ----------
-const TIER_LABEL = { builtin: "AI có sẵn của LiveMate", gemini: "Gemini (Google)", openai: "ChatGPT (OpenAI)", claude: "Claude (Anthropic)", compat: "Tương thích OpenAI (Ollama/DeepSeek/…)" };
+const TIER_LABEL = { builtin: "AI có sẵn của LiveMate", gemini: "Gemini (Google)", openai: "ChatGPT (OpenAI)", claude: "Claude (Anthropic)", compat: "Ollama / tương thích OpenAI", ...AI_PRESETS };
 const TIER_DESC = {
   builtin: "Máy chủ AI của LiveMate — không cần khóa.",
   gemini: "Dùng khóa Gemini API của bạn (có gói miễn phí theo hạn mức của Google).",
   openai: "Dùng khóa OpenAI API của bạn (trả theo lượng dùng).",
   claude: "Dùng khóa Anthropic API của bạn (trả theo lượng dùng).",
-  compat: "Ollama chạy trên máy (miễn phí) hoặc DeepSeek / OpenRouter / Groq bằng khóa của bạn.",
+  compat: "Ollama chạy trên máy (miễn phí) hoặc máy chủ tương thích OpenAI tự điền địa chỉ.",
+  ...Object.fromEntries(Object.entries(AI_PRESETS).map(([p, n]) => [p, `Dùng khóa ${n} của bạn (trả theo lượng dùng, xem giá trên trang hãng).`])),
 };
 let tierInfo = {};  // {p: {ready, error, skipped_sec}}
 async function tierInfoLoad() {
@@ -2237,7 +2239,7 @@ async function tierInfoLoad() {
 function tierRender(list) {
   list = list.map((t) => ({ ...t }));
   const seen = new Set(list.map((t) => t.p));
-  Object.keys(TIER_LABEL).forEach((p) => { if (!seen.has(p)) list.push({ p, on: false }); });
+  Object.keys(TIER_LABEL).forEach((p) => { if (!seen.has(p)) list.push({ p, on: p in AI_PRESETS }); });
   if (!settings.ai_fallback && settings.ai_provider && !tierRender._mig) {  // bản cũ chỉ dùng 1 nhà cung cấp: đưa nó lên đầu
     tierRender._mig = true;
     const i = list.findIndex((t) => t.p === settings.ai_provider);
@@ -2305,15 +2307,15 @@ function taskModelFill() {
   $$(".task-model").forEach((sel) => {
     const cur = sel.value || settings[sel.dataset.key] || "";
     let html = `<option value="">Tự động (theo thứ tự ở trên)</option>`;
-    let found = !cur;
+    let found = cur ? "" : "-";
     on.forEach((t) => {
       const ms = taskModels[t.p] || [];
       if (!ms.length || t.p === "builtin") return;
-      html += `<optgroup label="${esc(TIER_LABEL[t.p])}">` + ms.map((m) => { if (m === cur) found = true; return `<option value="${esc(m)}">${esc(m)}</option>`; }).join("") + "</optgroup>";
+      html += `<optgroup label="${esc(TIER_LABEL[t.p])}">` + ms.map((m) => { const v = `${t.p}::${m}`; if (!found && (v === cur || m === cur)) found = v; return `<option value="${esc(v)}">${esc(m)}</option>`; }).join("") + "</optgroup>";
     });
-    if (!found) html += `<option value="${esc(cur)}">${esc(cur)}</option>`;
+    if (!found) html += `<option value="${esc(cur)}">${esc(cur.replace("::", " · "))}</option>`;
     sel.innerHTML = html;
-    sel.value = cur;
+    sel.value = found && found !== "-" ? found : cur;  // model lưu kiểu cũ (chỉ tên) -> chọn đúng dòng của hãng
   });
 }
 $("#taskModelLoad").addEventListener("click", async () => {
@@ -2336,7 +2338,7 @@ $("#taskModelSave").addEventListener("click", () => save());
 function keyHas(p) {
   if (p === "builtin") return (tierInfo.builtin || {}).ready;
   if (p === "compat") return !!$('#page-ai [data-key="compat_base_url"]').value.trim();
-  const k = { gemini: "gemini_api_key", openai: "openai_api_key", claude: "anthropic_api_key" }[p];
+  const k = { gemini: "gemini_api_key", openai: "openai_api_key", claude: "anthropic_api_key" }[p] || `${p}_api_key`;
   return !!$(`#page-ai [data-key="${k}"]`).value.trim();
 }
 function keyRender() {
@@ -2347,7 +2349,7 @@ function keyRender() {
     st.className = "key-st tg " + (has ? "ok" : "no");
     st.textContent = p === "builtin" ? (has ? "sẵn sàng" : "máy chủ chưa mở") : p === "compat" ? (has ? "đã có địa chỉ" : "chưa có địa chỉ") : (has ? "đã có khóa" : "chưa có khóa");
   });
-  $("#keyReadyCount").textContent = `${n}/5 dùng được`;
+  $("#keyReadyCount").textContent = `${n}/${$$(".key-card").length} dùng được`;
 }
 $("#page-ai").addEventListener("input", (e) => { if (e.target.closest(".key-card")) keyRender(); });
 $("#page-ai").addEventListener("click", async (e) => {

@@ -69,6 +69,21 @@ DEFAULT_SETTINGS: dict = {
     "compat_base_url": "",
     "compat_api_key": "",
     "compat_model": "",
+    # Hãng tương thích OpenAI có sẵn địa chỉ (app/ai.py COMPAT_PRESETS): chỉ cần khóa; model trống = tự chọn
+    "deepseek_api_key": "",
+    "deepseek_model": "",
+    "groq_api_key": "",
+    "groq_model": "",
+    "openrouter_api_key": "",
+    "openrouter_model": "",
+    "xai_api_key": "",
+    "xai_model": "",
+    "mistral_api_key": "",
+    "mistral_model": "",
+    "qwen_api_key": "",
+    "qwen_model": "",
+    "kimi_api_key": "",
+    "kimi_model": "",
     "anthropic_api_key": "",
     "model": "claude-opus-5-5",
     "effort": "low",
@@ -76,7 +91,8 @@ DEFAULT_SETTINGS: dict = {
     # AI dự phòng nhiều tầng: bật thì thử lần lượt các tầng đang tích; tầng lỗi tạm bỏ qua N phút
     "ai_fallback": False,
     "ai_tiers": [{"p": "builtin", "on": True}, {"p": "gemini", "on": True}, {"p": "openai", "on": True},
-                 {"p": "claude", "on": True}, {"p": "compat", "on": True}],
+                 {"p": "claude", "on": True}, {"p": "compat", "on": True}]
+                + [{"p": p, "on": True} for p in ("deepseek", "groq", "openrouter", "xai", "mistral", "qwen", "kimi")],
     "ai_tier_cooldown_min": 10,
     "ai_model_reply": "",  # model riêng cho trả lời bình luận (áp cho tầng cùng hãng; trống = theo tầng)
     "ai_model_script": "",  # model riêng cho viết kịch bản

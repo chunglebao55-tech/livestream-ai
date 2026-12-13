@@ -147,10 +147,10 @@ class Api:
 
         from app.ai import provider_ready
         prov = s.get("ai_provider") or "builtin"
-        key_name = {"gemini": "gemini_api_key", "openai": "openai_api_key", "claude": "anthropic_api_key",
-                    "compat": "compat_base_url"}.get(prov)
+        from app.ai import PROVIDERS
+        key_name = "compat_base_url" if prov == "compat" else (PROVIDERS.get(prov) or {}).get("key") or None
         any_tier = any((t or {}).get("on") and provider_ready(s, (t or {}).get("p")) for t in s.get("ai_tiers") or []
-                       if (t or {}).get("p") in ("builtin", "gemini", "openai", "claude", "compat"))
+                       if (t or {}).get("p") in PROVIDERS)
         h = e.ai_health
         if not s.get("ai_enabled"):
             add("ai", "AI trả lời bình luận", "off", "Đang tắt — chỉ trả lời nhanh theo từ khóa.", goto="ai#cardAI",
@@ -250,9 +250,10 @@ class Api:
         def row(name, state, text):
             out.append({"name": name, "state": color.get(state, state), "text": text})
 
+        from app.ai import PROVIDERS
         prov = {"builtin": "AI có sẵn", "gemini": "Gemini", "openai": "OpenAI", "claude": "Claude",
                 "compat": "Tương thích OpenAI"}.get(
-            s.get("ai_provider") or "builtin", s.get("ai_provider"))
+            s.get("ai_provider") or "builtin", (PROVIDERS.get(s.get("ai_provider")) or {}).get("label", s.get("ai_provider")))
         ai = by.get("ai", {})
         row(f"AI ({prov})", ai.get("state", "off"), {"ok": "Trả lời được", "warn": "Chưa thử", "bad": (ai.get("detail") or "Lỗi")[:60],
                                                    "off": "Đang tắt"}.get(ai.get("state"), ""))

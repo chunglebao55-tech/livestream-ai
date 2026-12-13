@@ -129,14 +129,45 @@ def build_system_prompt(s: dict) -> str:
     return "\n".join(x for x in lines if x)
 
 
+# Hãng có API tương thích OpenAI: khách chỉ dán khóa, địa chỉ máy chủ có sẵn.
+# prefer: model tự chọn khi để trống (regex, theo thứ tự); fam: tiền tố tên model của hãng.
+COMPAT_PRESETS = {
+    "deepseek": {"label": 'DeepSeek', "base": 'https://api.deepseek.com/v1', "prefer": ('^deepseek-chat$',), "fam": ('deepseek',)},
+    "groq": {"label": 'Groq', "base": 'https://api.groq.com/openai/v1', "prefer": ('^llama-3\\.3-70b', '^openai/gpt-oss-120b', '^qwen'), "fam": ('llama-', 'openai/gpt-oss', 'qwen/', 'meta-llama/', 'moonshotai/')},
+    "openrouter": {"label": 'OpenRouter', "base": 'https://openrouter.ai/api/v1', "prefer": ('^google/gemini-[\\d.]+-flash$', '^deepseek/deepseek-chat', '^openai/gpt-[\\w.]+-mini$'), "fam": ('google/', 'openai/', 'anthropic/', 'deepseek/', 'meta-llama/', 'x-ai/', 'qwen/', 'mistralai/')},
+    "xai": {"label": 'Grok (xAI)', "base": 'https://api.x.ai/v1', "prefer": ('^grok-.*fast', '^grok-.*mini', '^grok-'), "fam": ('grok',)},
+    "mistral": {"label": 'Mistral', "base": 'https://api.mistral.ai/v1', "prefer": ('^mistral-small-latest$', '^mistral-medium-latest$', '^mistral-large-latest$'), "fam": ('mistral-', 'magistral', 'ministral')},
+    "qwen": {"label": 'Qwen (Alibaba)', "base": 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', "prefer": ('^qwen-flash$', '^qwen-plus$', '^qwen-turbo$', '^qwen'), "fam": ('qwen',)},
+    "kimi": {"label": 'Kimi (Moonshot)', "base": 'https://api.moonshot.ai/v1', "prefer": ('^kimi-k2', '^moonshot-v1-8k'), "fam": ('kimi', 'moonshot')},
+}
+
 PROVIDERS = {
     "builtin": {"label": "AI có sẵn của LiveMate", "key": "", "model": ""},
     "claude": {"label": "Claude (Anthropic)", "key": "anthropic_api_key", "model": "model"},
     "openai": {"label": "ChatGPT (OpenAI)", "key": "openai_api_key", "model": "openai_model"},
     "gemini": {"label": "Gemini (Google)", "key": "gemini_api_key", "model": "gemini_model"},
-    "compat": {"label": "AI tương thích OpenAI (Ollama / DeepSeek / OpenRouter / Groq…)", "key": "compat_api_key",
+    "compat": {"label": "AI tương thích OpenAI (Ollama / máy chủ khác)", "key": "compat_api_key",
                "model": "compat_model"},
+    **{p: {"label": v["label"], "key": f"{p}_api_key", "model": f"{p}_model", "who": v["label"]}
+       for p, v in COMPAT_PRESETS.items()},
 }
+_COMPAT_SKIP = re.compile(r"embed|whisper|tts|guard|vision|image|audio|ocr|moderation|rerank|transcribe|realtime|"
+                          r"search|-vl|speech|dall-e|stable-diffusion", re.I)
+
+
+def rank_preset_models(p: str, ids: list[str]) -> list[str]:
+    """Model chat dùng được, model nên tự chọn đứng đầu (theo prefer, rồi bản mới hơn trước)."""
+    prefer = COMPAT_PRESETS[p]["prefer"]
+    chat = [m for m in ids if not _COMPAT_SKIP.search(m)]
+
+    def score(m: str) -> int:
+        for i, rx in enumerate(prefer):
+            if re.search(rx, m):
+                return i
+        return len(prefer)
+    chat.sort(key=lambda m: m, reverse=True)  # tên lớn hơn ~ bản mới hơn
+    chat.sort(key=lambda m: (m.endswith(":free"), score(m)))  # bản :free giới hạn chặt -> để cuối
+    return chat
 
 
 def provider_ready(s: dict, p: str) -> bool:
@@ -169,6 +200,12 @@ class AIResponder:
                 if not key and not os.environ.get("OPENAI_API_KEY"):
                     raise MissingKey()
                 self._clients[ck] = openai.AsyncOpenAI(api_key=key or None, timeout=60.0)
+            elif provider in COMPAT_PRESETS:
+                import openai
+                if not key:
+                    raise MissingKey()
+                self._clients[ck] = openai.AsyncOpenAI(api_key=key, base_url=COMPAT_PRESETS[provider]["base"],
+                                                       timeout=60.0, max_retries=1)
             elif provider == "compat":
                 import openai
                 base = (self._compat_base or "").strip().rstrip("/")
@@ -206,6 +243,8 @@ class AIResponder:
         if provider == "claude":
             ids = [m.id async for m in client.models.list()]
             return sorted(ids, key=lambda m: ("opus" not in m, m), reverse=False)
+        if provider in COMPAT_PRESETS:
+            return rank_preset_models(provider, [m.id async for m in client.models.list()])
         if provider == "compat":
             ids = [m.id async for m in client.models.list()]
             return sorted(ids, key=lambda m: (any(x in m.lower() for x in ("embed", "whisper", "tts", "guard")), m))
@@ -275,9 +314,13 @@ class AIResponder:
     def _task_model(s: dict, provider: str, task: str) -> dict:
         """Model riêng theo việc, chỉ áp khi đúng hãng của tầng (gemini-…, gpt-…, claude-…)."""
         m = (s.get("ai_model_reply" if task == "reply" else "ai_model_script") or "").strip()
+        if "::" in m:  # "hãng::model" (chọn từ danh sách theo hãng): chỉ áp cho đúng hãng đó
+            pp, mm = m.split("::", 1)
+            return {PROVIDERS[provider]["model"]: mm} if pp == provider and provider in PROVIDERS and PROVIDERS[provider]["model"] else {}
         fam = {"gemini": ("gemini",), "openai": ("gpt", "o1", "o3", "o4", "chatgpt"), "claude": ("claude",),
                "compat": ("deepseek", "qwen", "llama", "gemma", "mistral", "phi", "openai/", "google/", "anthropic/",
                           "meta-llama/", "x-ai/", "grok")}
+        fam.update({p: v["fam"] for p, v in COMPAT_PRESETS.items()})
         if m and provider in fam and m.lower().startswith(fam[provider]):
             return {PROVIDERS[provider]["model"]: m}
         return {}
@@ -311,7 +354,7 @@ class AIResponder:
                 return out
             except Exception as exc:  # noqa: BLE001
                 last = exc
-                self.tier_errors[p] = describe_error(exc)
+                self.tier_errors[p] = describe_error(exc, PROVIDERS[p].get("who"))
                 if len(live) > 1:  # còn tầng khác: tạm bỏ qua tầng này
                     self._down[p] = now + max(1.0, float(s.get("ai_tier_cooldown_min") or 10)) * 60
         raise last
@@ -327,7 +370,8 @@ class AIResponder:
                 self._down.pop(provider, None)
             return {"ok": True, "ms": int((_t.monotonic() - t0) * 1000), "text": text or "(AI chọn bỏ qua)"}
         except Exception as exc:  # noqa: BLE001
-            return {"ok": False, "ms": int((_t.monotonic() - t0) * 1000), "error": describe_error(exc)}
+            return {"ok": False, "ms": int((_t.monotonic() - t0) * 1000),
+                    "error": describe_error(exc, PROVIDERS.get(provider, {}).get("who"))}
 
     def tier_status(self, s: dict) -> list[dict]:
         import time as _t
@@ -364,6 +408,9 @@ class AIResponder:
             if response.stop_reason in ("refusal", "max_tokens"):
                 return None
             return "".join(b.text for b in response.content if b.type == "text").strip()
+
+        if provider in COMPAT_PRESETS:
+            return await self._compat_chat(client, model, system, prompt, schema)
 
         if provider == "compat":
             root = ollama_root(s.get("compat_base_url") or "")
@@ -703,15 +750,16 @@ def build_host_prompt(s: dict) -> str:
     )
 
 
-def describe_error(exc: Exception) -> str:
-    """Friendly Vietnamese message for errors from Claude, OpenAI or Gemini."""
+def describe_error(exc: Exception, who: str | None = None) -> str:
+    """Friendly Vietnamese message for errors from Claude, OpenAI or Gemini (who: tên hãng khi gọi qua lối OpenAI)."""
     if isinstance(exc, BuiltinError):
         return str(exc)
     if isinstance(exc, MissingKey):
         return "Chưa nhập API key cho nhà cung cấp AI đang chọn. Vào Cài đặt > AI."
     name = type(exc).__name__
     module = type(exc).__module__ or ""
-    who = "Claude" if module.startswith("anthropic") else "ChatGPT" if module.startswith("openai") else         "Gemini" if module.startswith("google") else "AI"
+    who = who or ("Claude" if module.startswith("anthropic") else "ChatGPT" if module.startswith("openai") else
+                  "Gemini" if module.startswith("google") else "AI")
     status = getattr(exc, "status_code", None) or getattr(exc, "code", None)
     text = str(exc)
     if name == "AuthenticationError" or status in (401,) or "API key not valid" in text or "API_KEY_INVALID" in text:

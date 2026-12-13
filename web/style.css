@@ -953,3 +953,5 @@ input[type=checkbox].sw:checked::after { left: 18px; background: #fff; }
 .pin-name .stock-b { font-weight: 500; }
 .row.product.sold-out .ps-name { text-decoration: line-through; opacity: .7; }
 .stock-hint .su-num { width: 56px; }
+
+.key-sub { font-size: 14px; margin: 18px 0 10px; color: var(--muted); font-weight: 600; }
