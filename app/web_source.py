@@ -292,6 +292,31 @@ def find_browser() -> str | None:
     return next((str(p) for p in cands if p.exists()), None)
 
 
+VCAM_LABEL = "OBS Virtual Camera"
+
+# Trang gọi getUserMedia xin camera mà không chỉ định camera nào -> dùng camera ảo (đúng tên thật) nếu máy có.
+# Trang/người dùng đã chọn camera cụ thể (deviceId) thì giữ nguyên lựa chọn đó.
+CAM_JS = r"""(() => {
+  if (window.__lmCam) return; window.__lmCam = 1;
+  const md = navigator.mediaDevices;
+  if (!md || !md.getUserMedia) return;
+  const WANT = %s;
+  const orig = md.getUserMedia.bind(md);
+  let camId = null;
+  const find = async () => {
+    try { const d = (await md.enumerateDevices()).find((x) => x.kind === "videoinput" && x.label.toLowerCase().includes(WANT.toLowerCase())); return d ? d.deviceId : null; }
+    catch (e) { return null; }
+  };
+  md.getUserMedia = async function (c) {
+    if (c && c.video && !(typeof c.video === "object" && c.video.deviceId)) {
+      const id = camId || (camId = await find());
+      if (id) c = { ...c, video: { ...(typeof c.video === "object" ? c.video : {}), deviceId: { exact: id } } };
+    }
+    return orig(c);
+  };
+})();"""
+
+
 def _free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -307,6 +332,7 @@ class CDP:
         self._pending: dict[int, asyncio.Future] = {}
         self._reader: asyncio.Task | None = None
         self.on_event = None  # hàm(method, params) nhận sự kiện của tab (vd Network.*), không được chờ trong hàm này
+        self.on_message = None  # hàm(msg) nhận nguyên gói sự kiện (có sessionId) — dùng ở kết nối cấp trình duyệt
 
     async def open(self, ws_url: str) -> None:
         self.ws = await ws_connect(ws_url, max_size=None, open_timeout=10)
@@ -316,6 +342,12 @@ class CDP:
         try:
             async for raw in self.ws:
                 msg = json.loads(raw)
+                if "id" not in msg and self.on_message and msg.get("method"):
+                    try:
+                        self.on_message(msg)
+                    except Exception:  # noqa: BLE001
+                        pass
+                    continue
                 if "id" not in msg and self.on_event and msg.get("method"):
                     try:
                         self.on_event(msg["method"], msg.get("params") or {})
@@ -333,13 +365,16 @@ class CDP:
                     fut.set_exception(ConnectionError("Tab trình duyệt đã đóng."))
             self._pending.clear()
 
-    async def send(self, method: str, params: dict | None = None, timeout: float = 15) -> dict:
+    async def send(self, method: str, params: dict | None = None, timeout: float = 15, session: str | None = None) -> dict:
         if self.ws is None:
             raise ConnectionError("Chưa kết nối tab.")
         i = next(self._ids)
         fut = asyncio.get_running_loop().create_future()
         self._pending[i] = fut
-        await self.ws.send(json.dumps({"id": i, "method": method, "params": params or {}}))
+        msg = {"id": i, "method": method, "params": params or {}}
+        if session:
+            msg["sessionId"] = session
+        await self.ws.send(json.dumps(msg))
         msg = await asyncio.wait_for(fut, timeout)
         if "error" in msg:
             raise RuntimeError(msg["error"].get("message", "CDP error"))
@@ -369,6 +404,8 @@ class WebSource:
         self._task: asyncio.Task | None = None
         self._cdp: CDP | None = None
         self.profile: str | None = None
+        self._cam_task: asyncio.Task | None = None
+        self.cam_label = VCAM_LABEL
 
     @property
     def running(self) -> bool:
@@ -411,13 +448,73 @@ class WebSource:
             await asyncio.sleep(0.25)
             try:
                 await self._http("GET", "/json/version")
-                return
             except Exception:  # noqa: BLE001
                 continue
+            if self.settings.get("browser_use_vcam"):
+                await self.start_cam_guard()
+            return
         raise RuntimeError("Mở trình duyệt nhưng không kết nối được.")
+
+    async def start_cam_guard(self) -> None:
+        """Mọi tab của cửa sổ này: cho phép camera và tự chọn camera ảo (hình avatar) khi trang live bật camera."""
+        if self._cam_task and not self._cam_task.done():
+            return
+        ready = asyncio.get_running_loop().create_future()
+        self._cam_task = asyncio.create_task(self._cam_guard(ready))
+        try:
+            await asyncio.wait_for(asyncio.shield(ready), 8)
+        except Exception:  # noqa: BLE001
+            pass  # không gác được camera thì trình duyệt vẫn chạy bình thường
+
+    async def _cam_guard(self, ready: asyncio.Future) -> None:
+        cdp = CDP()
+        js = CAM_JS % json.dumps(self.cam_label)
+        try:
+            ver = await self._http("GET", "/json/version")
+            await cdp.open(ver["webSocketDebuggerUrl"])
+            try:  # cho phép camera trên mọi trang của cửa sổ này (mic vẫn để trang hỏi người dùng)
+                await cdp.send("Browser.grantPermissions", {"permissions": ["videoCapture"]})
+            except Exception:  # noqa: BLE001
+                pass
+
+            async def setup(session: str) -> None:
+                try:
+                    await cdp.send("Page.enable", session=session, timeout=5)
+                    await cdp.send("Page.addScriptToEvaluateOnNewDocument", {"source": js}, session=session, timeout=5)
+                    await cdp.send("Target.setAutoAttach", {"autoAttach": True, "waitForDebuggerOnStart": False,
+                                                            "flatten": True}, session=session, timeout=5)
+                    await cdp.send("Runtime.evaluate", {"expression": js}, session=session, timeout=5)
+                except Exception:  # noqa: BLE001
+                    pass
+
+            def on_msg(msg: dict) -> None:
+                if msg.get("method") == "Target.attachedToTarget":
+                    p = msg.get("params") or {}
+                    if (p.get("targetInfo") or {}).get("type") in ("page", "iframe"):
+                        asyncio.ensure_future(setup(p["sessionId"]))
+            cdp.on_message = on_msg
+            await cdp.send("Target.setAutoAttach", {"autoAttach": True, "waitForDebuggerOnStart": False, "flatten": True})
+            if not ready.done():
+                ready.set_result(True)
+            while self.browser_open and cdp.ws is not None and cdp._reader and not cdp._reader.done():
+                await asyncio.sleep(1)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001
+            pass
+        finally:
+            if not ready.done():
+                ready.set_result(False)
+            try:
+                await cdp.close()
+            except Exception:  # noqa: BLE001
+                pass
 
     async def close_browser(self) -> None:
         await self.stop()
+        if self._cam_task:
+            self._cam_task.cancel()
+            self._cam_task = None
         if self.proc and self.proc.poll() is None and self.port:
             try:  # đóng êm để trình duyệt kịp ghi cookie đăng nhập xuống hồ sơ (tắt cứng có thể mất phiên vừa đăng nhập)
                 ver = await self._http("GET", "/json/version")

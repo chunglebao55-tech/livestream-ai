@@ -42,6 +42,7 @@ DEFAULT_SETTINGS: dict = {
     "live_no_cart": False,  # live không gắn giỏ: không mời bấm giỏ, không ghim sản phẩm trên sàn
     "shopee_region": "vn",  # quốc gia tài khoản Shopee (tên miền đăng nhập/live)
     "browser_incognito": False,  # mở trình duyệt ẩn danh (không nhớ đăng nhập)
+    "browser_use_vcam": True,  # trang live mở trong trình duyệt của app tự dùng camera ảo (hình avatar)
     "cart_urls": {},  # {sàn: link trang giỏ live / quản lý sản phẩm} để nút "Lấy sản phẩm từ giỏ live"
     "live_urls": {},  # {sàn: link trang live/quản lý live} để nút "Mở lại cửa sổ live"
     "login_info": {},  # {sàn: {ok, name, at}} lần kiểm tra đăng nhập gần nhất

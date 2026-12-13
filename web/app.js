@@ -3324,6 +3324,11 @@ function loginRender() {
     const u = c.querySelector("[data-lp-url]");
     if (document.activeElement !== u) u.value = urls[p] || "";
   });
+  if (settings.browser_use_vcam && api.vcam_status) api.vcam_status().then((v) => {
+    $("#loginVcam").innerHTML = v.state === "ok" ? '<span class="lc-ok">Camera ảo sẵn sàng</span> · bật người dẫn ảo (trang Người dẫn ảo) để camera có hình'
+      : `<span class="lc-no">Camera ảo chưa dùng được</span> · ${esc(v.detail || "")} (sửa ở trang Người dẫn ảo)`;
+  }).catch(() => {});
+  else $("#loginVcam").textContent = "";
   api.web_status().then((w) => {
     const acc = (w.account || "").replace("plat_", "");
     $("#loginBrowser").textContent = w.open ? `● Trình duyệt của app đang mở${LP_NAME[acc] ? " (" + LP_NAME[acc] + ")" : ""}` : "";

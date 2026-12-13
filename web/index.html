@@ -242,6 +242,9 @@
             <button class="btn sm lc-live" data-lp-live type="button">🌐 Mở lại cửa sổ live</button>
           </div>
         </div>
+        <label class="inline" style="gap:6px;margin-top:10px"><input type="checkbox" data-key="browser_use_vcam"> Trang live mở trong app tự dùng <b>camera ảo</b> (hình người dẫn ảo)
+          <span class="hint">· cho phép camera và chọn sẵn "OBS Virtual Camera" khi trang live bật camera; đổi xong thì đóng rồi mở lại cửa sổ</span></label>
+        <div class="hint" id="loginVcam"></div>
         <div class="inline" style="gap:8px;margin-top:10px"><button class="btn sm ghost" id="loginClose" type="button">Đóng trình duyệt của app</button><span class="hint" id="loginBrowser"></span></div>
       </div>
     </section>
@@ -531,7 +534,7 @@
       <div class="card">
         <div class="vc-head"><h2>🔑 Tài khoản shop theo sàn</h2><span class="ready-sum" id="chSum"></span></div>
         <p class="hint">Mỗi sàn một nick <b>của chính shop</b>, mở trong một cửa sổ riêng và nhớ đăng nhập. Bật kênh nào thì câu nhắc mua và câu hỏi mồi được đăng song song trên kênh đó, hiện đúng tên shop.
-          Dùng chung phiên đăng nhập với trang Tài khoản sàn.</p>
+          Dùng chung phiên đăng nhập với trang Tài khoản sàn. Trang live mở ở đây tự dùng camera ảo (hình người dẫn ảo) nếu bật ở trang Tài khoản sàn.</p>
         <div class="ch-list" id="chList"></div>
       </div>
       <div class="eg-grid">
