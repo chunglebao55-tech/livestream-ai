@@ -528,6 +528,12 @@
         <button class="btn primary save-btn">Lưu</button>
       </header>
       <div class="eg-status" id="egStatus"></div>
+      <div class="card">
+        <div class="vc-head"><h2>🔑 Tài khoản shop theo sàn</h2><span class="ready-sum" id="chSum"></span></div>
+        <p class="hint">Mỗi sàn một nick <b>của chính shop</b>, mở trong một cửa sổ riêng và nhớ đăng nhập. Bật kênh nào thì câu nhắc mua và câu hỏi mồi được đăng song song trên kênh đó, hiện đúng tên shop.
+          Dùng chung phiên đăng nhập với trang Tài khoản sàn.</p>
+        <div class="ch-list" id="chList"></div>
+      </div>
       <div class="eg-grid">
         <div class="card">
           <div class="vc-head"><h2>🎙 Hỏi khách khi live vắng</h2><button class="btn sm" id="egNow" type="button">📣 Mồi ngay</button></div>
@@ -543,8 +549,8 @@
         </div>
         <div class="card">
           <div class="vc-head"><h2>💬 Bình luận của shop</h2><span class="ready-sum" id="spState"></span></div>
-          <p class="hint">Nick shop đang đăng nhập trong trình duyệt của app tự gõ các câu dưới đây vào khung chat theo lịch, hiện đúng tên shop.
-            Cần mở trang live bằng nick shop (Điều khiển live) và dạy ô bình luận một lần (Hỏi đáp › Gõ trả lời lên trang live).</p>
+          <p class="hint">Nick shop tự gõ các câu dưới đây vào khung chat theo lịch, hiện đúng tên shop, trên các kênh đã bật ở mục Tài khoản shop theo sàn.
+            Chưa bật kênh nào thì app gõ trên trình duyệt chính (trang live mở ở Điều khiển live).</p>
           <label class="switch-row"><input type="checkbox" data-key="shop_posts_on"> Bật: tự đăng theo lịch khi đang live</label>
           <div id="spList" class="sp-list"></div>
           <button class="btn sm ghost" id="spAdd" type="button">+ Thêm câu</button>

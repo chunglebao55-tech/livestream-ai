@@ -210,6 +210,7 @@ DEFAULT_SETTINGS: dict = {
     ],
     # Bình luận của shop: nick shop đăng nhập trong trình duyệt app tự gõ theo lịch (hiện đúng tên shop)
     "shop_posts_on": False,
+    "shop_channels": {},  # {tiktok|shopee|facebook: True} kênh nào nick shop tự đăng bình luận (trống = trình duyệt chính)
     "shop_posts": [
         {"text": "🛒 Bấm giỏ hàng để xem giá và chọn mẫu nha cả nhà!", "every": 8, "on": True},
         {"text": "📌 Chốt đơn: bình luận tên sản phẩm + size, shop ghi đơn liền nha!", "every": 10, "on": True},

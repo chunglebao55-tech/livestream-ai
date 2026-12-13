@@ -1223,16 +1223,84 @@ function egRender(st) {
     + pill(st.box, st.box ? "Đã dạy ô bình luận" : "Chưa dạy ô bình luận")
     + `<span class="eg-pill">💬 Bình luận gần nhất: ${q < 60 ? q + " giây" : Math.floor(q / 60) + " phút"} trước</span>`;
   $("#spState").textContent = st.browser && st.box ? "sẵn sàng gõ" : "chưa gõ được";
+  chRender(st.channels);
   const log = st.log || [];
   $("#egEmpty").classList.toggle("hidden", log.length > 0);
   $("#egLog").innerHTML = !log.length ? "" : `<thead><tr><th>Giờ</th><th>Kiểu</th><th>Nội dung</th><th class="n">Khách bình luận sau đó</th><th></th></tr></thead><tbody>`
     + log.map((x) => {
       const mine = x.how === "shop";
-      const status = x.ok === null ? '<span class="hint">đang gõ…</span>' : x.ok === false ? `<span class="eg-err" title="${esc(x.error || "")}">✕ không gõ được</span>` : "";
+      const chan = x.chan ? Object.entries(x.chan).map(([p, r]) => `${(CH_META[p] || ["", p])[1]}: ${r === "ok" ? "✓" : "✕ " + r}`).join(" · ") : "";
+      const status = x.ok === null ? '<span class="hint">đang gõ…</span>'
+        : x.ok === false ? `<span class="eg-err" title="${esc(chan || x.error || "")}">✕ không gõ được</span>`
+        : x.error ? `<span class="eg-err" title="${esc(chan)}">⚠ lỗi một kênh</span>` : chan ? `<span class="hint" title="${esc(chan)}">✓ ${Object.keys(x.chan).length} kênh</span>` : "";
       return `<tr><td>${esc(x.t)}</td><td>${EG_HOW[x.how] || x.how}</td><td>${esc(x.text)}</td>
         <td class="n">${mine ? '<span class="hint">—</span>' : `<b class="${x.replies ? "eg-good" : ""}">${x.replies}</b>`}</td><td>${status}</td></tr>`;
     }).join("") + "</tbody>";
 }
+const CH_META = { tiktok: ["🎵", "TikTok"], shopee: ["🧡", "Shopee"], facebook: ["📘", "Facebook"] };
+function chRender(list) {
+  const box = $("#chList");
+  if (!list || box.dataset.busy) return;
+  const on = list.filter((c) => c.on);
+  $("#chSum").textContent = on.length ? `đăng trên ${on.length} kênh · ${on.filter((c) => c.open).length} cửa sổ đang mở` : "chưa bật kênh nào";
+  box.innerHTML = list.map((c) => {
+    const [ico, nm] = CH_META[c.plat] || ["", c.plat];
+    const login = c.logged === true ? `<span class="lc-ok">Đã đăng nhập</span>${c.name ? " · " + esc(c.name) : ""}`
+      : c.logged === false ? '<span class="lc-no">Chưa đăng nhập</span>' : '<span class="hint">chưa kiểm tra</span>';
+    const last = c.last ? (c.last.ok ? `<span class="eg-good">✓ đăng lúc ${esc(c.last.t)}</span>` : `<span class="eg-err">✕ ${esc(c.last.t)}: ${esc(c.last.error)}</span>`) : "";
+    return `<div class="ch-row ${c.on ? "on" : ""}" data-ch="${c.plat}">
+      <div class="ch-name"><span class="lc-ico">${ico}</span><b>${nm}</b></div>
+      <div class="ch-info">${login}
+        <span class="ch-tag ${c.open ? "ok" : ""}">${c.open ? "● cửa sổ đang mở" + (c.main ? " (trình duyệt chính)" : "") : "○ cửa sổ đóng"}</span>
+        <span class="ch-tag ${c.box ? "ok" : ""}">${c.box ? "● đã dạy ô bình luận" : "○ chưa dạy ô bình luận"}</span>
+        ${last ? `<div class="ch-last">${last}</div>` : ""}</div>
+      <label class="ch-on"><input type="checkbox" data-ch-on ${c.on ? "checked" : ""}> Đăng ở kênh này</label>
+      <div class="ch-acts">
+        <button class="btn sm ${c.logged ? "ghost" : "primary"}" data-ch-act="login" type="button">🔑 Đăng nhập</button>
+        <button class="btn sm ghost" data-ch-act="live" type="button">🌐 Mở trang live</button>
+        <button class="btn sm ghost" data-ch-act="teach" type="button" ${c.open ? "" : "disabled"}>✍ Dạy ô bình luận</button>
+        <button class="btn sm ghost" data-ch-act="test" type="button" ${c.open ? "" : "disabled"}>🧪 Đăng thử</button>
+        <button class="btn sm ghost" data-ch-act="check" type="button">↻</button>
+        ${c.open && !c.main ? '<button class="btn sm ghost" data-ch-act="close" type="button" title="Đóng cửa sổ">✕</button>' : ""}
+      </div></div>`;
+  }).join("");
+}
+$("#chList").addEventListener("change", async (e) => {
+  const cb = e.target.closest("[data-ch-on]");
+  if (!cb) return;
+  const map = { ...(settings.shop_channels || {}) };
+  map[cb.closest(".ch-row").dataset.ch] = cb.checked;
+  settings = await api.save_settings({ shop_channels: map });
+  egLoad();
+});
+$("#chList").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-ch-act]");
+  if (!b) return;
+  const p = b.closest(".ch-row").dataset.ch, act = b.dataset.chAct, nm = (CH_META[p] || ["", p])[1], box = $("#chList");
+  box.dataset.busy = "1"; b.disabled = true;
+  try {
+    if (act === "login" || act === "live") {
+      await save();
+      const r = await api.channel_open(p, act);
+      toast(!r.ok ? r.error : act === "login" ? `Đã mở trang đăng nhập ${nm}. Đăng nhập nick shop xong thì bấm ↻` : `Đã mở trang live ${nm}`);
+    } else if (act === "teach") {
+      toast(`Bấm vào ô bình luận trên cửa sổ ${nm}…`);
+      const r = await api.channel_teach(p);
+      if (r.ok) settings = r.settings;
+      toast(r.ok ? `Đã nhớ ô bình luận của ${nm}` : r.error);
+    } else if (act === "test") {
+      const r = await api.channel_test(p, "");
+      toast(r.ok ? `Đã đăng thử trên ${nm}` : `${nm}: ${r.error}`);
+    } else if (act === "check") {
+      const r = await api.channel_check(p);
+      if (r.ok) settings = r.settings;
+      else toast(r.error);
+    } else if (act === "close") {
+      await api.channel_close(p);
+    }
+  } finally { delete box.dataset.busy; b.disabled = false; }
+  egLoad();
+});
 async function egLoad() { if (api) egRender(await api.engage_state()); }
 setInterval(() => { if ($("#page-engage").classList.contains("active")) egLoad(); }, 3000);
 $$('[data-page="engage"]').forEach((b) => b.addEventListener("click", egLoad));

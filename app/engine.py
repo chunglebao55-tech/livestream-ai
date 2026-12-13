@@ -114,6 +114,8 @@ class Engine:
         self._last_comment = time.monotonic()  # chỉ bình luận thật của khách (không tính lúc bot nói)
         self.engage_log: deque = deque(maxlen=40)  # các lần mồi / shop đăng: {at, t, text, how, replies, ok}
         self._eng = {"live_since": 0.0, "last": 0.0, "i": -1, "sp": {}}
+        self.posters: dict[str, WebSource] = {}  # mỗi sàn 1 cửa sổ nick shop riêng để đăng bình luận song song
+        self._chan_last: dict[str, dict] = {}
         self._started = threading.Event()
         # Live tự động + ghim sản phẩm
         self.auto_on = False
@@ -310,12 +312,118 @@ class Engine:
     # Web (trình duyệt riêng)
     def web_open_account(self, url: str, account: str):
         self.settings.update({"browser_account": account or ""})
-        return self.call(self.web.open_browser(url, account or "")).result(timeout=30)
+
+        async def run():
+            await self._free_profile(account or "")
+            await self.web.open_browser(url, account or "")
+        return self.call(run()).result(timeout=45)
+
+    async def _free_profile(self, account: str) -> None:
+        """Một hồ sơ trình duyệt chỉ mở được ở một cửa sổ: cửa sổ kênh nào đang giữ thì đóng nó trước."""
+        for plat, w in list(self.posters.items()):
+            if w.browser_open and (w.profile or "") == account:
+                await w.close_browser()
+                self.posters.pop(plat, None)
+
+    # ---------- kênh đăng bình luận của shop (mỗi sàn 1 nick shop, đúng tên shop) ----------
+    CHANNELS = ("tiktok", "shopee", "facebook")
+
+    def _web_for(self, plat: str) -> WebSource | None:
+        from .platform_login import account_of
+        acc = account_of(plat)
+        if self.web.browser_open and (self.web.profile or "") == acc:
+            return self.web
+        w = self.posters.get(plat)
+        return w if w and w.browser_open else None
+
+    def channel_open(self, plat: str, kind: str = "live") -> str:
+        """Mở cửa sổ nick shop của sàn (trang đăng nhập hoặc trang live). Trả link đã mở."""
+        from .platform_login import account_of, live_url, login_url
+        if plat not in self.CHANNELS:
+            raise RuntimeError("Sàn không hợp lệ.")
+        s = self.settings.all()
+        url = login_url(s, plat) if kind == "login" else live_url(s, plat)
+        acc = account_of(plat)
+
+        async def run():
+            if self.web.browser_open and (self.web.profile or "") == acc:
+                await self.web.open_browser(url, acc)  # cửa sổ chính đang là nick này: mở thêm tab
+                return
+            w = self.posters.get(plat)
+            if not w:
+                async def _ignore(kind: str, data: dict) -> None:
+                    return None
+                w = self.posters[plat] = WebSource(_ignore, self.settings)
+            await w.open_browser(url, acc)
+        self.call(run()).result(timeout=45)
+        self.emit("engage", self.engage_state())
+        return url
+
+    def channel_close(self, plat: str) -> None:
+        w = self.posters.pop(plat, None)
+        if w and w.browser_open:
+            self.call(w.close_browser()).result(timeout=20)
+        self.emit("engage", self.engage_state())
+
+    def channels_close_all(self) -> None:
+        for plat in list(self.posters):
+            try:
+                self.channel_close(plat)
+            except Exception:  # noqa: BLE001
+                pass
+
+    def channel_teach(self, plat: str) -> dict | None:
+        """Dạy ô bình luận trên cửa sổ live của kênh (tab trang live đang mở)."""
+        w = self._web_for(plat)
+        if not w:
+            raise RuntimeError("Chưa mở cửa sổ live của kênh này. Bấm 🌐 Mở trang live trước.")
+
+        async def run():
+            tabs = [t for t in await w.tabs() if t["url"].startswith("http")]
+            if not tabs:
+                raise RuntimeError("Cửa sổ chưa mở trang live nào.")
+            return await w.teach_box(tabs[-1]["id"])
+        return self.call(run()).result(timeout=320)
+
+    def channel_state(self) -> list[dict]:
+        s = self.settings.all()
+        on = s.get("shop_channels") or {}
+        info = s.get("login_info") or {}
+        boxes = set((s.get("reply_selectors") or {}).keys())
+        out = []
+        for plat in self.CHANNELS:
+            w = self._web_for(plat)
+            li = info.get(plat) or {}
+            out.append({"plat": plat, "on": bool(on.get(plat)), "open": bool(w),
+                        "main": bool(w is self.web), "logged": li.get("logged"), "name": li.get("name") or "",
+                        "box": any(plat in h for h in boxes),
+                        "last": self._chan_last.get(plat)})
+        return out
+
+    def _channel_targets(self) -> list[str]:
+        on = self.settings.get("shop_channels") or {}
+        return [p for p in self.CHANNELS if on.get(p)]
+
+    async def _post_one(self, plat: str, text: str) -> dict:
+        names = {"tiktok": "TikTok", "shopee": "Shopee", "facebook": "Facebook"}
+        w = self._web_for(plat)
+        if not w:
+            res = {"ok": False, "error": f"Chưa mở cửa sổ live {names[plat]}"}
+        else:
+            try:
+                res = await w.post_text(text)
+            except Exception as exc:  # noqa: BLE001
+                res = {"ok": False, "error": str(exc)}
+        self._chan_last[plat] = {"t": time.strftime("%H:%M:%S"), "ok": bool(res.get("ok")),
+                                 "error": "" if res.get("ok") else (res.get("error") or "lỗi")}
+        return res
 
     def login_check(self, plat: str) -> dict:
         from .platform_login import account_of, domain_of
         s = self.settings.all()
-        res = self.call(self.web.login_status(account_of(plat), plat, domain_of(s, plat))).result(timeout=60)
+        w = self.posters.get(plat)
+        src = w if w and w.browser_open else self.web  # cửa sổ kênh đang giữ hồ sơ thì hỏi thẳng nó
+        res = self.call(src.login_status(account_of(plat), plat, domain_of(s, plat))).result(timeout=60)
         info = dict(s.get("login_info") or {})
         info[plat] = {**res, "at": time.time()}
         self.settings.update({"login_info": info})
@@ -340,6 +448,7 @@ class Engine:
             raise RuntimeError("Sàn này không có giỏ live — thêm sản phẩm bằng tay hoặc từ link.")
 
         async def run():
+            await self._free_profile(account_of(plat))
             res = await self.web.grab_cart(url, account_of(plat))
             if res["login"]:
                 raise RuntimeError("Sàn đòi đăng nhập — đăng nhập trong cửa sổ trình duyệt vừa mở (hoặc ở trang Tài khoản sàn) rồi bấm lại.")
@@ -1598,7 +1707,7 @@ class Engine:
         if not text:
             return {"ok": False, "error": "Chưa có câu mồi nào. Thêm câu ở mục Mồi tương tác."}
         self._eng["last"] = time.monotonic()
-        how = "voice+post" if s.get("engage_post") and self.web.browser_open else "voice"
+        how = "voice+post" if s.get("engage_post") and self._can_post() else "voice"
         self.engage_log.append({"at": time.time(), "t": time.strftime("%H:%M:%S"), "text": text, "how": how,
                                 "replies": 0, "who": [], "ok": True})
         self.session.setdefault("engage", []).append({"t": time.strftime("%H:%M"), "text": text})
@@ -1626,19 +1735,27 @@ class Engine:
         if log_entry:
             self.engage_log.append(entry)
 
+        targets = self._channel_targets()
+
         async def run():
-            try:
-                res = await self.web.post_text(text)
-            except Exception as exc:  # noqa: BLE001
-                res = {"ok": False, "error": str(exc)}
-            entry["ok"] = bool(res.get("ok"))
-            if res.get("ok"):
-                self.stats["posted"] = self.stats.get("posted", 0) + 1
+            if targets:  # đăng song song trên cửa sổ nick shop của từng sàn đã bật
+                results = await asyncio.gather(*(self._post_one(p, text) for p in targets))
+                entry["chan"] = {p: ("ok" if r.get("ok") else (r.get("error") or "lỗi")) for p, r in zip(targets, results)}
             else:
-                entry["error"] = res.get("error") or "lỗi"
+                try:
+                    results = [await self.web.post_text(text)]
+                except Exception as exc:  # noqa: BLE001
+                    results = [{"ok": False, "error": str(exc)}]
+            good = [r for r in results if r.get("ok")]
+            bad = [r for r in results if not r.get("ok")]
+            entry["ok"] = bool(good)
+            self.stats["posted"] = self.stats.get("posted", 0) + len(good)
+            if bad:
+                entry["error"] = "; ".join(dict.fromkeys(r.get("error") or "lỗi" for r in bad))
                 self.log(f"Bình luận của shop: {entry['error']}", "warn")
-                if res.get("captcha"):
-                    self._captcha_alert(res.get("host") or "trang live", res.get("tab", ""))
+                for r in bad:
+                    if r.get("captcha"):
+                        self._captcha_alert(r.get("host") or "trang live", r.get("tab", ""))
             self.emit("engage", self.engage_state())
         if self._in_loop():
             asyncio.ensure_future(run(), loop=self.loop)
@@ -1652,11 +1769,17 @@ class Engine:
         except RuntimeError:
             return False
 
+    def _can_post(self) -> bool:
+        targets = self._channel_targets()
+        return any(self._web_for(p) for p in targets) if targets else self.web.browser_open
+
     def shop_post_now(self, text: str) -> dict:
         text = " ".join((text or "").split())[:300]
         if not text:
             return {"ok": False, "error": "Nhập nội dung bình luận."}
-        if not self.web.browser_open:
+        if self._channel_targets() and not self._can_post():
+            return {"ok": False, "error": "Chưa mở cửa sổ live của kênh nào đã bật. Bấm 🌐 Mở trang live ở mục Tài khoản shop."}
+        if not self._channel_targets() and not self.web.browser_open:
             return {"ok": False, "error": "Trình duyệt của app chưa mở. Mở trang live bằng nick shop ở Điều khiển live."}
         if not (self.settings.get("reply_selectors") or {}):
             return {"ok": False, "error": "Chưa dạy ô bình luận. Vào Hỏi đáp › Gõ trả lời lên trang live để dạy."}
@@ -1666,7 +1789,7 @@ class Engine:
 
     def engage_state(self) -> dict:
         s = self.settings.all()
-        return {"live": self.is_live(), "browser": bool(self.web.browser_open),
+        return {"live": self.is_live(), "browser": bool(self._can_post()), "channels": self.channel_state(),
                 "box": bool(s.get("reply_selectors")),
                 "quiet": int(time.monotonic() - self._last_comment),
                 "log": [{k: v for k, v in x.items() if k != "who"} for x in reversed(self.engage_log)]}

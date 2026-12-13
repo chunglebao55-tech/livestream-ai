@@ -1017,3 +1017,14 @@ input[type=checkbox].sw:checked::after { left: 18px; background: #fff; }
 .sp-quick input { flex: 1; }
 .eg-good { color: var(--ok); }
 .eg-err { color: var(--err); font-size: 12px; }
+.ch-list { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.ch-row { display: grid; grid-template-columns: 130px 1fr auto; grid-template-areas: "name info on" "acts acts acts"; gap: 6px 12px;
+  align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.ch-row.on { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.ch-name { grid-area: name; display: flex; align-items: center; gap: 8px; }
+.ch-info { grid-area: info; font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.ch-on { grid-area: on; display: flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
+.ch-acts { grid-area: acts; display: flex; flex-wrap: wrap; gap: 6px; }
+.ch-tag { font-size: 12px; color: var(--muted); }
+.ch-tag.ok { color: var(--ok); }
+.ch-last { flex-basis: 100%; font-size: 12px; }

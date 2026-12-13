@@ -687,6 +687,39 @@ class Api:
     def shop_post_now(self, text: str):
         return self._engine.shop_post_now(str(text or ""))
 
+    def channel_open(self, plat: str, kind: str = "live"):
+        try:
+            return {"ok": True, "url": self._engine.channel_open(str(plat), str(kind or "live"))}
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}
+
+    def channel_close(self, plat: str):
+        try:
+            self._engine.channel_close(str(plat))
+            return {"ok": True}
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}
+
+    def channel_teach(self, plat: str):
+        try:
+            cfg = self._engine.channel_teach(str(plat))
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}
+        if not cfg:
+            return {"ok": False, "error": "Đã hủy."}
+        return {"ok": True, "settings": self._settings.all()}
+
+    def channel_check(self, plat: str):
+        return self.login_check(str(plat))
+
+    def channel_test(self, plat: str, text: str = ""):
+        text = " ".join(str(text or "").split())[:300] or "Shop chào cả nhà, cảm ơn mọi người đã ghé live ạ ❤️"
+        try:
+            res = self._engine.call(self._engine._post_one(str(plat), text)).result(timeout=40)
+            return {"ok": bool(res.get("ok")), "error": res.get("error", "")}
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}
+
     def engage_ai_lines(self):
         try:
             lines = self._engine.engage_ai_lines()
@@ -1233,6 +1266,7 @@ def main() -> None:
     window.events.closing += lambda: engine.save_session()
     window.events.closing += lambda: engine.avatar_real.stop()
     window.events.closing += lambda: engine.voice_local.stop()
+    window.events.closing += lambda: engine.channels_close_all()
     # Linux: Qt WebEngine được đóng gói sẵn, máy người dùng không cần cài WebKitGTK.
     gui = "qt" if sys.platform.startswith("linux") else None
     webview.start(gui=gui, debug="--debug" in sys.argv)
