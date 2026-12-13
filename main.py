@@ -644,6 +644,20 @@ class Api:
     def new_session(self):
         self._engine.new_session()
 
+    # ---------- flash sale ----------
+    def flash_start(self, index: int, price: str, minutes: float = 5, announce: bool = True):
+        try:
+            return self._engine.flash_start(int(index), str(price or ""), float(minutes or 5), bool(announce))
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "Số phút không hợp lệ."}
+
+    def flash_stop(self):
+        self._engine.flash_stop()
+        return {"ok": True}
+
+    def flash_state(self):
+        return self._engine.flash_state()
+
     # ---------- lịch sử buổi live ----------
     def sessions_list(self):
         from app import sessions

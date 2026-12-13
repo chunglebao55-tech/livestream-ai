@@ -88,7 +88,14 @@ def build_system_prompt(s: dict) -> str:
         lines.append("Danh sách sản phẩm đang bán:")
         for p in products:
             line = f"- {p['name']}"
-            if p.get("price"):
+            fl = flash_for(p["name"])
+            if fl:
+                import time as _t
+                line += (f" | ĐANG FLASH SALE: giá {fl['price']}" + (f" (giá gốc {fl['old']})" if fl.get("old") else "")
+                         + f", chỉ đến {_t.strftime('%H:%M', _t.localtime(fl['until']))} (còn khoảng "
+                         f"{max(1, round((fl['until'] - _t.time()) / 60))} phút), hết giờ thì về giá gốc."
+                         " Khi khách hỏi giá, báo giá flash sale và nhắc thời gian còn lại")
+            elif p.get("price"):
                 line += f" | Giá: {p['price']}"
             stock = p.get("stock")
             if stock not in (None, ""):
@@ -140,6 +147,16 @@ COMPAT_PRESETS = {
     "qwen": {"label": 'Qwen (Alibaba)', "base": 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', "prefer": ('^qwen-flash$', '^qwen-plus$', '^qwen-turbo$', '^qwen'), "fam": ('qwen',)},
     "kimi": {"label": 'Kimi (Moonshot)', "base": 'https://api.moonshot.ai/v1', "prefer": ('^kimi-k2', '^moonshot-v1-8k'), "fam": ('kimi', 'moonshot')},
 }
+
+# Flash sale đang chạy (engine đặt): {"name", "price", "old", "until"(epoch)}; rỗng = không có
+FLASH: dict = {}
+
+
+def flash_for(name: str) -> dict | None:
+    import time as _t
+    f = FLASH
+    return f if f and f.get("name") == name and f.get("until", 0) > _t.time() else None
+
 
 PROVIDERS = {
     "builtin": {"label": "AI có sẵn của LiveMate", "key": "", "model": ""},

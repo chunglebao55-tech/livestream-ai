@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from . import history, sessions
+from . import ai as ai_mod
 from .ai import PROVIDERS, AIResponder, describe_error
 from .audio import AudioOut, decode, envelope, sfx_path
 from .avatar_real import AvatarReal, audio_dir, speech_key
@@ -120,6 +121,7 @@ class Engine:
         self.ai_health: dict | None = None  # {"ok", "at", "error"}
         self.tts_health: dict | None = None
         self._cur_pipe: dict | None = None  # bình luận đang xử lý: đi qua từng khâu
+        self.flash: dict | None = None  # flash sale đang chạy: {name, price, old, until, minutes, orders, warned}
         from .reply_cache import ReplyCache
         self.reply_cache = ReplyCache()
         self.last_pipe: dict | None = None
@@ -639,7 +641,7 @@ class Engine:
     @staticmethod
     def _new_session() -> dict:
         return {"started": time.time(), "commenters": {}, "orders": [], "gifts": [], "returning": [],
-                "peak_viewers": 0, "timeline": {}, "saved_min": -1}
+                "peak_viewers": 0, "timeline": {}, "saved_min": -1, "flashes": []}
 
     # cột trong từng phút của timeline: bình luận, AI đáp, chốt đơn, người xem (cao nhất), quà
     _TL = {"c": 0, "r": 1, "o": 2, "v": 3, "g": 4}
@@ -702,6 +704,7 @@ class Engine:
             "orders_by_product": sorted(products.items(), key=lambda kv: kv[1], reverse=True),
             "top_gifters": sorted(gifters.items(), key=lambda kv: kv[1], reverse=True)[:10],
             "returning": ses["returning"],
+            "flashes": list(ses.get("flashes") or []),
             "questions": history.questions_since(ses["started"])[-60:],
         }
 
@@ -839,6 +842,8 @@ class Engine:
                 self.session["orders"].append({"name": name, "text": text, "platform": platform,
                                                "product": prod.get("name", ""), "qty": qty,
                                                "time": time.strftime("%H:%M")})
+                if self.flash and prod.get("name") == self.flash["name"]:
+                    self.flash["orders"] += qty
                 if prod.get("name"):
                     self._take_stock(prod["name"], qty, name)
             self.play_sfx(s["sfx_order"])
@@ -1288,6 +1293,78 @@ class Engine:
                        + "\n".join(f"- Hỏi: {r['q']} | Đáp: {r['a']}" for r in refs))
         return "\n".join(out)
 
+    # ---------- flash sale ----------
+    def flash_start(self, index: int, price: str, minutes: float, announce: bool = True) -> dict:
+        """Blocking (UI): bắt đầu flash sale cho sản phẩm thứ index."""
+        products = self._products()
+        if not (0 <= index < len(products)):
+            return {"ok": False, "error": "Chọn sản phẩm."}
+        price = (price or "").strip()
+        if not price:
+            return {"ok": False, "error": "Nhập giá flash sale."}
+        minutes = max(0.5, min(180.0, float(minutes or 5)))
+        p = products[index]
+        if sold_out(p):
+            return {"ok": False, "error": f"{p['name']} đã hết hàng."}
+
+        def _go():
+            if self.flash:
+                self._flash_end("replaced", say=False)
+            self.flash = {"name": p["name"], "price": price, "old": p.get("price", ""), "minutes": minutes,
+                          "until": time.time() + minutes * 60, "started": time.time(), "orders": 0,
+                          "warned": minutes * 60 <= 90}
+            ai_mod.FLASH.clear()
+            ai_mod.FLASH.update({k: self.flash[k] for k in ("name", "price", "old", "until")})
+            self.move_pin(0, index)  # ghim món sale (emit pinned kèm flash)
+            self.log(f"⚡ Flash sale: {p['name']} giá {price} trong {minutes:g} phút.", "success")
+            if announce:
+                old = f", giá gốc {p['price']}" if p.get("price") else ""
+                m = f"{minutes:g}".replace(".", ",")
+                self._flash_say(f"Flash sale bắt đầu rồi cả nhà ơi! {p['name']} giảm còn {price}{old}, "
+                                f"chỉ trong {m} phút thôi, bình luận chốt ngay nha!")
+            self.flash["announce"] = announce
+        self.loop.call_soon_threadsafe(_go)
+        return {"ok": True}
+
+    def flash_stop(self) -> None:
+        self.loop.call_soon_threadsafe(lambda: self._flash_end("stopped"))
+
+    def flash_state(self) -> dict | None:
+        f = self.flash
+        return {k: f[k] for k in ("name", "price", "old", "until", "orders", "minutes")} if f else None
+
+    def _flash_say(self, text: str) -> None:
+        asyncio.ensure_future(self._enqueue(Job("promo", reply=text), force=True), loop=self.loop)
+
+    def _flash_tick(self) -> None:
+        f = self.flash
+        if not f:
+            return
+        left = f["until"] - time.time()
+        if left <= 0:
+            self._flash_end("timeout")
+        elif left <= 60 and not f["warned"]:
+            f["warned"] = True
+            if f.get("announce", True):
+                self._flash_say(f"Chỉ còn 1 phút flash sale {f['name']} giá {f['price']} thôi nha, "
+                                "ai chưa chốt thì nhanh tay bình luận liền!")
+
+    def _flash_end(self, why: str, say: bool = True) -> None:
+        f, self.flash = self.flash, None
+        ai_mod.FLASH.clear()
+        if not f:
+            return
+        self.session.setdefault("flashes", []).append({
+            "name": f["name"], "price": f["price"], "old": f["old"], "orders": f["orders"],
+            "start": time.strftime("%H:%M", time.localtime(f["started"])),
+            "minutes": round((time.time() - f["started"]) / 60, 1), "why": why})
+        reason = {"timeout": "hết giờ", "sold_out": "hết hàng", "stopped": "dừng tay", "replaced": "đổi món"}.get(why, why)
+        self.log(f"⚡ Flash sale {f['name']} kết thúc ({reason}): chốt được {f['orders']} sản phẩm.", "success")
+        if say and f.get("announce", True):
+            self._flash_say(f"Flash sale {f['name']} đã hết hàng rồi, cảm ơn cả nhà đã ủng hộ nha!" if why == "sold_out"
+                            else f"Flash sale {f['name']} đã kết thúc, cảm ơn cả nhà đã ủng hộ nha!")
+        self._emit_pin()
+
     def _take_stock(self, name: str, qty: int, who: str = "") -> None:
         """Trừ kho sản phẩm vừa được chốt; hết hàng thì báo và (nếu đang tự chuyển ghim) chuyển sang món còn hàng."""
         products = self.settings.get("products") or []
@@ -1308,6 +1385,8 @@ class Engine:
         low = int(self.settings.get("stock_low") or 3)
         if new == 0:
             self.log(f"📦 {name}: ĐÃ HẾT HÀNG. AI sẽ báo khách hết hàng và không mời mua món này nữa.", "warn")
+            if self.flash and self.flash["name"] == name:
+                self._flash_end("sold_out")
             p = self._pinned()
             if self.auto_on and p and p.get("name") == name:
                 nxt = self._next_in_stock()
@@ -1343,6 +1422,9 @@ class Engine:
         left = stock_of(p)
         note = " (ĐÃ HẾT HÀNG)" if left == 0 else (f" (chỉ còn {left})" if left is not None
                                                    and left <= int(self.settings.get("stock_low") or 3) else "")
+        fl = ai_mod.flash_for(p["name"])
+        if fl:
+            return p["name"] + f" (ĐANG FLASH SALE giá {fl['price']}, còn khoảng {max(1, round((fl['until'] - time.time()) / 60))} phút)" + note
         return p["name"] + (f" (giá {p['price']})" if p.get("price") else "") + note
 
     def _pin_seconds(self, p: dict) -> int:
@@ -1364,13 +1446,16 @@ class Engine:
             "price": p.get("price", ""), "image": image_url(p.get("image", "")), "remaining": max(0, int(remaining)),
             "rotation": bool(self.settings.get("rotation_enabled")),
             "stock": stock_of(p), "stock_low": int(self.settings.get("stock_low") or 3),
+            "flash": ({k: self.flash[k] for k in ("price", "old", "until")}
+                      if self.flash and self.flash["name"] == p["name"] else None),
         })
 
     @staticmethod
     def _fill(line: str, p: dict | None) -> str:
         p = p or {}
+        fl = ai_mod.flash_for(p.get("name", ""))
         return (line.replace("{name}", p.get("name", "")).replace("{product}", p.get("name", ""))
-                .replace("{price}", p.get("price", "")).replace("{stock}", str(stock_of(p) if stock_of(p) is not None else "")))
+                .replace("{price}", fl["price"] if fl else p.get("price", "")).replace("{stock}", str(stock_of(p) if stock_of(p) is not None else "")))
 
     def _next_script_line(self, s: dict) -> str | None:
         p = self._pinned()
@@ -1406,11 +1491,12 @@ class Engine:
                 await self.program.tick()  # cả lúc chưa live: chuẩn bị trước các đoạn kịch bản
             except Exception as exc:  # noqa: BLE001
                 self.log(f"Lỗi kịch bản tự làm mới: {exc}", "error")
+            self._flash_tick()
             if not self.auto_on:
                 continue
             s = self.settings.all()
             p = self._pinned()
-            if p and s["rotation_enabled"] and len(self._products()) > 1:
+            if p and s["rotation_enabled"] and len(self._products()) > 1 and not self.flash:
                 if time.monotonic() - self._pin_started >= self._pin_seconds(p):
                     nxt = self._next_in_stock()
                     self.pin_index = nxt if nxt is not None else (self.pin_index + 1) % len(self._products())

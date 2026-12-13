@@ -49,6 +49,13 @@
     letter-spacing: 1px; animation: pulse 1.6s infinite; display: inline-block; white-space: nowrap; margin-bottom: 6px; transform-origin: left center; }
   .card .name { font-weight: 800; font-size: calc(26px * var(--s)); line-height: 1.15; text-shadow: 0 2px 8px #000; }
   .card .price { font-weight: 800; font-size: calc(30px * var(--s)); line-height: 1; color: var(--accent2); text-shadow: 0 0 14px #fbbf2499; margin-top: 4px; }
+  .card .tag.flash { background: linear-gradient(90deg, #f59e0b, #ff5470); animation: stockPulse 1s ease-in-out infinite; }
+  .card .flashline { display: none; align-items: center; gap: calc(10px * var(--s)); margin-top: calc(4px * var(--s)); }
+  .card .flashline.on { display: flex; }
+  .card .flashline s { color: #ddd; font-weight: 700; font-size: calc(17px * var(--s)); text-shadow: 0 2px 6px #000; }
+  .card .flashline .cd { font-weight: 900; font-size: calc(22px * var(--s)); font-variant-numeric: tabular-nums; color: #fff;
+    background: #000a; padding: calc(3px * var(--s)) calc(10px * var(--s)); border-radius: calc(8px * var(--s)); }
+  .card .flashline .cd.urgent { color: #ff5470; }
   .card .stock { display: none; margin-top: calc(6px * var(--s)); font-weight: 800; font-size: calc(15px * var(--s)); line-height: 1;
     padding: calc(5px * var(--s)) calc(10px * var(--s)); border-radius: calc(8px * var(--s)); width: fit-content; background: #ff5470; color: #fff; }
   .card .stock.on { display: block; }
@@ -96,7 +103,7 @@
 </head>
 <body data-w="all">
   <div class="w" id="alerts"><div class="alerts" id="alertList"></div></div>
-  <div class="w" id="product"><div class="card" id="card"><img class="pimg" id="pImg" alt=""><div><div class="tag">ĐANG BÁN</div><div class="name" id="pName"></div><div class="price" id="pPrice"></div><div class="stock" id="pStock"></div></div></div></div>
+  <div class="w" id="product"><div class="card" id="card"><img class="pimg" id="pImg" alt=""><div><div class="tag" id="pTag">ĐANG BÁN</div><div class="name" id="pName"></div><div class="price" id="pPrice"></div><div class="flashline" id="pFlash"><s id="pOld"></s><span class="cd" id="pCount"></span></div><div class="stock" id="pStock"></div></div></div></div>
   <div class="w" id="avatar"><div class="av" id="av">
     <svg viewBox="0 0 200 200" id="avSvg" aria-hidden="true">
       <defs>
@@ -130,7 +137,25 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let subTimer;
 
-let shownPin = "";
+let shownPin = "", flashUntil = 0;
+function flashLine(d) {
+  const f = d.flash && d.flash.until * 1000 > Date.now() ? d.flash : null;
+  flashUntil = f ? f.until : 0;
+  $("#pTag").textContent = f ? "⚡ FLASH SALE" : "ĐANG BÁN";
+  $("#pTag").classList.toggle("flash", !!f);
+  $("#pPrice").textContent = f ? f.price : (d.price || "");
+  $("#pOld").textContent = f ? (f.old || "") : "";
+  $("#pFlash").classList.toggle("on", !!f);
+  tickFlash();
+}
+function tickFlash() {
+  if (!flashUntil) return;
+  const s = Math.max(0, Math.round(flashUntil - Date.now() / 1000));
+  const el = $("#pCount");
+  el.textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  el.classList.toggle("urgent", s <= 60);
+}
+setInterval(tickFlash, 1000);
 function stockLine(d) {
   const el = $("#pStock"), n = d.stock, low = d.stock_low ?? 3;
   const show = n != null && n <= low;
@@ -140,11 +165,11 @@ function stockLine(d) {
 function pinned(d) {
   if (!d.name) { $("#card").classList.remove("show"); shownPin = ""; return; }
   if (d.name === shownPin && $("#card").classList.contains("show")) {  // cùng sản phẩm (vd vừa trừ kho): cập nhật tại chỗ, không nháy
-    $("#pPrice").textContent = d.price || ""; stockLine(d); return;
+    $("#pPrice").textContent = d.price || ""; stockLine(d); flashLine(d); return;
   }
   shownPin = d.name;
   $("#card").classList.remove("show");
-  setTimeout(() => { $("#pName").textContent = d.name; $("#pPrice").textContent = d.price || ""; stockLine(d); const im = $("#pImg"); if (d.image) { im.src = d.image; im.classList.add("on"); } else { im.removeAttribute("src"); im.classList.remove("on"); } $("#card").classList.add("show"); }, d.replay ? 0 : 350);
+  setTimeout(() => { $("#pName").textContent = d.name; $("#pPrice").textContent = d.price || ""; stockLine(d); flashLine(d); const im = $("#pImg"); if (d.image) { im.src = d.image; im.classList.add("on"); } else { im.removeAttribute("src"); im.classList.remove("on"); } $("#card").classList.add("show"); }, d.replay ? 0 : 350);
 }
 function reply(d) {
   if (d.kind === "script" && qs.get("script") === "0") return;

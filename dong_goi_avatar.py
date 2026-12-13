@@ -214,8 +214,14 @@ def main() -> None:
         for x, y in zip(g["lips"], r["lips"]):
             mark = lambda c: "—" if c["pass"] is None else ("ĐẠT" if c["pass"] else "chưa")  # noqa: E731
             print(f"  {x['label']}: {mark(x)} -> {mark(y)}")
-        if r["passed"] < g["passed"]:
-            print("!!! Mô hình riêng chấm THẤP hơn mô hình gốc — xem lại trước khi gửi khách.")
+        # số tiêu chí đo được ở hai lần dựng có thể khác nhau -> so theo tỉ lệ, và chỉ ra tiêu chí bị tụt
+        ratio = lambda x: x["passed"] / x["measured"] if x["measured"] else 0.0  # noqa: E731
+        worse = [x["label"] for x, y in zip(g["lips"], r["lips"]) if x["pass"] is True and y["pass"] is False]
+        if ratio(r) < ratio(g) or worse:
+            print(f"!!! Mô hình riêng chấm THẤP hơn mô hình gốc ({ratio(g):.0%} -> {ratio(r):.0%})"
+                  + (f", tụt ở: {', '.join(worse)}" if worse else "") + " — xem lại trước khi gửi khách.")
+        else:
+            print(f"Mô hình riêng tốt bằng hoặc hơn mô hình gốc ({ratio(g):.0%} -> {ratio(r):.0%} tiêu chí đo được).")
         if (work / "so_sanh.mp4").exists():
             print(f"Video so sánh (trái gốc, phải train riêng): {work / 'so_sanh.mp4'}")
 

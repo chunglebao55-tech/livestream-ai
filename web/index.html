@@ -113,6 +113,14 @@
             <div class="pin-timer" id="pinTimer" title="Thời gian còn lại trước khi chuyển sản phẩm"></div>
             <button class="btn ghost sm" id="pinNext" title="Sản phẩm tiếp theo">▶</button>
           </div>
+          <button class="btn flash-btn" id="flashOpen" type="button" title="Giảm giá trong vài phút, có đếm ngược trên màn hình live">⚡ Flash sale</button>
+        </div>
+        <div class="flash-bar hidden" id="flashBar">
+          <span class="fb-ico">⚡</span>
+          <div class="fb-text"><b id="fbName"></b> <span class="fb-price" id="fbPrice"></span> <s class="hint" id="fbOld"></s>
+            <span class="hint" id="fbOrders"></span></div>
+          <span class="fb-count" id="fbCount">00:00</span>
+          <button class="btn sm danger" id="flashStop" type="button">⏹ Dừng</button>
         </div>
         <div class="studio-row" data-plat="tiktok"><button class="btn sm" id="studioOpen" type="button">🎥 Mở TikTok LIVE Studio</button>
           <label class="inline" style="gap:6px"><input type="checkbox" data-key="studio_watch"> Theo dõi LIVE Studio: hiện xác minh thì kêu, đưa lên trên, báo điện thoại</label>
@@ -1396,6 +1404,22 @@
       </div>
     </section>
   </main>
+</div>
+<div class="modal hidden" id="flashModal">
+  <div class="modal-box flash-box">
+    <div class="modal-head"><h1>⚡ Flash sale</h1><button class="btn ghost sm" id="flashClose" type="button">✕</button></div>
+    <div class="modal-body">
+      <p class="hint">App ghim món này, màn hình live hiện giá sale + đồng hồ đếm ngược, bot hô lúc bắt đầu, lúc còn 1 phút và khi hết giờ. AI trả lời khách theo giá sale cho tới khi hết giờ rồi tự về giá gốc.</p>
+      <div class="form-grid">
+        <label class="full">Sản phẩm<select id="flashProd"></select></label>
+        <label>Giá flash sale<input id="flashPrice" placeholder="VD: 99k"></label>
+        <label>Trong bao lâu (phút)<input id="flashMin" type="number" min="0.5" max="180" step="0.5" value="5"></label>
+        <label class="switch-row full"><input type="checkbox" id="flashSay" checked> Bot đọc to lúc bắt đầu, còn 1 phút và kết thúc</label>
+      </div>
+      <p class="hint" id="flashNote"></p>
+    </div>
+    <div class="modal-foot"><button class="btn primary" id="flashGo" type="button">⚡ Bắt đầu</button></div>
+  </div>
 </div>
 <div class="modal hidden" id="reportModal">
   <div class="modal-box">

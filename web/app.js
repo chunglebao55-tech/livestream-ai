@@ -344,8 +344,56 @@ function setAuto(on) {
   $("#autobar").classList.toggle("running", on);
   renderPinTimer();
 }
+// ---------- flash sale ----------
+let flashState = null;  // {name, price, old, until}
+function flashRender() {
+  const bar = $("#flashBar");
+  if (!flashState || flashState.until * 1000 <= Date.now()) { bar.classList.add("hidden"); $("#flashOpen").classList.remove("on"); return; }
+  bar.classList.remove("hidden");
+  $("#flashOpen").classList.add("on");
+  $("#fbName").textContent = flashState.name;
+  $("#fbPrice").textContent = flashState.price;
+  $("#fbOld").textContent = flashState.old || "";
+  $("#fbOrders").textContent = flashState.orders ? `· đã chốt ${flashState.orders}` : "";
+  const s = Math.max(0, Math.round(flashState.until - Date.now() / 1000));
+  const el = $("#fbCount");
+  el.textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  el.classList.toggle("urgent", s <= 60);
+}
+setInterval(flashRender, 1000);
+async function flashRefresh() {
+  if (!api) return;
+  const f = await api.flash_state();
+  flashState = f || null;
+  flashRender();
+}
+$("#flashOpen").addEventListener("click", () => {
+  const prods = (settings.products || []).filter((p) => (p.name || "").trim());
+  if (!prods.length) { toast("Chưa có sản phẩm. Thêm ở trang Sản phẩm trước."); return; }
+  $("#flashProd").innerHTML = prods.map((p, i) => `<option value="${i}"${p.stock === 0 ? " disabled" : ""}>${i + 1}. ${esc(p.name)}${p.price ? " · " + esc(p.price) : ""}${p.stock === 0 ? " (hết hàng)" : ""}</option>`).join("");
+  if (pinState && prods[pinState.index] && prods[pinState.index].stock !== 0) $("#flashProd").value = String(pinState.index);
+  $("#flashNote").textContent = flashState ? `Đang có flash sale ${flashState.name}. Bắt đầu cái mới sẽ thay cái đang chạy.` : "";
+  $("#flashModal").classList.remove("hidden");
+  $("#flashPrice").focus();
+});
+$("#flashClose").addEventListener("click", () => $("#flashModal").classList.add("hidden"));
+$("#flashModal").addEventListener("click", (e) => { if (e.target.id === "flashModal") $("#flashModal").classList.add("hidden"); });
+$("#flashGo").addEventListener("click", async () => {
+  const r = await api.flash_start(Number($("#flashProd").value), $("#flashPrice").value, Number($("#flashMin").value), $("#flashSay").checked);
+  if (!r.ok) { toast(r.error); return; }
+  $("#flashModal").classList.add("hidden");
+  setTimeout(flashRefresh, 300);
+});
+$("#flashPrice").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#flashGo").click(); });
+$("#flashStop").addEventListener("click", async () => {
+  if (!confirm("Dừng flash sale ngay? Giá về giá gốc.")) return;
+  await api.flash_stop();
+  setTimeout(flashRefresh, 300);
+});
+
 function setPinned(d) {
   pinState = d.name ? d : null;
+  if (d.name !== undefined) { if (d.flash) { flashState = { ...(flashState || {}), name: d.name, ...d.flash }; } else if (flashState && (!d.name || flashState.name === d.name)) { flashState = null; } flashRender(); }
   if (!pinState) {
     $("#pinName").textContent = "Chưa có sản phẩm. Thêm ở mục Sản phẩm.";
     $("#pinPos").textContent = "";
@@ -353,7 +401,8 @@ function setPinned(d) {
     markPinnedRow(-1);
     return;
   }
-  $("#pinName").innerHTML = esc(d.name) + (d.price ? `<span class="price">${esc(d.price)}</span>` : "") + stockBadge(d.stock, d.stock_low ?? 3);
+  $("#pinName").innerHTML = esc(d.name) + (d.flash ? `<span class="price">⚡ ${esc(d.flash.price)}</span> <s class="hint">${esc(d.price || "")}</s>`
+    : d.price ? `<span class="price">${esc(d.price)}</span>` : "") + stockBadge(d.stock, d.stock_low ?? 3);
   $("#pinPos").textContent = `(${d.index + 1}/${d.total})`;
   pinDeadline = Date.now() + d.remaining * 1000;
   markPinnedRow(d.index);
@@ -862,6 +911,7 @@ window.addEventListener("pywebviewready", async () => {
   renderStats(init.stats);
   setTimeout(() => psAutoNick().catch(() => {}), 1200);  // nick đang đăng nhập đã gắn bộ nào thì dùng bộ đó
   api.move_pin(0, 0, false); // hiện sản phẩm đầu tiên trên thanh ghim (không bấm ghim trên sàn)
+  flashRefresh();
   log("Sẵn sàng. Chọn sàn đang live, kết nối rồi bật Live tự động, hoặc gửi bình luận thử.", "success");
 });
 
@@ -946,6 +996,7 @@ function reportHtml(r, review) {
       <div class="rp-sec"><h3>🔥 Sản phẩm được chốt nhiều</h3>${list(r.orders_by_product, ([n, c]) => `<li>${esc(n)}: <b>${c}</b> sản phẩm</li>`, "Chưa có dữ liệu (khách chưa gõ mã, và chưa bật Live tự động để biết món đang ghim).")}</div>
       <div class="rp-sec"><h3>💬 Khách tương tác nhiều nhất</h3>${list(r.top_commenters, ([n, c]) => `<li>${esc(n)}: ${c} bình luận</li>`, "Chưa có.")}</div>
       <div class="rp-sec"><h3>🎁 Khách tặng quà</h3>${list(r.top_gifters, ([n, d]) => `<li>${esc(n)}: ${d} kim cương</li>`, "Chưa có.")}</div>
+      ${(r.flashes || []).length ? `<div class="rp-sec"><h3>⚡ Flash sale (${r.flashes.length})</h3><ol>${r.flashes.map((f) => `<li>${esc(f.start)} · <b>${esc(f.name)}</b> giá ${esc(f.price)}${f.old ? ` (gốc ${esc(f.old)})` : ""} · ${f.minutes} phút · chốt <b>${f.orders}</b></li>`).join("")}</ol></div>` : ""}
       <div class="rp-sec"><h3>⭐ Khách quen quay lại (${r.returning.length})</h3><p>${r.returning.map(esc).join(", ") || '<span class="hint">Chưa có.</span>'}</p></div>
       <div class="rp-sec"><h3>❓ Câu hỏi trong buổi (${r.questions.length})</h3>${list(r.questions.slice(-15), (q) => `<li>${esc(q)}</li>`, "Chưa có.")}</div>
     </div>

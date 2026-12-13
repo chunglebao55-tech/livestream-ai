@@ -955,3 +955,15 @@ input[type=checkbox].sw:checked::after { left: 18px; background: #fff; }
 .stock-hint .su-num { width: 56px; }
 
 .key-sub { font-size: 14px; margin: 18px 0 10px; color: var(--muted); font-weight: 600; }
+
+/* ---------- flash sale ---------- */
+.flash-btn { border-color: #f59e0b88; color: #f59e0b; font-weight: 700; white-space: nowrap; }
+.flash-btn.on { background: #f59e0b22; }
+.flash-bar { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 10px 14px; border-radius: 12px;
+  background: linear-gradient(90deg, #f59e0b26, #ff547020); border: 1px solid #f59e0b66; }
+.flash-bar .fb-ico { font-size: 20px; }
+.flash-bar .fb-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flash-bar .fb-price { color: #f59e0b; font-weight: 800; margin-left: 6px; }
+.flash-bar .fb-count { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.flash-bar .fb-count.urgent { color: var(--err); animation: pulse 1s infinite; }
+.flash-box { width: min(560px, 100%); }
