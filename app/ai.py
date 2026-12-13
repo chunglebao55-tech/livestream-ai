@@ -540,8 +540,15 @@ class AIResponder:
     async def review_session(self, s: dict, report: dict) -> str | None:
         system = ("Bạn là chuyên gia livestream bán hàng ở Việt Nam. Nhận xét ngắn gọn, thực tế, bằng tiếng Việt, "
                   "dạng gạch đầu dòng, không quá 12 dòng.")
+        data = {k: v for k, v in report.items() if k not in ("timeline", "review", "id", "ts")}
+        tl = report.get("timeline") or []
+        if tl:  # gom theo 10 phút cho gọn: AI vẫn thấy lúc nào đông, lúc nào chốt được đơn
+            data["theo_10_phut"] = [
+                {"tu_phut": i, "binh_luan": sum(x["c"] for x in tl[i:i + 10]),
+                 "chot_don": sum(x["o"] for x in tl[i:i + 10]), "nguoi_xem_cao_nhat": max(x["v"] for x in tl[i:i + 10])}
+                for i in range(0, len(tl), 10)]
         prompt = (
-            "Số liệu buổi live vừa rồi (JSON):\n" + json.dumps(report, ensure_ascii=False)[:15000] +
+            "Số liệu buổi live vừa rồi (JSON):\n" + json.dumps(data, ensure_ascii=False)[:15000] +
             "\n\nHãy viết: 1) 2-3 điểm tốt, 2) 2-3 vấn đề cần cải thiện (dựa trên câu hỏi khách hay hỏi, "
             "tỷ lệ chốt đơn trên bình luận, sản phẩm bán chạy), 3) 3 việc cụ thể nên làm ở buổi live sau "
             "(ví dụ thêm quy tắc trả lời nhanh nào, ghim sản phẩm nào lâu hơn)."

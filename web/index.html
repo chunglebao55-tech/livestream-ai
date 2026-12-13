@@ -27,6 +27,7 @@
         <button class="nav-item active" data-page="live"><span class="ico">📊</span><span class="nav-txt">Tổng quan live</span><span class="nav-dot" data-dot="live"></span></button>
         <button class="nav-item" data-page="sources"><span class="ico">🕹️</span><span class="nav-txt">Điều khiển live</span><span class="nav-dot" data-dot="source"></span></button>
         <button class="nav-item" data-page="rules"><span class="ico">💬</span><span class="nav-txt">Hỏi đáp</span></button>
+        <button class="nav-item" data-page="history"><span class="ico">📚</span><span class="nav-txt">Lịch sử live</span></button>
       </div>
       <div class="nav-group">
         <div class="nav-title">Thiết lập</div>
@@ -479,6 +480,24 @@
     </section>
 
     <!-- RULES -->
+    <section class="page" id="page-history">
+      <header class="page-head">
+        <div class="head-title"><h1>Lịch sử live</h1><p class="head-sub">Mỗi buổi live được tự lưu lại. Xem lại báo cáo, so sánh buổi nào bán tốt hơn</p></div>
+        <button class="btn ghost sm" id="hsRefresh" type="button">↻ Tải lại</button>
+      </header>
+      <div class="kpis" id="hsKpis"></div>
+      <div class="card">
+        <div class="vc-head"><h2>🛒 Chốt đơn qua từng buổi</h2><span class="ready-sum">20 buổi gần nhất, cũ bên trái</span></div>
+        <div id="hsTrend"></div>
+      </div>
+      <div class="card">
+        <div class="vc-head"><h2>🗂 Các buổi đã live</h2>
+          <select id="hsPlat"><option value="">Mọi sàn</option><option value="tiktok">TikTok</option><option value="shopee">Shopee</option><option value="facebook">Facebook</option></select></div>
+        <div class="hs-table-wrap"><table class="hs-table" id="hsTable"></table></div>
+        <p class="hint" id="hsEmpty">Chưa có buổi live nào. Khi có bình luận đến, app sẽ tự lưu buổi live vào đây (mỗi phút một lần, và khi tắt app).</p>
+      </div>
+    </section>
+
     <section class="page" id="page-rules">
       <header class="page-head">
         <div class="head-title"><h1>Hỏi đáp</h1><p class="head-sub">Bot đã trả lời gì, và dạy bot câu trả lời của shop</p></div>
@@ -1318,7 +1337,7 @@
 </div>
 <div class="modal hidden" id="reportModal">
   <div class="modal-box">
-    <div class="modal-head"><h1>📊 Báo cáo buổi live</h1><button class="btn ghost sm" id="reportClose">✕</button></div>
+    <div class="modal-head"><h1 id="reportTitle">📊 Báo cáo buổi live</h1><button class="btn ghost sm" id="reportClose">✕</button></div>
     <div class="modal-body" id="reportBody"></div>
     <div class="modal-foot">
       <button class="btn" id="reportAi">🤖 AI nhận xét & gợi ý</button>

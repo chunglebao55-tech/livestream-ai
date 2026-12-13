@@ -842,8 +842,67 @@ window.addEventListener("pywebviewready", async () => {
 });
 
 
+// ---------- biểu đồ nhỏ (SVG, không cần thư viện) ----------
+function niceMax(v) {
+  if (v <= 4) return Math.max(1, Math.ceil(v));
+  const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p;
+  return (f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+}
+// Cột: vals[], labels[] (chuỗi rỗng = không ghi), tips[] (chú thích khi rê chuột), marks[] (số đơn: chấm xanh trên cột)
+function svgBars({ vals, labels, tips, color = "var(--accent)", marks = null, markTips = null, line = false, h = 150, W = 640 }) {
+  const L = 38, R = 8, T = marks ? 18 : 10, B = 22, n = vals.length;
+  if (!n) return "";
+  const pw = W - L - R, ph = h - T - B, top = niceMax(Math.max(...vals, 0));
+  const y = (v) => T + ph - (v / top) * ph, slot = pw / n, x = (i) => L + slot * i;
+  let g = "";
+  for (const v of [0, top / 2, top]) {
+    g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="ch-grid"/>`
+      + `<text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" class="ch-ax">${fmt(Math.round(v))}</text>`;
+  }
+  labels.forEach((t, i) => { if (t) g += `<text x="${x(i) + slot / 2}" y="${h - 6}" text-anchor="middle" class="ch-ax">${esc(t)}</text>`; });
+  if (line) {
+    const pts = vals.map((v, i) => `${(x(i) + slot / 2).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+    g += `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  } else {
+    const bw = Math.min(56, Math.max(1, slot - 2)), rr = Math.min(4, bw / 2);
+    vals.forEach((v, i) => {
+      if (!v) return;
+      const x0 = x(i) + (slot - bw) / 2, y0 = y(v), hh = T + ph - y0, r2 = Math.min(rr, hh);
+      g += `<path d="M${x0},${T + ph}V${y0 + r2}Q${x0},${y0} ${x0 + r2},${y0}H${x0 + bw - r2}Q${x0 + bw},${y0} ${x0 + bw},${y0 + r2}V${T + ph}Z" fill="${color}"/>`;
+    });
+  }
+  if (marks) marks.forEach((m, i) => {
+    if (m) g += `<circle cx="${x(i) + slot / 2}" cy="${Math.max(6, y(vals[i]) - 8)}" r="4" class="ch-mark"><title>${esc(markTips[i])}</title></circle>`;
+  });
+  // vùng rê chuột: rộng hơn cột cho dễ trúng
+  vals.forEach((v, i) => { g += `<rect x="${x(i)}" y="${T}" width="${slot}" height="${ph}" class="ch-hit"><title>${esc(tips[i])}</title></rect>`; });
+  return `<svg class="ch" viewBox="0 0 ${W} ${h}" role="img">${g}</svg>`;
+}
+function clockAt(ts, m) { const d = new Date((ts + m * 60) * 1000); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; }
+function timelineHtml(r) {
+  const tl = r.timeline || [];
+  if (tl.length < 2) return "";
+  const step = tl.length > 120 ? 5 : tl.length > 60 ? 2 : 1, bins = [];
+  for (let i = 0; i < tl.length; i += step) {
+    const g = tl.slice(i, i + step);
+    bins.push({ m: i, c: g.reduce((a, x) => a + x.c, 0), o: g.reduce((a, x) => a + x.o, 0), v: Math.max(...g.map((x) => x.v)) });
+  }
+  const when = (b) => (r.ts ? clockAt(r.ts, b.m) : `phút ${b.m}`) + (step > 1 ? ` (${step} phút)` : "");
+  const every = Math.max(1, Math.ceil(bins.length / 7));
+  const labels = bins.map((b, i) => (i % every ? "" : r.ts ? clockAt(r.ts, b.m) : `${b.m}'`));
+  const unit = step > 1 ? `${step} phút` : "phút";
+  let out = `<div class="rp-sec"><h3>💬 Bình luận mỗi ${unit} <span class="ch-legend"><i class="ch-dot"></i> có chốt đơn</span></h3>`
+    + svgBars({ vals: bins.map((b) => b.c), labels, tips: bins.map((b) => `${when(b)}: ${b.c} bình luận`),
+      marks: bins.map((b) => b.o), markTips: bins.map((b) => `${when(b)}: ${b.o} đơn chốt`) }) + `</div>`;
+  if (bins.some((b) => b.v)) {
+    out += `<div class="rp-sec"><h3>👀 Người xem</h3>`
+      + svgBars({ vals: bins.map((b) => b.v), labels, tips: bins.map((b) => `${when(b)}: ${fmt(b.v)} người xem`), color: "var(--accent2)", line: true, h: 120 }) + `</div>`;
+  }
+  return out;
+}
+
 // ---------- báo cáo buổi live ----------
-let lastReport = null, lastReview = "";
+let lastReport = null, lastReview = "", reportSid = "";  // reportSid: "" = buổi đang chạy, khác = buổi trong lịch sử
 function reportHtml(r, review) {
   const st = r.stats;
   const conv = st.comments ? ((st.orders / st.comments) * 100).toFixed(1) : "0";
@@ -857,6 +916,7 @@ function reportHtml(r, review) {
       ${tile("AI đã trả lời", fmt(st.replies))}${tile("Người xem cao nhất", fmt(r.peak_viewers))}
       ${tile("Quà", fmt(st.gifts))}${tile("Follow mới", fmt(st.follows))}
     </div>
+    ${timelineHtml(r)}
     <div class="rp-cols">
       <div class="rp-sec"><h3>🛒 Chốt đơn (${r.orders.length})</h3>${list(r.orders, (o) => `<li>${esc(o.time)} · <b>${esc(o.name)}</b>${o.product ? " · " + esc(o.product) : ""}</li>`, "Chưa có đơn.")}</div>
       <div class="rp-sec"><h3>🔥 Sản phẩm được chốt nhiều</h3>${list(r.orders_by_product, ([n, c]) => `<li>${esc(n)}: <b>${c}</b> đơn</li>`, "Chưa có dữ liệu (cần bật Live tự động để biết sản phẩm đang ghim).")}</div>
@@ -867,22 +927,34 @@ function reportHtml(r, review) {
     </div>
     ${review ? `<div class="rp-sec"><h3>🤖 AI nhận xét</h3><div class="rp-ai">${esc(review)}</div></div>` : ""}`;
 }
-async function openReport() {
-  lastReport = await api.session_report();
+async function openReport(sid) {
+  if (typeof sid !== "string") sid = "";
+  if (sid !== reportSid) lastReview = "";
+  reportSid = sid;
+  if (sid) {
+    const r = await api.session_get(sid);
+    if (!r.ok) { toast(r.error); return; }
+    lastReport = r.report;
+    lastReview = r.report.review || lastReview;
+  } else {
+    lastReport = await api.session_report();
+  }
+  $("#reportTitle").textContent = sid ? `📚 Buổi live ${lastReport.started}` : "📊 Báo cáo buổi live";
+  $("#reportNew").classList.toggle("hidden", !!sid);
   $("#reportBody").innerHTML = reportHtml(lastReport, lastReview);
   $("#reportModal").classList.remove("hidden");
 }
-$("#btnReport").addEventListener("click", openReport);
+$("#btnReport").addEventListener("click", () => openReport(""));
 $("#reportClose").addEventListener("click", () => $("#reportModal").classList.add("hidden"));
 $("#reportModal").addEventListener("click", (e) => { if (e.target.id === "reportModal") $("#reportModal").classList.add("hidden"); });
 $("#reportAi").addEventListener("click", async () => {
   const b = $("#reportAi");
   b.disabled = true; b.textContent = "AI đang phân tích...";
-  const r = await api.review_session();
+  const r = await api.review_session(reportSid);
   b.disabled = false; b.textContent = "🤖 AI nhận xét & gợi ý";
   if (!r.ok) { toast(r.error); return; }
   lastReview = r.text;
-  await openReport();
+  await openReport(reportSid);
 });
 $("#reportSave").addEventListener("click", async () => {
   const css = [...document.styleSheets].map((sh) => { try { return [...sh.cssRules].map((c) => c.cssText).join("\n"); } catch { return ""; } }).join("\n");
@@ -891,16 +963,70 @@ $("#reportSave").addEventListener("click", async () => {
     <body><h1>📊 Báo cáo buổi live</h1><div class="modal-body">${reportHtml(lastReport, lastReview)}</div></body></html>`;
   const r = await api.save_report(doc);
   log(`Đã lưu báo cáo: ${r.path}`, "success");
-  toast("Đã lưu vào Documents\LiveMate - Bao cao");
-  api.open_path(r.path.replace(/[\/][^\/]+$/, ""));
+  toast("Đã lưu vào Documents\\LiveMate - Bao cao");
+  api.open_path(r.path.replace(/[\\/][^\\/]+$/, ""));
 });
 $("#reportNew").addEventListener("click", async () => {
   if (!confirm("Bắt đầu phiên live mới? Số liệu hiện tại sẽ được đặt lại (nhớ Lưu báo cáo trước).")) return;
   await api.new_session();
   lastReview = "";
-  await openReport();
+  await openReport("");
 });
 
+
+// ---------- lịch sử buổi live ----------
+let hsItems = [], hsCurrent = "";
+function hsDay(it) { const d = new Date(it.ts * 1000); return `${d.getDate()}/${d.getMonth() + 1}`; }
+function hsRender() {
+  const plat = $("#hsPlat").value;
+  const items = hsItems.filter((it) => !plat || it.platform === plat);
+  const done = items.filter((it) => it.id !== hsCurrent);
+  const sum = (k) => done.reduce((a, it) => a + (it[k] || 0), 0);
+  const best = done.reduce((b, it) => (!b || it.orders > b.orders ? it : b), null);
+  const kpi = (v, label, cls = "") => `<div class="kpi"><div class="kpi-val ${cls}">${v}</div><div class="kpi-label">${label}</div></div>`;
+  $("#hsKpis").innerHTML = kpi(fmt(done.length), "Buổi đã live", "c-pink")
+    + kpi(done.length ? fmt(Math.round(sum("orders") / done.length)) : "—", "Đơn trung bình mỗi buổi", "c-green")
+    + kpi(sum("comments") ? ((sum("orders") / sum("comments")) * 100).toFixed(1) + "%" : "—", "Tỷ lệ chốt / bình luận")
+    + kpi(best && best.orders ? `${fmt(best.orders)} đơn` : "—", best && best.orders ? `Buổi tốt nhất: ${esc(best.started)}` : "Buổi tốt nhất", "c-cyan");
+  const last = items.slice(0, 20).reverse();
+  const every = Math.max(1, Math.ceil(last.length / 10));
+  $("#hsTrend").innerHTML = last.length >= 2
+    ? svgBars({ vals: last.map((it) => it.orders), labels: last.map((it, i) => (i % every ? "" : hsDay(it))),
+      tips: last.map((it) => `${it.started} · ${PLAT_NAME[it.platform] || it.platform}: ${it.orders} đơn / ${it.comments} bình luận`), color: "var(--ok)", W: Math.max(640, $("#hsTrend").clientWidth || 0), h: 190 })
+    : `<p class="hint">Cần ít nhất 2 buổi live để vẽ biểu đồ.</p>`;
+  $("#hsEmpty").classList.toggle("hidden", items.length > 0);
+  $("#hsTable").innerHTML = !items.length ? "" : `<thead><tr><th>Bắt đầu</th><th>Sàn</th><th class="n">Phút</th><th class="n">Bình luận</th>
+    <th class="n">Chốt đơn</th><th class="n">Tỷ lệ</th><th class="n">Xem cao nhất</th><th>Bán chạy nhất</th><th></th></tr></thead><tbody>`
+    + items.map((it) => {
+      const now = it.id === hsCurrent;
+      return `<tr data-sid="${esc(it.id)}"><td>${esc(it.started)}${now ? ' <span class="hs-now">đang chạy</span>' : ""}</td>
+        <td>${esc(PLAT_NAME[it.platform] || it.platform || "—")}</td><td class="n">${fmt(it.duration_min)}</td><td class="n">${fmt(it.comments)}</td>
+        <td class="n"><b>${fmt(it.orders)}</b></td><td class="n">${it.comments ? ((it.orders / it.comments) * 100).toFixed(1) + "%" : "—"}</td>
+        <td class="n">${it.peak_viewers ? fmt(it.peak_viewers) : "—"}</td><td>${esc(it.top_product || "—")}</td>
+        <td class="hs-acts"><button class="btn sm" data-hs-open type="button">Xem</button>${now ? "" : '<button class="btn sm ghost" data-hs-del type="button" title="Xóa buổi này">🗑</button>'}</td></tr>`;
+    }).join("") + "</tbody>";
+}
+async function hsLoad() {
+  if (!api) return;
+  const r = await api.sessions_list();
+  hsItems = r.items; hsCurrent = r.current;
+  hsRender();
+}
+$("#hsRefresh").addEventListener("click", hsLoad);
+$("#hsPlat").addEventListener("change", hsRender);
+$("#hsTable").addEventListener("click", async (e) => {
+  const row = e.target.closest("tr[data-sid]");
+  if (!row) return;
+  const sid = row.dataset.sid;
+  if (e.target.closest("[data-hs-open]")) openReport(sid === hsCurrent ? "" : sid);
+  else if (e.target.closest("[data-hs-del]")) {
+    if (!confirm("Xóa buổi live này khỏi lịch sử? Không lấy lại được.")) return;
+    const r = await api.session_delete(sid);
+    if (!r.ok) { toast(r.error || "Không xóa được"); return; }
+    hsLoad();
+  }
+});
+$$('[data-page="history"]').forEach((b) => b.addEventListener("click", hsLoad));
 
 // ---------- tự ghim sản phẩm trên sàn ----------
 function renderPinTaught() {
@@ -927,7 +1053,7 @@ $("[data-key=auto_pin_platform]").addEventListener("change", save);
 
 // ---------- xuất đơn hàng ----------
 $("#reportCsv").addEventListener("click", async () => {
-  const r = await api.export_orders();
+  const r = await api.export_orders(reportSid);
   if (!r.ok) { toast(r.error); return; }
   toast(`Đã xuất ${r.count} đơn`);
   log(`Đã xuất đơn hàng: ${r.path}`, "success");

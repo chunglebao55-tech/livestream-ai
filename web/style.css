@@ -928,3 +928,22 @@ input[type=checkbox].sw:checked::after { left: 18px; background: #fff; }
 .av-vcam-reg { margin-top: 8px; gap: 8px; align-items: center; flex-wrap: wrap; }
 .av-vcam-reg .hint { margin: 0; }
 .warn-t { color: var(--warn); }
+
+/* ---------- biểu đồ & lịch sử live ---------- */
+.ch { width: 100%; height: auto; display: block; }
+.ch-grid { stroke: var(--border); stroke-width: 1; }
+.ch-ax { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.ch-mark { fill: var(--ok); stroke: var(--panel); stroke-width: 2; }
+.ch-hit { fill: transparent; }
+.ch-hit:hover { fill: color-mix(in srgb, var(--text) 7%, transparent); }
+.ch-legend { font-weight: 400; font-size: 12px; margin-left: 10px; }
+.ch-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); vertical-align: 1px; }
+.hs-table-wrap { overflow-x: auto; }
+.hs-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.hs-table th { text-align: left; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.hs-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.hs-table tbody tr:hover { background: var(--panel2); }
+.hs-table .n { text-align: right; font-variant-numeric: tabular-nums; }
+.hs-acts { white-space: nowrap; text-align: right; }
+.hs-acts .btn + .btn { margin-left: 4px; }
+.hs-now { font-size: 11px; color: var(--ok); border: 1px solid var(--ok); border-radius: 999px; padding: 0 6px; margin-left: 4px; }

@@ -12,7 +12,7 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Callable
 
-from . import history
+from . import history, sessions
 from .ai import AIResponder, describe_error
 from .audio import AudioOut, decode, envelope, sfx_path
 from .avatar_real import AvatarReal, audio_dir, speech_key
@@ -615,9 +615,33 @@ class Engine:
     @staticmethod
     def _new_session() -> dict:
         return {"started": time.time(), "commenters": {}, "orders": [], "gifts": [], "returning": [],
-                "peak_viewers": 0}
+                "peak_viewers": 0, "timeline": {}, "saved_min": -1}
+
+    # cột trong từng phút của timeline: bình luận, AI đáp, chốt đơn, người xem (cao nhất), quà
+    _TL = {"c": 0, "r": 1, "o": 2, "v": 3, "g": 4}
+
+    def _tl(self, field: str, n: int = 1) -> None:
+        ses = self.session
+        minute = int((time.time() - ses["started"]) // 60)
+        b = ses["timeline"].setdefault(minute, [0, 0, 0, 0, 0])
+        i = self._TL[field]
+        b[i] = max(b[i], n) if field == "v" else b[i] + n
+        if minute != ses["saved_min"]:  # tự lưu mỗi phút một lần: app tắt đột ngột cũng không mất buổi live
+            ses["saved_min"] = minute
+            self.save_session()
+
+    def save_session(self) -> None:
+        """Lưu buổi hiện tại vào Lịch sử live (bỏ qua buổi trống)."""
+        st = self.stats
+        if not (st["comments"] or st["orders"] or self.session["peak_viewers"]):
+            return
+        try:
+            sessions.save(self.session_report())
+        except Exception as exc:  # noqa: BLE001 - lưu lịch sử không được làm hỏng buổi live
+            self.log(f"Không lưu được lịch sử buổi live: {exc}", "warn")
 
     def new_session(self) -> None:
+        self.save_session()
         self.session = self._new_session()
         self.stats.update({k: 0 for k in self.stats})
         self._greeted.clear()
@@ -636,7 +660,14 @@ class Engine:
         for o in ses["orders"]:
             if o["product"]:
                 products[o["product"]] = products.get(o["product"], 0) + 1
+        tl = dict(list(ses["timeline"].items()))
+        last = max(tl, default=-1)
+        timeline = [dict(zip(("m", *self._TL), [m, *tl.get(m, [0, 0, 0, 0, 0])])) for m in range(last + 1)]
         return {
+            "id": str(int(ses["started"])),
+            "ts": int(ses["started"]),
+            "platform": self.settings.get("live_platform") or "tiktok",
+            "timeline": timeline,
             "started": time.strftime("%H:%M %d/%m/%Y", time.localtime(ses["started"])),
             "duration_min": mins,
             "stats": dict(self.stats),
@@ -694,6 +725,7 @@ class Engine:
             self.emit("source", {"platform": src, "state": "disconnected"})
             if kind == "live_end":
                 self.log(f"{label}: buổi live đã kết thúc.", "warn")
+                self.save_session()
         elif kind == "error":
             if src == "tiktok":
                 self.emit("status", {"state": "disconnected"})
@@ -703,6 +735,7 @@ class Engine:
             if data.get("count") is not None:
                 self.stats["viewers"] = data["count"]
                 self.session["peak_viewers"] = max(self.session["peak_viewers"], data["count"] or 0)
+                self._tl("v", data["count"] or 0)
                 self.emit("stats", self.stats)
         elif kind == "like":
             self.stats["likes"] = data.get("total") or self.stats["likes"] + (data.get("count") or 1)
@@ -711,6 +744,7 @@ class Engine:
             await self._handle_comment(s, data["name"], data["text"], data.get("platform", "tiktok"))
         elif kind == "gift":
             self.stats["gifts"] += 1
+            self._tl("g")
             self.emit("stats", self.stats)
             label = f"{data['gift']} x{data['count']}" if data.get("count", 1) > 1 else data["gift"]
             self.emit("event", {"type": "gift", "name": data["name"], "text": label})
@@ -744,6 +778,7 @@ class Engine:
         if ignore and _fold(name or "") in ignore:
             return
         self.stats["comments"] += 1
+        self._tl("c")
         self.emit("stats", self.stats)
         regular = name in self._known_names
         self.emit("comment", {"name": name, "text": text, "platform": platform, "regular": regular,
@@ -768,6 +803,7 @@ class Engine:
         history.log_comment(platform, name, text, is_question)
         if is_order:
             self.stats["orders"] += 1
+            self._tl("o")
             self.emit("stats", self.stats)
             self.emit("event", {"type": "order", "name": name, "text": f"chốt đơn: {text}"})
             self.session["orders"].append({"name": name, "text": text, "platform": platform,
@@ -891,6 +927,7 @@ class Engine:
             self.reply_cache.add(job.text, tpl, (self._qa_product(job.text) or {}).get("name", ""))
         if job.kind != "script":
             self.stats["replies"] += 1
+            self._tl("r")
             self.emit("stats", self.stats)
         self.emit("reply", {"kind": job.kind, "name": job.name, "question": job.text, "text": reply,
                             "time": time.strftime("%H:%M:%S")})

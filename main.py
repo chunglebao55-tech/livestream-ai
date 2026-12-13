@@ -643,9 +643,32 @@ class Api:
     def new_session(self):
         self._engine.new_session()
 
-    def review_session(self):
+    # ---------- lịch sử buổi live ----------
+    def sessions_list(self):
+        from app import sessions
+        self._engine.save_session()  # buổi đang chạy cũng hiện trong danh sách, số mới nhất
+        return {"items": sessions.summaries(), "current": self._engine.session_report()["id"]}
+
+    def session_get(self, sid: str):
+        from app import sessions
+        r = sessions.load(sid)
+        return {"ok": True, "report": r} if r else {"ok": False, "error": "Không tìm thấy buổi live này."}
+
+    def session_delete(self, sid: str):
+        from app import sessions
+        if str(sid) == self._engine.session_report()["id"]:
+            return {"ok": False, "error": "Đây là buổi đang chạy, không xóa được."}
+        return {"ok": sessions.delete(sid)}
+
+    def review_session(self, sid: str = ""):
+        from app import sessions
+        old = sessions.load(sid) if sid else None
         try:
-            return {"ok": True, "text": self._engine.review_session(self._engine.session_report())}
+            text = self._engine.review_session(old or self._engine.session_report())
+            if old is not None:  # buổi cũ: lưu luôn nhận xét để lần sau mở lại không phải gọi AI nữa
+                old["review"] = text
+                sessions.save(old)
+            return {"ok": True, "text": text}
         except Exception as exc:  # noqa: BLE001
             return {"ok": False, "error": describe_error(exc)}
 
@@ -662,10 +685,12 @@ class Api:
         if p.exists() and sys.platform == "win32":
             os.startfile(p)  # noqa: S606
 
-    def export_orders(self):
-        orders = self._engine.session["orders"]
+    def export_orders(self, sid: str = ""):
+        from app import sessions
+        old = sessions.load(sid) if sid else None
+        orders = old["orders"] if old else self._engine.session["orders"]
         if not orders:
-            return {"ok": False, "error": "Chưa có đơn chốt nào trong phiên này."}
+            return {"ok": False, "error": "Chưa có đơn chốt nào trong buổi này."}
         import csv
         folder = Path.home() / "Documents" / "LiveMate - Bao cao"
         folder.mkdir(parents=True, exist_ok=True)
@@ -1121,6 +1146,7 @@ def main() -> None:
             pass
 
     window.events.closing += remember_geometry
+    window.events.closing += lambda: engine.save_session()
     window.events.closing += lambda: engine.avatar_real.stop()
     window.events.closing += lambda: engine.voice_local.stop()
     # Linux: Qt WebEngine được đóng gói sẵn, máy người dùng không cần cài WebKitGTK.
