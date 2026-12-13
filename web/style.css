@@ -947,3 +947,9 @@ input[type=checkbox].sw:checked::after { left: 18px; background: #fff; }
 .hs-acts { white-space: nowrap; text-align: right; }
 .hs-acts .btn + .btn { margin-left: 4px; }
 .hs-now { font-size: 11px; color: var(--ok); border: 1px solid var(--ok); border-radius: 999px; padding: 0 6px; margin-left: 4px; }
+
+/* ---------- tồn kho ---------- */
+.stock-b { margin-left: 6px; vertical-align: 1px; }
+.pin-name .stock-b { font-weight: 500; }
+.row.product.sold-out .ps-name { text-decoration: line-through; opacity: .7; }
+.stock-hint .su-num { width: 56px; }

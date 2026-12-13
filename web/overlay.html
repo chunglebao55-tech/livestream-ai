@@ -49,6 +49,12 @@
     letter-spacing: 1px; animation: pulse 1.6s infinite; display: inline-block; white-space: nowrap; margin-bottom: 6px; transform-origin: left center; }
   .card .name { font-weight: 800; font-size: calc(26px * var(--s)); line-height: 1.15; text-shadow: 0 2px 8px #000; }
   .card .price { font-weight: 800; font-size: calc(30px * var(--s)); line-height: 1; color: var(--accent2); text-shadow: 0 0 14px #fbbf2499; margin-top: 4px; }
+  .card .stock { display: none; margin-top: calc(6px * var(--s)); font-weight: 800; font-size: calc(15px * var(--s)); line-height: 1;
+    padding: calc(5px * var(--s)) calc(10px * var(--s)); border-radius: calc(8px * var(--s)); width: fit-content; background: #ff5470; color: #fff; }
+  .card .stock.on { display: block; }
+  .card .stock.low { animation: stockPulse 1.2s ease-in-out infinite; }
+  .card .stock.out { background: #555; }
+  @keyframes stockPulse { 50% { transform: scale(1.06); } }
   .card .pimg { width: calc(84px * var(--s)); height: calc(84px * var(--s)); object-fit: cover; border-radius: calc(12px * var(--s)); display: none; background: #fff; }
   .card .pimg.on { display: block; }
   @keyframes pulse { 50% { filter: brightness(1.5); transform: scale(1.06); } }
@@ -90,7 +96,7 @@
 </head>
 <body data-w="all">
   <div class="w" id="alerts"><div class="alerts" id="alertList"></div></div>
-  <div class="w" id="product"><div class="card" id="card"><img class="pimg" id="pImg" alt=""><div><div class="tag">ĐANG BÁN</div><div class="name" id="pName"></div><div class="price" id="pPrice"></div></div></div></div>
+  <div class="w" id="product"><div class="card" id="card"><img class="pimg" id="pImg" alt=""><div><div class="tag">ĐANG BÁN</div><div class="name" id="pName"></div><div class="price" id="pPrice"></div><div class="stock" id="pStock"></div></div></div></div>
   <div class="w" id="avatar"><div class="av" id="av">
     <svg viewBox="0 0 200 200" id="avSvg" aria-hidden="true">
       <defs>
@@ -124,10 +130,21 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let subTimer;
 
+let shownPin = "";
+function stockLine(d) {
+  const el = $("#pStock"), n = d.stock, low = d.stock_low ?? 3;
+  const show = n != null && n <= low;
+  el.className = "stock" + (show ? " on" : "") + (n === 0 ? " out" : show ? " low" : "");
+  el.textContent = !show ? "" : n === 0 ? "ĐÃ HẾT HÀNG" : `🔥 CHỈ CÒN ${n} CÁI`;
+}
 function pinned(d) {
-  if (!d.name) { $("#card").classList.remove("show"); return; }
+  if (!d.name) { $("#card").classList.remove("show"); shownPin = ""; return; }
+  if (d.name === shownPin && $("#card").classList.contains("show")) {  // cùng sản phẩm (vd vừa trừ kho): cập nhật tại chỗ, không nháy
+    $("#pPrice").textContent = d.price || ""; stockLine(d); return;
+  }
+  shownPin = d.name;
   $("#card").classList.remove("show");
-  setTimeout(() => { $("#pName").textContent = d.name; $("#pPrice").textContent = d.price || ""; const im = $("#pImg"); if (d.image) { im.src = d.image; im.classList.add("on"); } else { im.removeAttribute("src"); im.classList.remove("on"); } $("#card").classList.add("show"); }, d.replay ? 0 : 350);
+  setTimeout(() => { $("#pName").textContent = d.name; $("#pPrice").textContent = d.price || ""; stockLine(d); const im = $("#pImg"); if (d.image) { im.src = d.image; im.classList.add("on"); } else { im.removeAttribute("src"); im.classList.remove("on"); } $("#card").classList.add("show"); }, d.replay ? 0 : 350);
 }
 function reply(d) {
   if (d.kind === "script" && qs.get("script") === "0") return;

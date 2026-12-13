@@ -464,6 +464,9 @@
               <button class="btn sm danger" id="prDelSel" type="button">🗑 Xóa</button>
             </span></div>
           <p class="hint">Số # vừa là thứ tự lên ghim vừa là mã khách gõ («mã 2»). Kéo lên xuống bằng ▲ ▼; nút Sửa để thêm kịch bản, ưu đãi, câu hỏi thường gặp, video.</p>
+          <p class="hint stock-hint">📦 <b>Tồn kho:</b> ghi số lượng ở ô «Còn (cái)» khi Sửa sản phẩm. Mỗi lần khách chốt đơn lúc món đó đang ghim, app tự trừ («chốt 2 cái» trừ 2).
+            Hết hàng thì AI báo khách hết, không mời mua, và tự chuyển ghim sang món còn hàng. Để trống = không theo dõi.
+            Báo «chỉ còn» khi còn ≤ <input type="number" class="su-num" data-key="stock_low" min="0" max="99" step="1"> cái. Trong kịch bản dùng <code>{stock}</code> để đọc số còn lại.</p>
           <div class="card hidden" id="fromLinkCard">
             <div class="form-grid">
               <label class="full">Link sản phẩm (Shopee, TikTok Shop, Lazada, web shop...)<input id="plUrl" placeholder="https://..."></label>

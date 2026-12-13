@@ -90,6 +90,16 @@ def build_system_prompt(s: dict) -> str:
             line = f"- {p['name']}"
             if p.get("price"):
                 line += f" | Giá: {p['price']}"
+            stock = p.get("stock")
+            if stock not in (None, ""):
+                try:
+                    stock = max(0, int(float(stock)))
+                except (TypeError, ValueError):
+                    stock = None
+                if stock == 0:
+                    line += " | ĐÃ HẾT HÀNG: báo khách hết hàng, xin lỗi, không mời mua, có thể gợi ý món khác còn hàng"
+                elif stock is not None:
+                    line += f" | Còn hàng ({stock} sản phẩm)"
             if p.get("desc"):
                 line += f" | {p['desc']}"
             offers = [x.strip() for x in (p.get("offers") or "").splitlines() if x.strip()]

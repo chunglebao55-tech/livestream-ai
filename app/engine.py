@@ -52,6 +52,30 @@ class Job:
     who: str = ""  # Live đôi: "B" = người phụ live (giọng 2, avatar không nhép)
 
 
+def stock_of(p: dict | None) -> int | None:
+    """Số hàng còn lại; None = sản phẩm không theo dõi tồn kho."""
+    v = (p or {}).get("stock")
+    if v is None or v == "":
+        return None
+    try:
+        return max(0, int(float(v)))
+    except (TypeError, ValueError):
+        return None
+
+
+def sold_out(p: dict | None) -> bool:
+    return stock_of(p) == 0
+
+
+_QTY = re.compile(r"(?:^|\D)(\d{1,2})\s*(?:cai|chiec|bo|doi|sp|hop|san pham|ao|quan|goi|chai|lo|tui|cuon|set)\b")
+
+
+def order_qty(folded: str) -> int:
+    """'chốt 2 cái' -> 2. Không ghi số lượng -> 1 (tối đa 20 cho an toàn)."""
+    m = _QTY.search(folded)
+    return min(20, max(1, int(m.group(1)))) if m else 1
+
+
 class Engine:
     def __init__(self, settings: Settings, emit: Callable[[str, dict], None]) -> None:
         self.settings = settings
@@ -806,9 +830,13 @@ class Engine:
             self._tl("o")
             self.emit("stats", self.stats)
             self.emit("event", {"type": "order", "name": name, "text": f"chốt đơn: {text}"})
+            pinned = self._pinned() or {}
+            qty = order_qty(folded)
             self.session["orders"].append({"name": name, "text": text, "platform": platform,
-                                           "product": (self._pinned() or {}).get("name", ""),
+                                           "product": pinned.get("name", ""), "qty": qty,
                                            "time": time.strftime("%H:%M")})
+            if pinned.get("name"):
+                self._take_stock(pinned["name"], qty)
             self.play_sfx(s["sfx_order"])
             if s["thank_orders"]:
                 await self._enqueue(Job("order", name, text, reply=s["order_template"].replace("{name}", name),
@@ -823,7 +851,10 @@ class Engine:
             await self._enqueue(Job("comment", name, text, reply=qa_answer))
             return
         prod_name = (self._qa_product(text) or {}).get("name", "")
-        hit = self.reply_cache.lookup(text, prod_name)
+        # hỏi còn/hết hàng khi shop có theo dõi kho: không dùng câu cũ đã lưu (số tồn có thể đã đổi)
+        asks_stock = re.search(r"(^|\W)(con|het)($|\W)", folded) and any(
+            stock_of(p) is not None for p in self._products())
+        hit = None if asks_stock else self.reply_cache.lookup(text, prod_name)
         if hit:  # AI đã trả lời câu giống hệt trước đó: đọc lại, không gọi AI
             await self._enqueue(Job("comment", name, text, reply=hit["a"].replace("{ten}", name)))
             return
@@ -1253,6 +1284,42 @@ class Engine:
                        + "\n".join(f"- Hỏi: {r['q']} | Đáp: {r['a']}" for r in refs))
         return "\n".join(out)
 
+    def _take_stock(self, name: str, qty: int) -> None:
+        """Trừ kho sản phẩm vừa được chốt; hết hàng thì báo và (nếu đang tự chuyển ghim) chuyển sang món còn hàng."""
+        products = self.settings.get("products") or []
+        for p in products:
+            if (p.get("name") or "").strip() == name.strip():
+                left = stock_of(p)
+                if left is None:
+                    return
+                new = max(0, left - qty)
+                p["stock"] = new
+                break
+        else:
+            return
+        self.settings.update({"products": products})
+        self.emit("stock", {"name": name, "stock": new})
+        low = int(self.settings.get("stock_low") or 3)
+        if new == 0:
+            self.log(f"📦 {name}: ĐÃ HẾT HÀNG. AI sẽ báo khách hết hàng và không mời mua món này nữa.", "warn")
+            p = self._pinned()
+            if self.auto_on and p and p.get("name") == name:
+                nxt = self._next_in_stock()
+                if nxt is not None:
+                    self.move_pin(0, nxt)
+        elif new <= low < new + qty:
+            self.log(f"📦 {name}: chỉ còn {new} sản phẩm.", "warn")
+        self._emit_pin()
+
+    def _next_in_stock(self) -> int | None:
+        """Vị trí sản phẩm còn hàng kế tiếp sau món đang ghim (None = không còn món nào khác)."""
+        products = self._products()
+        for k in range(1, len(products)):
+            i = (self.pin_index + k) % len(products)
+            if not sold_out(products[i]):
+                return i
+        return None
+
     def _products(self) -> list[dict]:
         return [p for p in self.settings.get("products") or [] if (p.get("name") or "").strip()]
 
@@ -1267,7 +1334,10 @@ class Engine:
         p = self._pinned() if self.auto_on else None
         if not p:
             return None
-        return p["name"] + (f" (giá {p['price']})" if p.get("price") else "")
+        left = stock_of(p)
+        note = " (ĐÃ HẾT HÀNG)" if left == 0 else (f" (chỉ còn {left})" if left is not None
+                                                   and left <= int(self.settings.get("stock_low") or 3) else "")
+        return p["name"] + (f" (giá {p['price']})" if p.get("price") else "") + note
 
     def _pin_seconds(self, p: dict) -> int:
         minutes = p.get("pin_minutes") or self.settings.get("default_pin_minutes") or 5
@@ -1287,19 +1357,26 @@ class Engine:
             "index": self.pin_index, "total": len(self._products()), "name": p["name"],
             "price": p.get("price", ""), "image": image_url(p.get("image", "")), "remaining": max(0, int(remaining)),
             "rotation": bool(self.settings.get("rotation_enabled")),
+            "stock": stock_of(p), "stock_low": int(self.settings.get("stock_low") or 3),
         })
 
     @staticmethod
     def _fill(line: str, p: dict | None) -> str:
         p = p or {}
         return (line.replace("{name}", p.get("name", "")).replace("{product}", p.get("name", ""))
-                .replace("{price}", p.get("price", "")))
+                .replace("{price}", p.get("price", "")).replace("{stock}", str(stock_of(p) if stock_of(p) is not None else "")))
 
     def _next_script_line(self, s: dict) -> str | None:
         p = self._pinned()
         general = [ln.strip() for ln in s.get("general_lines") or [] if ln.strip()]
         every = int(s.get("general_every") or 0)
         self._line_counter += 1
+        if sold_out(p):  # hết hàng: không đọc kịch bản mời mua món này nữa
+            if not general:
+                return None
+            line = general[self._general_idx % len(general)]
+            self._general_idx += 1
+            return self._fill(line, None)
         use_general = general and (p is None or (every > 0 and self._line_counter % (every + 1) == 0))
         if use_general:
             line = general[self._general_idx % len(general)]
@@ -1329,7 +1406,8 @@ class Engine:
             p = self._pinned()
             if p and s["rotation_enabled"] and len(self._products()) > 1:
                 if time.monotonic() - self._pin_started >= self._pin_seconds(p):
-                    self.pin_index = (self.pin_index + 1) % len(self._products())
+                    nxt = self._next_in_stock()
+                    self.pin_index = nxt if nxt is not None else (self.pin_index + 1) % len(self._products())
                     self._pin_started = time.monotonic()
                     new = self._pinned()
                     self._product_line_idx.pop(new["name"], None)

@@ -279,6 +279,7 @@ window.onBackend = ({ type, data }) => {
     case "auto": setAuto(data.on); rdSoon(); break;
     case "pipe": renderPipe(data); break;
     case "pinned": setPinned(data); break;
+    case "stock": onStock(data); break;
     case "alert": onAlert(data); break;
     case "update_progress": onUpdateProgress(data); break;
     case "update_error":
@@ -352,11 +353,18 @@ function setPinned(d) {
     markPinnedRow(-1);
     return;
   }
-  $("#pinName").innerHTML = esc(d.name) + (d.price ? `<span class="price">${esc(d.price)}</span>` : "");
+  $("#pinName").innerHTML = esc(d.name) + (d.price ? `<span class="price">${esc(d.price)}</span>` : "") + stockBadge(d.stock, d.stock_low ?? 3);
   $("#pinPos").textContent = `(${d.index + 1}/${d.total})`;
   pinDeadline = Date.now() + d.remaining * 1000;
   markPinnedRow(d.index);
   renderPinTimer();
+}
+// Kho vừa bị trừ do khách chốt đơn: cập nhật ô trong form (để bấm Lưu không ghi đè số cũ)
+function onStock(d) {
+  (settings.products || []).forEach((p) => { if (p.name === d.name) p.stock = d.stock; });
+  const row = [...$$("#productList .row.product")].find((r) => r.querySelector(".p-name").value.trim() === d.name);
+  if (row) { row.querySelector(".p-stock").value = d.stock; prSum(row); }
+  if (d.stock === 0) toast(`📦 ${d.name} đã hết hàng`);
 }
 function markPinnedRow(i) {
   [...$$("#productList .row")].forEach((r, idx) => r.classList.toggle("pinned", idx === i));
@@ -551,6 +559,17 @@ document.addEventListener("click", (e) => {
 function emptyRow(list, text) {
   if (!list.children.length) list.innerHTML = `<div class="empty">${text}</div>`;
 }
+function stockVal(v) {
+  v = String(v ?? "").trim();
+  if (v === "") return null;
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) ? Math.max(0, n) : null;
+}
+function stockBadge(stock, low) {
+  if (stock == null) return "";
+  if (stock === 0) return `<span class="tagx no stock-b">hết hàng</span>`;
+  return `<span class="tagx ${stock <= low ? "warn" : "ok"} stock-b">còn ${fmt(stock)}</span>`;
+}
 function readProductRow(r) {
   const minutes = parseFloat(r.querySelector(".p-min").value);
   return {
@@ -558,6 +577,7 @@ function readProductRow(r) {
     product_id: r.querySelector(".p-pid").value.trim(),
     price: r.querySelector(".p-price").value.trim(),
     pin_minutes: Number.isFinite(minutes) && minutes > 0 ? minutes : null,
+    stock: stockVal(r.querySelector(".p-stock").value),
     desc: r.querySelector(".p-desc").value.trim(),
     script: r.querySelector(".p-script").value.trim(),
     image: r.querySelector(".p-img").value.trim(),
@@ -576,7 +596,9 @@ function prSum(row) {
   const plat = row.querySelector(".p-plat").value.trim();
   row.querySelector(".ps-name").textContent = name || "(chưa có tên)";
   row.querySelector(".ps-sub").textContent = [pid ? "ID " + pid : "", plat && plat !== name ? "trên sàn: " + plat : ""].filter(Boolean).join(" · ");
-  row.querySelector(".ps-price").textContent = row.querySelector(".p-price").value.trim() || "—";
+  row.querySelector(".ps-price").innerHTML = esc(row.querySelector(".p-price").value.trim() || "—")
+    + stockBadge(stockVal(row.querySelector(".p-stock").value), Number(settings.stock_low ?? 3));
+  row.classList.toggle("sold-out", stockVal(row.querySelector(".p-stock").value) === 0);
   const has = !!row.querySelector(".p-desc").value.trim();
   const inf = row.querySelector(".ps-info");
   inf.textContent = has ? "đã có" : "chưa có";
@@ -628,6 +650,7 @@ function addProductRow(p = {}) {
     <label class="mini">Tên sản phẩm<input class="p-name" value="${esc(p.name)}"></label>
     <label class="mini">Giá<input class="p-price" value="${esc(p.price)}"></label>
     <label class="mini">Ghim (phút)<input class="p-min" type="number" min="0.5" step="0.5" placeholder="mặc định" value="${esc(p.pin_minutes ?? "")}"></label>
+    <label class="mini">📦 Còn (cái)<input class="p-stock" type="number" min="0" step="1" placeholder="không theo dõi" value="${esc(p.stock ?? "")}"></label>
     <div class="mini">&nbsp;<span style="display:flex;gap:6px"><button class="btn sm p-ai" type="button">✨ AI viết kịch bản</button></span></div>
     <textarea class="p-desc" rows="2" placeholder="Mô tả / thông tin: chất liệu, size, màu, ưu điểm...">${esc(p.desc)}</textarea>
     <div class="p-extra"><input class="p-img" placeholder="Ảnh: link ảnh, hoặc bấm Chọn ảnh" value="${esc(p.image)}"><button class="btn sm p-pick" type="button">🖼 Chọn ảnh</button>
