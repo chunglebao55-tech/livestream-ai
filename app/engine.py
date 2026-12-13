@@ -683,7 +683,7 @@ class Engine:
         products: dict[str, int] = {}
         for o in ses["orders"]:
             if o["product"]:
-                products[o["product"]] = products.get(o["product"], 0) + 1
+                products[o["product"]] = products.get(o["product"], 0) + (o.get("qty") or 1)
         tl = dict(list(ses["timeline"].items()))
         last = max(tl, default=-1)
         timeline = [dict(zip(("m", *self._TL), [m, *tl.get(m, [0, 0, 0, 0, 0])])) for m in range(last + 1)]
@@ -830,13 +830,17 @@ class Engine:
             self._tl("o")
             self.emit("stats", self.stats)
             self.emit("event", {"type": "order", "name": name, "text": f"chốt đơn: {text}"})
-            pinned = self._pinned() or {}
-            qty = order_qty(folded)
-            self.session["orders"].append({"name": name, "text": text, "platform": platform,
-                                           "product": pinned.get("name", ""), "qty": qty,
-                                           "time": time.strftime("%H:%M")})
-            if pinned.get("name"):
-                self._take_stock(pinned["name"], qty)
+            from .qa import order_items
+            items = order_items(text, self._products())  # khách chốt theo mã: đúng món, đúng số lượng
+            if not items:  # không nhắc mã: hiểu là món đang ghim
+                pinned = self._pinned()
+                items = [(pinned, order_qty(folded))] if pinned else [({}, order_qty(folded))]
+            for prod, qty in items:
+                self.session["orders"].append({"name": name, "text": text, "platform": platform,
+                                               "product": prod.get("name", ""), "qty": qty,
+                                               "time": time.strftime("%H:%M")})
+                if prod.get("name"):
+                    self._take_stock(prod["name"], qty, name)
             self.play_sfx(s["sfx_order"])
             if s["thank_orders"]:
                 await self._enqueue(Job("order", name, text, reply=s["order_template"].replace("{name}", name),
@@ -1284,7 +1288,7 @@ class Engine:
                        + "\n".join(f"- Hỏi: {r['q']} | Đáp: {r['a']}" for r in refs))
         return "\n".join(out)
 
-    def _take_stock(self, name: str, qty: int) -> None:
+    def _take_stock(self, name: str, qty: int, who: str = "") -> None:
         """Trừ kho sản phẩm vừa được chốt; hết hàng thì báo và (nếu đang tự chuyển ghim) chuyển sang món còn hàng."""
         products = self.settings.get("products") or []
         for p in products:
@@ -1292,6 +1296,8 @@ class Engine:
                 left = stock_of(p)
                 if left is None:
                     return
+                if qty > left:
+                    self.log(f"⚠ {who or 'Khách'} chốt {qty} {name} nhưng kho chỉ còn {left}. Nhớ báo khách!", "warn")
                 new = max(0, left - qty)
                 p["stock"] = new
                 break

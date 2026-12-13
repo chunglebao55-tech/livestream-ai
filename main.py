@@ -697,9 +697,9 @@ class Api:
         path = folder / f"don-hang-{time.strftime('%Y-%m-%d_%H%M')}.csv"
         with open(path, "w", newline="", encoding="utf-8-sig") as f:  # utf-8-sig: Excel đọc đúng tiếng Việt
             w = csv.writer(f)
-            w.writerow(["Giờ", "Tên khách", "Nền tảng", "Sản phẩm đang ghim", "Bình luận"])
+            w.writerow(["Giờ", "Tên khách", "Nền tảng", "Sản phẩm", "Số lượng", "Bình luận"])
             for o in orders:
-                w.writerow([o["time"], o["name"], o["platform"], o["product"], o["text"]])
+                w.writerow([o["time"], o["name"], o["platform"], o["product"], o.get("qty") or 1, o["text"]])
         return {"ok": True, "path": str(path), "count": len(orders)}
 
     def pick_image(self):

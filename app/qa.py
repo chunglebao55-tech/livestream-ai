@@ -78,6 +78,49 @@ def product_by_code(comment: str, products: list[dict]) -> dict | None:
     return None
 
 
+_UNITS = r"(?:cai|chiec|bo|doi|sp|hop|san pham|ao|quan|goi|chai|lo|tui|cuon|set)"
+_QTY_AFTER = re.compile(rf"^\W*(?:(?:sl|so luong)\s*:?\s*)?(?:x\s*(\d{{1,2}})(?![0-9])|(\d{{1,2}})\s*{_UNITS}(?![a-z]))")
+_QTY_ANY = re.compile(rf"(?:^|\D)(\d{{1,2}})\s*{_UNITS}(?![a-z])")
+
+
+def order_items(comment: str, products: list[dict]) -> list[tuple[dict, int]]:
+    """Các món khách chốt theo mã trong một bình luận, kèm số lượng.
+    'chốt mã 1 2 cái, sp3 x2' -> [(sp1, 2), (sp3, 2)]. Không nhắc mã nào -> []."""
+    f = " " + fold(comment) + " "
+    hits = []  # (start, end, product)
+    for i, p in enumerate(products):
+        for c in product_codes(p, i):
+            fc = fold(c).strip()
+            if not fc:
+                continue
+            for m in re.finditer(rf"(?<![a-z0-9]){re.escape(fc)}(?![a-z0-9])", f):
+                hits.append((m.start(), m.end(), p))
+    hits.sort(key=lambda h: (h[0], -(h[1] - h[0])))
+    picked, last_end = [], -1
+    for h in hits:  # bỏ các mã chồng lên nhau (vd 'sp 1' và 'sp1' cùng một chỗ)
+        if h[0] >= last_end:
+            picked.append(h)
+            last_end = h[1]
+    out: dict[int, list] = {}
+    for k, (s, e, p) in enumerate(picked):
+        seg = f[e:picked[k + 1][0] if k + 1 < len(picked) else len(f)]
+        m = _QTY_AFTER.search(seg)
+        if m:
+            qty = int(m.group(1) or m.group(2))
+        elif len(picked) == 1:  # một món: số lượng có thể ghi trước mã ('lấy 2 cái mã 1')
+            m2 = _QTY_ANY.search(f[:s]) or _QTY_ANY.search(seg)
+            qty = int(m2.group(1)) if m2 else 1
+        else:
+            qty = 1
+        qty = min(20, max(1, qty))
+        key = id(p)
+        if key in out:
+            out[key][1] = max(out[key][1], qty)  # gõ lặp mã thường là nhắc lại, không phải mua thêm
+        else:
+            out[key] = [p, qty]
+    return [(p, min(20, q)) for p, q in out.values()]
+
+
 def parse_qa_text(text: str) -> list[dict]:
     """Mỗi dòng 'câu hỏi | câu trả lời' (hoặc Tab, hoặc 'Hỏi: … / Đáp: …' trên 2 dòng)."""
     out, pending = [], None

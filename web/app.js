@@ -941,8 +941,8 @@ function reportHtml(r, review) {
     </div>
     ${timelineHtml(r)}
     <div class="rp-cols">
-      <div class="rp-sec"><h3>🛒 Chốt đơn (${r.orders.length})</h3>${list(r.orders, (o) => `<li>${esc(o.time)} · <b>${esc(o.name)}</b>${o.product ? " · " + esc(o.product) : ""}</li>`, "Chưa có đơn.")}</div>
-      <div class="rp-sec"><h3>🔥 Sản phẩm được chốt nhiều</h3>${list(r.orders_by_product, ([n, c]) => `<li>${esc(n)}: <b>${c}</b> đơn</li>`, "Chưa có dữ liệu (cần bật Live tự động để biết sản phẩm đang ghim).")}</div>
+      <div class="rp-sec"><h3>🛒 Chốt đơn (${r.orders.length})</h3>${list(r.orders, (o) => `<li>${esc(o.time)} · <b>${esc(o.name)}</b>${o.product ? " · " + esc(o.product) : ""}${(o.qty || 1) > 1 ? ` <b>x${o.qty}</b>` : ""}</li>`, "Chưa có đơn.")}</div>
+      <div class="rp-sec"><h3>🔥 Sản phẩm được chốt nhiều</h3>${list(r.orders_by_product, ([n, c]) => `<li>${esc(n)}: <b>${c}</b> sản phẩm</li>`, "Chưa có dữ liệu (khách chưa gõ mã, và chưa bật Live tự động để biết món đang ghim).")}</div>
       <div class="rp-sec"><h3>💬 Khách tương tác nhiều nhất</h3>${list(r.top_commenters, ([n, c]) => `<li>${esc(n)}: ${c} bình luận</li>`, "Chưa có.")}</div>
       <div class="rp-sec"><h3>🎁 Khách tặng quà</h3>${list(r.top_gifters, ([n, d]) => `<li>${esc(n)}: ${d} kim cương</li>`, "Chưa có.")}</div>
       <div class="rp-sec"><h3>⭐ Khách quen quay lại (${r.returning.length})</h3><p>${r.returning.map(esc).join(", ") || '<span class="hint">Chưa có.</span>'}</p></div>
