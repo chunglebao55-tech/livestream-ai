@@ -553,7 +553,11 @@ class Renderer:
         # Nạp UNet trên CPU rồi mới đưa lên card ở fp16: script gốc nạp thẳng bản fp32 lên card (đỉnh ~6.4GB) -> tràn VRAM 6GB
         cfg = json.loads(Path("models/musetalkV15/musetalk.json").read_text())
         unet = UNet2DConditionModel(**cfg)
-        sd = torch.load(str(unet_path or "models/musetalkV15/unet.pth"), map_location="cpu")
+        from .unet_delta import is_delta, load_state
+        if unet_path and is_delta(unet_path):  # mô hình train riêng dạng gọn (gốc + phần chênh)
+            sd = load_state(unet_path, "models/musetalkV15/unet.pth")
+        else:
+            sd = torch.load(str(unet_path or "models/musetalkV15/unet.pth"), map_location="cpu")
         unet.load_state_dict(sd)
         del sd
         self.unet = unet.to(self.dtype).to(self.device).eval()

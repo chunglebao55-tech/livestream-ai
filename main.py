@@ -412,6 +412,17 @@ class Api:
     def avatar_train_pack(self, videos: list, name: str = ""):
         return self._engine.avatar_tools.train_pack(list(videos or []), name)
 
+    def avatar_import(self, path: str = ""):
+        """Nhập avatar độc quyền (.lmavatar) — người bán train riêng + ký."""
+        if not path:
+            w = self._window_ref.get("w")
+            files = w.create_file_dialog(webview.FileDialog.OPEN, file_types=("Avatar độc quyền (*.lmavatar)",)) \
+                if w else None
+            if not files:
+                return {"ok": False, "cancel": True}
+            path = str(files[0])
+        return self._engine.avatar_tools.import_pack(path)
+
     def avatar_train_local(self, path: str = ""):
         return self._engine.avatar_tools.train_local(path or self._settings.get("avatar_real_video") or "")
 
@@ -477,6 +488,11 @@ class Api:
         upd = {"avatar_videos": vids, "avatar_meta": meta}
         if s.get("avatar_real_video") == path:
             upd["avatar_real_video"] = vids[0] if vids else ""
+            unet = self._unet_for({**s, "avatar_meta": meta}, upd["avatar_real_video"])
+            if (s.get("avatar_meta") or {}).get(path, {}).get("unet") == s.get("avatar_real_unet"):
+                unet = unet or ""
+            if unet is not None:
+                upd["avatar_real_unet"] = unet
         self._settings.update(upd)
         return {"ok": True, "settings": self._settings.all()}
 
@@ -488,11 +504,33 @@ class Api:
         vids = list(s.get("avatar_videos") or [])
         if path not in vids:
             vids.append(path)
-        self._settings.update({"avatar_real_video": path, "avatar_videos": vids})
+        upd = {"avatar_real_video": path, "avatar_videos": vids}
+        unet = self._unet_for(s, path)
+        restart = unet is not None and unet != (s.get("avatar_real_unet") or "")
+        if unet is not None:
+            upd["avatar_real_unet"] = unet
+        self._settings.update(upd)
         live = False
         if self._engine.avatar_real.running:
-            live = "error" not in self._engine.avatar_real.switch(path)
+            if restart:  # đổi mô hình (avatar độc quyền) -> phải nạp lại dịch vụ
+                self._engine.avatar_real.stop()
+                live = "error" not in self._engine.avatar_real.start()
+            else:
+                live = "error" not in self._engine.avatar_real.switch(path)
         return {"ok": True, "live": live, "settings": self._settings.all()}
+
+    @staticmethod
+    def _unet_for(s: dict, path: str):
+        """Mô hình đi kèm avatar: avatar độc quyền -> mô hình riêng của nó; avatar thường mà đang dùng mô hình của
+        avatar độc quyền khác -> về mô hình gốc; còn lại None = giữ nguyên lựa chọn tay của khách."""
+        meta = s.get("avatar_meta") or {}
+        own = (meta.get(path) or {}).get("unet")
+        if own:
+            return own
+        cur = s.get("avatar_real_unet") or ""
+        if cur and any((m or {}).get("unet") == cur for m in meta.values()):
+            return ""
+        return None
 
     def avatar_exports(self):
         from app import avatar_lib
@@ -542,7 +580,7 @@ class Api:
     def pick_file(self, kind: str):
         """Chọn video mẫu (kind=video), file mô hình đã train (kind=model) hoặc giọng mẫu (kind=voice)."""
         w = self._window_ref.get("w")
-        types = {"video": ("Video (*.mp4;*.mov;*.mkv;*.avi)",), "model": ("Mô hình (*.pth)",),
+        types = {"video": ("Video (*.mp4;*.mov;*.mkv;*.avi)",), "model": ("Mô hình (*.pth;*.safetensors)",),
                  "audio": ("Âm thanh (*.wav;*.mp3;*.m4a;*.flac;*.ogg)", "Tất cả (*.*)"),
                  "voice": ("Âm thanh hoặc video (*.mp3;*.wav;*.m4a;*.aac;*.ogg;*.flac;*.mp4;*.mov;*.mkv;*.webm)",
                            "Tất cả (*.*)")}.get(kind, ("Tất cả (*.*)",))

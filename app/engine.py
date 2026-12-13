@@ -1077,7 +1077,11 @@ class Engine:
     def _avatar_rotate(self, s: dict) -> None:
         """Xoay vòng video avatar (đổi trang phục/góc quay) theo thời gian hoặc theo sản phẩm đang ghim."""
         mode = s.get("avatar_rotate") or "off"
-        vids = [v for v in s.get("avatar_videos") or [] if v]
+        meta, cur = s.get("avatar_meta") or {}, s.get("avatar_real_unet") or ""
+        vip = {u for u in ((m or {}).get("unet") for m in meta.values()) if u}
+        # chỉ xoay giữa các video dùng CÙNG mô hình đang nạp (avatar độc quyền có mô hình riêng, đổi phải khởi động lại)
+        vids = [v for v in s.get("avatar_videos") or [] if v
+                and ((meta.get(v) or {}).get("unet") == cur if cur in vip else not (meta.get(v) or {}).get("unet"))]
         if mode == "off" or len(vids) < 2 or not self.avatar_real.running:
             return
         now = time.monotonic()

@@ -1139,6 +1139,16 @@ function atSelftestHtml(r) {
     + `<button class="btn sm ghost" data-open="${esc(r.folder)}" type="button">📂 Thư mục (có video câu thử)</button></div>`
     + `<p class="hint">Môi khép b/p/m chưa đạt thường do mô hình gốc chưa quen khuôn miệng người này → train riêng (mục bên dưới) sẽ cải thiện rõ nhất.</p>`;
 }
+function vipHtml(r) {
+  const b = r.before, a = r.after;
+  const mark = (c) => (!c || c.pass == null ? "—" : c.pass ? "✅" : "⚠");
+  const rows = b && a ? (b.lips || []).map((x, i) => `<li><span class="chk-main">${esc(x.label)}</span><span class="chk-tag">gốc ${mark(x)} → riêng ${mark((a.lips || [])[i])}</span></li>`).join("") : "";
+  return `<p>✅ Đã cài <b>${esc(r.name || "")}</b>${r.person ? ` (người dẫn: ${esc(r.person)})` : ""} và chuyển sang avatar này.`
+    + `${r.restart ? " Bấm ⏹ Dừng rồi ▶ Khởi động avatar để nạp mô hình mới." : " Bấm ▶ Khởi động avatar để dùng."}</p>`
+    + (b && a ? `<div class="chk-verdict"><span>🎯 Khẩu hình: mô hình gốc ${b.passed}/${b.measured} → train riêng ${a.passed}/${a.measured} tiêu chí đạt</span></div><ul class="chk-list">${rows}</ul>` : "")
+    + `<div class="inline">${r.compare ? `<button class="btn sm" data-open="${esc(r.compare)}" type="button">▶ Video so sánh (trái gốc · phải riêng)</button>` : ""}`
+    + `<button class="btn sm ghost" data-open="${esc(r.folder)}" type="button">📂 Thư mục avatar</button></div>`;
+}
 function atPackHtml(r) {
   return `<p class="hint">✅ Đã tạo gói train <b>${esc(r.name)}</b> (${r.videos} video, ${r.size_mb} MB). Mở file HUONG_DAN.txt trong gói để làm theo.</p>`
     + `<div class="inline"><button class="btn sm" data-open="${esc(r.folder)}" type="button">📂 Mở thư mục chứa gói</button></div>`;
@@ -1147,8 +1157,8 @@ async function atPoll() {
   let st;
   try { st = await api.avatar_tool_status(); } catch (e) { return; }
   if (!st || !st.kind) return;
-  const name = { check: "Kiểm tra video", selftest: "Tự chấm khẩu hình", pack: "Tạo gói train", train: "Train trên máy này", export: "Xuất video" }[st.kind] || "";
-  const out = st.kind === "pack" ? $("#tpList") : $("#atStatus");
+  const name = { check: "Kiểm tra video", selftest: "Tự chấm khẩu hình", pack: "Tạo gói train", train: "Train trên máy này", export: "Xuất video", import: "Nhập avatar độc quyền" }[st.kind] || "";
+  const out = st.kind === "pack" ? $("#tpList") : st.kind === "import" ? $("#vipOut") : $("#atStatus");
   if (st.running) {
     out.textContent = `⏳ ${name}: ${st.step || "đang chạy..."}`;
     clearTimeout(atTimer);
@@ -1162,6 +1172,14 @@ async function atPoll() {
   if (st.kind === "check") { $("#atStatus").textContent = `🔍 Video: ${Math.round(r.duration || 0)} giây · ${(r.size || []).join("x")} · ${Math.round(r.fps || 0)} fps`; $("#atResult").innerHTML = atCheckHtml(r); }
   if (st.kind === "selftest") { $("#atStatus").textContent = "🎯 Chấm xong câu thử."; $("#atResult").innerHTML = atSelftestHtml(r); }
   if (st.kind === "pack") { $("#tpList").innerHTML = atPackHtml(r); }
+  if (st.kind === "import") {
+    $("#vipOut").innerHTML = vipHtml(r);
+    const inp = $("[data-key=avatar_real_unet]");
+    if (inp && r.unet) inp.value = r.unet;
+    const v = $("[data-key=avatar_real_video]");
+    if (v && r.video) v.value = r.video;
+    if (typeof avLoad === "function") avLoad();
+  }
   if (st.kind === "export") {
     lsLoad();
     $("#atStatus").textContent = `🎬 Đã xuất video (${r.size_mb} MB).`;
@@ -1193,6 +1211,13 @@ $("#atTrain").addEventListener("click", async () => {
   const r = await api.avatar_train_local("");
   if (r && !r.ok) { toast(r.error); return; }
   $("#atResult").innerHTML = "";
+  atPoll();
+});
+$("#vipImport").addEventListener("click", async () => {
+  const r = await api.avatar_import("");
+  if (r && r.cancel) return;
+  if (r && !r.ok) { toast(r.error); return; }
+  $("#vipOut").textContent = "⏳ Đang nhập...";
   atPoll();
 });
 $("#tpPick").addEventListener("click", async () => {
@@ -2600,7 +2625,7 @@ function avGridRender() {
     <div class="av-card ${a.path === avSel ? "sel" : ""} ${a.main ? "main" : ""} ${a.exists ? "" : "gone"}" data-avc="${esc(a.path)}" title="${esc(a.path)}">
       <div class="av-thumb">${a.thumb ? `<img src="${a.thumb}" alt="">` : `<span>${a.exists ? "🎬" : "⚠"}</span>`}</div>
       <b class="av-cn">${esc(a.name)}</b>
-      <div class="av-tags">${a.main ? '<span class="tagx ok">đang dùng</span>' : ""}${!a.exists ? '<span class="tagx no">mất file</span>' : a.prepared ? '<span class="tagx run">đã chuẩn bị</span>' : '<span class="tagx warn">chưa chuẩn bị</span>'}</div>
+      <div class="av-tags">${a.vip ? '<span class="tagx ok" title="Đã train riêng cho người này">💎 độc quyền</span>' : ""}${a.main ? '<span class="tagx ok">đang dùng</span>' : ""}${!a.exists ? '<span class="tagx no">mất file</span>' : a.prepared ? '<span class="tagx run">đã chuẩn bị</span>' : '<span class="tagx warn">chưa chuẩn bị</span>'}</div>
       <div class="av-cact">
         <button class="btn sm" data-avc-use type="button" title="Dùng cho live" ${a.exists && !a.main ? "" : "disabled"}>Dùng</button>
         <button class="btn sm ghost" data-avc-prep type="button" title="Chuẩn bị (cần avatar đang chạy)" ${a.exists ? "" : "disabled"}>⚙</button>

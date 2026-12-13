@@ -119,6 +119,7 @@ def library(s: dict, thumbs: bool = True) -> list[dict]:
             "exists": ok, "main": p == main, "prepared": bool(ok and prepared_dir(p)),
             "size_mb": round(f.stat().st_size / 2**20, 1) if ok else 0,
             "thumb": thumb(p) if (ok and thumbs) else "",
+            "vip": bool(m.get("unet")), "person": m.get("person") or "",
         })
     return out
 

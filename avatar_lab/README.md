@@ -98,6 +98,20 @@ Hậu xử lý (bật mặc định, `--blend musetalk` để so với cách g�
 Tốc độ trên RTX 3050 6GB (fp16, VRAM đỉnh 2.8GB): UNet 32 khung/s, **giải mã VAE 11 khung/s (nút thắt)** → ~7–8 khung/s
 cả quy trình. Chưa đủ realtime 25 khung/s → dựng sẵn các câu kịch bản, chỉ dựng tức thời khi có bình luận.
 
+## 5b. Dịch vụ "Avatar độc quyền" (người bán train, giao cho khách)
+
+1. Khách gửi 2–5 phút video quay chuẩn **có tiếng** + **giấy đồng ý** của người trong video (ảnh/PDF), và mã máy
+   (app > Giấy phép) nếu muốn khóa gói theo máy.
+2. Train: máy thuê GPU (`cloud/setup_and_train.sh`, kết quả `best_unet.pth`) hoặc LoRA trên máy mình (`lab.lora_train`).
+3. Đóng gói trên máy người bán (có `license_private.pem`): bấm đúp `dong-goi-avatar-doc-quyen.bat` (hỏi từng bước) hoặc
+   `python dong_goi_avatar.py --trained best_unet.pth --video mat.mp4 --name "Chị Lan" --person "Họ tên" --consent dong_y.jpg [--machine MÃ]`
+   - rút mô hình về dạng gọn `lab/unet_delta.py` (chỉ phần khác MuseTalk gốc: LoRA ~11MB thay vì 1,7GB),
+   - chấm khẩu hình trước/sau trên cùng câu thử (b/p/m, ph/v, tròn môi...) + video so sánh 2 bên,
+   - ký Ed25519 (khác miền với key bản quyền) -> `goi_avatar/<id>.lmavatar`. Cảnh báo nếu bản riêng chấm thấp hơn gốc.
+4. Khách: Người dẫn ảo > Train riêng > **📥 Nhập avatar độc quyền**. App kiểm tra chữ ký, mã máy, mã băm từng file, cài vào
+   `LiveMate-Avatar/doc_quyen/<id>/`, thêm vào thư viện (nhãn 💎) và gắn mô hình riêng vào ĐÚNG avatar đó: đổi sang avatar
+   khác thì tự về mô hình gốc; tự xoay video giữa buổi live chỉ xoay giữa các video cùng mô hình.
+
 ## 6. Phát livestream (`lab/live.py`, app điều khiển qua `app/avatar_real.py`)
 
 - Xuất ra **camera ảo "OBS Virtual Camera"** (cần cài OBS Studio) → khách chọn camera này trong TikTok LIVE Studio/OBS,

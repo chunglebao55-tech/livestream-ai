@@ -22,6 +22,7 @@ from .config import config_dir
 SELFTEST_TEXT = ("Bạn ơi, mẫu áo mới về đẹp lắm. Mua ba bộ, shop bớt thêm mười phần trăm. "
                  "Màu xanh biển, vải mềm, mặc vào mát mẻ. Vô xem liền nha, phí ship miễn phí luôn!")
 
+LMAVATAR_DOMAIN = b"livemate/lmavatar/v1\n"  # phải khớp dong_goi_avatar.py
 PACK_FILES = ["lab/*.py", "cloud/*.sh", "requirements-musetalk.txt", "README.md"]
 
 
@@ -265,6 +266,98 @@ class AvatarTools:
         return {"zip": str(zpath), "folder": str(out_dir), "size_mb": round(size_mb, 1), "name": name, "cmd": cmd,
                 "videos": len(videos)}
 
+
+    # ---------- 6. nhập avatar độc quyền (.lmavatar do người bán train + ký) ----------
+    def import_pack(self, path: str) -> dict:
+        if not path or not Path(path).is_file():
+            return {"ok": False, "error": "Chưa chọn file .lmavatar"}
+        return self._start("import", self._import, path)
+
+    def _import(self, path: str) -> dict:
+        from cryptography.exceptions import InvalidSignature
+        from .license import machine_code, public_key
+        self.job["step"] = "Kiểm tra chữ ký gói..."
+        try:
+            z = zipfile.ZipFile(path)
+        except zipfile.BadZipFile:
+            raise RuntimeError("File hỏng hoặc không phải gói avatar (.lmavatar).") from None
+        with z:
+            try:
+                mb, sig = z.read("manifest.json"), z.read("manifest.sig")
+            except KeyError:
+                raise RuntimeError("Không phải gói avatar độc quyền của LiveMate.") from None
+            pub = public_key()
+            if pub is None:
+                raise RuntimeError("Bản app này chưa có khóa kiểm tra — cập nhật app.")
+            try:
+                pub.verify(sig, LMAVATAR_DOMAIN + mb)
+            except InvalidSignature:
+                raise RuntimeError("Gói không do LiveMate phát hành hoặc đã bị sửa — không nhập.") from None
+            m = json.loads(mb.decode("utf-8"))
+            if m.get("format") != "lmavatar" or int(m.get("version") or 0) > 1:
+                raise RuntimeError("Gói avatar làm cho bản app mới hơn — cập nhật app rồi nhập lại.")
+            mach = (m.get("machine") or "*").upper()
+            if mach != "*" and mach != machine_code():
+                raise RuntimeError(f"Gói này làm riêng cho máy {mach}, máy này là {machine_code()}. "
+                                   "Gửi mã máy này cho người bán để xin gói đúng máy.")
+            files = m.get("files") or {}
+            if "model.safetensors" not in files:
+                raise RuntimeError("Gói thiếu mô hình.")
+            dest = avatar_home() / "doc_quyen" / _safe_name(m.get("id") or "", "avatar")
+            tmp = dest.with_name(dest.name + ".dang_nhap")
+            import shutil
+            shutil.rmtree(tmp, ignore_errors=True)
+            tmp.mkdir(parents=True)
+            for i, (name, digest) in enumerate(files.items(), 1):
+                if Path(name).name != name or name.startswith("."):
+                    raise RuntimeError("Gói chứa tên file lạ — không nhập.")
+                self.job["step"] = f"Giải nén {i}/{len(files)}: {name}..."
+                h = hashlib.sha256()
+                with z.open(name) as src, open(tmp / name, "wb") as dst:
+                    for chunk in iter(lambda: src.read(1 << 20), b""):
+                        h.update(chunk)
+                        dst.write(chunk)
+                if h.hexdigest() != digest:
+                    shutil.rmtree(tmp, ignore_errors=True)
+                    raise RuntimeError(f"File {name} trong gói bị hỏng/sửa — tải lại gói từ người bán.")
+            (tmp / "manifest.json").write_bytes(mb)
+        if dest.exists():
+            shutil.rmtree(dest)
+        tmp.rename(dest)
+        video = dest / m["video"] if m.get("video") else self._find_video(m)
+        if not video:
+            raise RuntimeError(f"Gói không kèm video mặt. Chép đúng file {m.get('video_name')} (video đã gửi người bán) "
+                               f"vào {avatar_home() / 'inputs'} rồi nhập lại.")
+        unet = dest / "model.safetensors"
+        s = self.settings.all()
+        vids = list(s.get("avatar_videos") or [])
+        if str(video) not in vids:
+            vids.append(str(video))
+        meta = dict(s.get("avatar_meta") or {})
+        meta[str(video)] = {**(meta.get(str(video)) or {}), "name": m.get("name") or video.stem,
+                            "created": time.strftime("%d/%m/%Y %H:%M"), "unet": str(unet),
+                            "person": m.get("person") or "", "vip": m.get("id")}
+        self.settings.update({"avatar_videos": vids, "avatar_meta": meta, "avatar_real_video": str(video),
+                              "avatar_real_unet": str(unet)})
+        sc = m.get("score") or {}
+        return {"name": m.get("name"), "person": m.get("person"), "customer": m.get("customer"),
+                "folder": str(dest), "video": str(video), "unet": str(unet),
+                "compare": str(dest / "so_sanh.mp4") if (dest / "so_sanh.mp4").exists() else "",
+                "before": sc.get("goc"), "after": sc.get("rieng"), "restart": bool(self.avatar_real.running)}
+
+    @staticmethod
+    def _find_video(m: dict) -> Path | None:
+        """Gói không kèm video: tìm đúng file (so mã sha256) trong thư mục inputs."""
+        name, want = m.get("video_name") or "", m.get("video_sha256") or ""
+        for p in [avatar_home() / "inputs" / name]:
+            if name and p.is_file():
+                h = hashlib.sha256()
+                with open(p, "rb") as f:
+                    for chunk in iter(lambda: f.read(1 << 20), b""):
+                        h.update(chunk)
+                if h.hexdigest() == want:
+                    return p
+        return None
 
 def _ffmpeg() -> str | None:
     """ffmpeg mà gói Avatar đang dùng (ưu tiên bản LGPL cài qua winget, rồi PATH)."""
