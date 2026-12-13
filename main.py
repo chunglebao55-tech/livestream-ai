@@ -658,6 +658,25 @@ class Api:
     def flash_state(self):
         return self._engine.flash_state()
 
+    def giveaway_start(self, prize: str, keyword: str = "", minutes: float = 3, winners: int = 1,
+                       announce: bool = True, skip_bom: bool = True):
+        try:
+            return self._engine.giveaway_start(str(prize or ""), str(keyword or ""), float(minutes or 3),
+                                               int(winners or 1), bool(announce), bool(skip_bom))
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "Số phút / số người trúng không hợp lệ."}
+
+    def giveaway_draw(self):
+        self._engine.giveaway_draw()
+        return {"ok": True}
+
+    def giveaway_cancel(self):
+        self._engine.giveaway_cancel()
+        return {"ok": True}
+
+    def giveaway_state(self):
+        return self._engine.giveaway_state()
+
     # ---------- lịch sử buổi live ----------
     def sessions_list(self):
         from app import sessions

@@ -114,7 +114,10 @@
             <div class="pin-timer" id="pinTimer" title="Thời gian còn lại trước khi chuyển sản phẩm"></div>
             <button class="btn ghost sm" id="pinNext" title="Sản phẩm tiếp theo">▶</button>
           </div>
-          <button class="btn flash-btn" id="flashOpen" type="button" title="Giảm giá trong vài phút, có đếm ngược trên màn hình live">⚡ Flash sale</button>
+          <div class="pin-acts">
+            <button class="btn flash-btn" id="flashOpen" type="button" title="Giảm giá trong vài phút, có đếm ngược trên màn hình live">⚡ Flash sale</button>
+            <button class="btn gift-btn" id="giftOpen" type="button" title="Khách bình luận từ khóa để tham gia, hết giờ app quay chọn người trúng">🎁 Quay số</button>
+          </div>
         </div>
         <div class="flash-bar hidden" id="flashBar">
           <span class="fb-ico">⚡</span>
@@ -122,6 +125,14 @@
             <span class="hint" id="fbOrders"></span></div>
           <span class="fb-count" id="fbCount">00:00</span>
           <button class="btn sm danger" id="flashStop" type="button">⏹ Dừng</button>
+        </div>
+        <div class="gift-bar hidden" id="giftBar">
+          <span class="fb-ico">🎁</span>
+          <div class="fb-text" id="gbText"></div>
+          <span class="fb-count" id="gbCount"></span>
+          <button class="btn sm primary" id="giftDraw" type="button">🎲 Quay ngay</button>
+          <button class="btn sm ghost" id="giftCancel" type="button">✕ Hủy</button>
+          <button class="btn sm ghost hidden" id="giftHide" type="button">Đóng</button>
         </div>
         <div class="studio-row" data-plat="tiktok"><button class="btn sm" id="studioOpen" type="button">🎥 Mở TikTok LIVE Studio</button>
           <label class="inline" style="gap:6px"><input type="checkbox" data-key="studio_watch"> Theo dõi LIVE Studio: hiện xác minh thì kêu, đưa lên trên, báo điện thoại</label>
@@ -1447,6 +1458,26 @@
       <p class="hint" id="flashNote"></p>
     </div>
     <div class="modal-foot"><button class="btn primary" id="flashGo" type="button">⚡ Bắt đầu</button></div>
+  </div>
+</div>
+<div class="modal hidden" id="giftModal">
+  <div class="modal-box flash-box">
+    <div class="modal-head"><h1>🎁 Minigame quay số</h1><button class="btn ghost sm" id="giftClose" type="button">✕</button></div>
+    <div class="modal-body">
+      <p class="hint">Khách bình luận đúng từ khóa là được tính một lượt (bình luận nhiều lần vẫn chỉ một lượt). Hết giờ app tự quay ngẫu nhiên,
+        màn hình live chạy hiệu ứng quay tên rồi hiện người trúng, bot đọc chúc mừng. Thêm phần <b>Minigame</b> vào OBS ở Cài đặt › Overlay
+        (hoặc dùng link "Tất cả").</p>
+      <div class="form-grid">
+        <label class="full">Phần quà<input id="giftPrize" placeholder="VD: 1 áo thun trắng, voucher 50k" maxlength="120"></label>
+        <label>Từ khóa tham gia<input id="giftKw" value="666" maxlength="40" placeholder="để trống = bình luận bất kỳ"></label>
+        <label>Quay sau (phút)<input id="giftMin" type="number" min="0.5" max="60" step="0.5" value="3"></label>
+        <label>Số người trúng<input id="giftN" type="number" min="1" max="20" value="1"></label>
+        <label class="switch-row full"><input type="checkbox" id="giftSay" checked> Bot đọc to lúc bắt đầu, còn 30 giây và lúc công bố</label>
+        <label class="switch-row full"><input type="checkbox" id="giftBom" checked> Không cho khách bị đánh dấu bom hàng tham gia</label>
+      </div>
+      <p class="hint" id="giftNote"></p>
+    </div>
+    <div class="modal-foot"><button class="btn primary" id="giftGo" type="button">🎁 Bắt đầu</button></div>
   </div>
 </div>
 <div class="modal hidden" id="reportModal">

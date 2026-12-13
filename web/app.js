@@ -279,6 +279,7 @@ window.onBackend = ({ type, data }) => {
     case "auto": setAuto(data.on); rdSoon(); break;
     case "pipe": renderPipe(data); break;
     case "pinned": setPinned(data); break;
+    case "giveaway": onGiveaway(data); break;
     case "stock": onStock(data); break;
     case "alert": onAlert(data); break;
     case "update_progress": onUpdateProgress(data); break;
@@ -390,6 +391,72 @@ $("#flashStop").addEventListener("click", async () => {
   await api.flash_stop();
   setTimeout(flashRefresh, 300);
 });
+
+// ---------- minigame quay số ----------
+let giftState = null;  // {phase: open|draw|drawn|cancelled, prize, keyword, until, count, winners}
+const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+function giftRender() {
+  const bar = $("#giftBar"), g = giftState;
+  const open = g && g.phase === "open" && g.until * 1000 > Date.now() - 3000;
+  const done = g && (g.phase === "draw" || g.phase === "drawn") && Date.now() / 1000 - (g.at || 0) < 600;
+  $("#giftOpen").classList.toggle("on", !!open);
+  if (!open && !done) { bar.classList.add("hidden"); return; }
+  bar.classList.remove("hidden");
+  bar.classList.toggle("done", !open);
+  $("#giftDraw").classList.toggle("hidden", !open);
+  $("#giftCancel").classList.toggle("hidden", !open);
+  $("#giftHide").classList.toggle("hidden", !!open);
+  if (open) {
+    const how = g.keyword ? `bình luận <b>${esc(g.keyword)}</b>` : "bình luận bất kỳ";
+    $("#gbText").innerHTML = `<b>${esc(g.prize)}</b> <span class="hint">· ${how} · ${g.winners} người trúng ·</span> <b>${fmt(g.count || 0)}</b> <span class="hint">người tham gia</span>`;
+    const s = Math.max(0, Math.round(g.until - Date.now() / 1000));
+    $("#gbCount").textContent = mmss(s);
+    $("#gbCount").classList.toggle("urgent", s <= 30);
+  } else {
+    const w = g.winners || [];
+    $("#gbText").innerHTML = w.length ? `🏆 Trúng <b>${esc(g.prize)}</b>: <b class="gb-win">${w.map(esc).join(", ")}</b> <span class="hint">(trong ${fmt(g.count || 0)} người tham gia)</span>`
+      : `<b>${esc(g.prize)}</b> <span class="hint">· không có ai tham gia</span>`;
+    $("#gbCount").textContent = "";
+  }
+}
+setInterval(giftRender, 1000);
+function onGiveaway(d) {
+  if (d.phase === "cancelled" || d.phase === "replaced") giftState = null;
+  else if (d.phase === "draw") { giftState = { ...(giftState || {}), ...d }; if ((d.winners || []).length) toast(`🏆 Trúng ${d.prize}: ${d.winners.join(", ")}`); }
+  else giftState = { ...(giftState || {}), ...d };
+  giftRender();
+}
+async function giftRefresh() {
+  if (!api) return;
+  giftState = (await api.giveaway_state()) || null;
+  giftRender();
+}
+$("#giftOpen").addEventListener("click", () => {
+  const p = pinState && pinState.name;
+  if (!$("#giftPrize").value && p) $("#giftPrize").placeholder = `VD: 1 ${p}`;
+  $("#giftNote").textContent = giftState && giftState.phase === "open" ? `Đang có minigame ${giftState.prize}. Bắt đầu cái mới sẽ thay cái đang chạy (không quay cái cũ).` : "";
+  $("#giftModal").classList.remove("hidden");
+  $("#giftPrize").focus();
+});
+$("#giftClose").addEventListener("click", () => $("#giftModal").classList.add("hidden"));
+$("#giftModal").addEventListener("click", (e) => { if (e.target.id === "giftModal") $("#giftModal").classList.add("hidden"); });
+$("#giftGo").addEventListener("click", async () => {
+  const r = await api.giveaway_start($("#giftPrize").value, $("#giftKw").value, Number($("#giftMin").value), Number($("#giftN").value),
+    $("#giftSay").checked, $("#giftBom").checked);
+  if (!r.ok) { toast(r.error); return; }
+  $("#giftModal").classList.add("hidden");
+  setTimeout(giftRefresh, 300);
+});
+$("#giftPrize").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#giftGo").click(); });
+$("#giftDraw").addEventListener("click", async () => {
+  if (!confirm("Quay số ngay bây giờ? Ai chưa kịp bình luận sẽ không được tính.")) return;
+  await api.giveaway_draw();
+});
+$("#giftCancel").addEventListener("click", async () => {
+  if (!confirm("Hủy minigame này? Không quay số.")) return;
+  await api.giveaway_cancel();
+});
+$("#giftHide").addEventListener("click", () => { giftState = null; giftRender(); });
 
 function setPinned(d) {
   pinState = d.name ? d : null;
@@ -573,7 +640,7 @@ async function save() {
 }
 
 // ---------- overlay ----------
-const OL_LABEL = { all: "Tất cả", product: "Sản phẩm", subtitle: "Phụ đề AI", alerts: "Thông báo", avatar: "Avatar", clock: "Đồng hồ", video: "Video sản phẩm (đặt trên avatar)", avatarlive: "Avatar người thật (thay camera ảo)" };
+const OL_LABEL = { all: "Tất cả", product: "Sản phẩm", subtitle: "Phụ đề AI", alerts: "Thông báo", avatar: "Avatar", clock: "Đồng hồ", video: "Video sản phẩm (đặt trên avatar)", giveaway: "Minigame quay số", avatarlive: "Avatar người thật (thay camera ảo)" };
 function renderOverlay(info) {
   const box = $("#overlayLinks");
   const u = (info && info.urls) || {};
@@ -912,6 +979,7 @@ window.addEventListener("pywebviewready", async () => {
   setTimeout(() => psAutoNick().catch(() => {}), 1200);  // nick đang đăng nhập đã gắn bộ nào thì dùng bộ đó
   api.move_pin(0, 0, false); // hiện sản phẩm đầu tiên trên thanh ghim (không bấm ghim trên sàn)
   flashRefresh();
+  giftRefresh();
   log("Sẵn sàng. Chọn sàn đang live, kết nối rồi bật Live tự động, hoặc gửi bình luận thử.", "success");
 });
 
@@ -996,6 +1064,7 @@ function reportHtml(r, review) {
       <div class="rp-sec"><h3>🔥 Sản phẩm được chốt nhiều</h3>${list(r.orders_by_product, ([n, c]) => `<li>${esc(n)}: <b>${c}</b> sản phẩm</li>`, "Chưa có dữ liệu (khách chưa gõ mã, và chưa bật Live tự động để biết món đang ghim).")}</div>
       <div class="rp-sec"><h3>💬 Khách tương tác nhiều nhất</h3>${list(r.top_commenters, ([n, c]) => `<li>${esc(n)}: ${c} bình luận</li>`, "Chưa có.")}</div>
       <div class="rp-sec"><h3>🎁 Khách tặng quà</h3>${list(r.top_gifters, ([n, d]) => `<li>${esc(n)}: ${d} kim cương</li>`, "Chưa có.")}</div>
+      ${(r.giveaways || []).length ? `<div class="rp-sec"><h3>🎁 Minigame quay số (${r.giveaways.length})</h3><ol>${r.giveaways.map((g) => `<li>${esc(g.start)} · <b>${esc(g.prize)}</b>${g.keyword ? ` · từ khóa "${esc(g.keyword)}"` : ""} · ${g.count} người tham gia · ${g.why === "drawn" ? (g.winners.length ? `trúng: <b>${g.winners.map(esc).join(", ")}</b>` : "không có ai") : "đã hủy"}</li>`).join("")}</ol></div>` : ""}
       ${(r.flashes || []).length ? `<div class="rp-sec"><h3>⚡ Flash sale (${r.flashes.length})</h3><ol>${r.flashes.map((f) => `<li>${esc(f.start)} · <b>${esc(f.name)}</b> giá ${esc(f.price)}${f.old ? ` (gốc ${esc(f.old)})` : ""} · ${f.minutes} phút · chốt <b>${f.orders}</b></li>`).join("")}</ol></div>` : ""}
       <div class="rp-sec"><h3>⭐ Khách quen quay lại (${r.returning.length})</h3><p>${r.returning.map(esc).join(", ") || '<span class="hint">Chưa có.</span>'}</p></div>
       <div class="rp-sec"><h3>❓ Câu hỏi trong buổi (${r.questions.length})</h3>${list(r.questions.slice(-15), (q) => `<li>${esc(q)}</li>`, "Chưa có.")}</div>

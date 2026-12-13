@@ -984,3 +984,17 @@ input[type=checkbox].sw:checked::after { left: 18px; background: #fff; }
 .cu-table .cu-prods { max-width: 240px; }
 .cu-table tr.cu-bom td:first-child { box-shadow: inset 3px 0 0 #ff5252; }
 .cu-table tr.cu-vip td:first-child { box-shadow: inset 3px 0 0 #40c4ff; }
+
+/* ---------- minigame quay số ---------- */
+.pin-acts { display: flex; flex-direction: column; gap: 6px; }
+.pin-acts .btn { flex: 1; }
+.gift-btn { border-color: #22c55e88; color: #22c55e; font-weight: 700; white-space: nowrap; }
+.gift-btn.on { background: #22c55e22; }
+.gift-bar { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 10px 14px; border-radius: 12px;
+  border: 1px solid #22c55e66; background: linear-gradient(90deg, #22c55e1f, transparent); }
+.gift-bar .fb-ico { font-size: 20px; }
+.gift-bar .fb-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gift-bar .fb-count { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.gift-bar .fb-count.urgent { color: var(--err); animation: pulse 1s infinite; }
+.gift-bar.done { border-color: #fbbf2488; background: linear-gradient(90deg, #fbbf2422, transparent); }
+.gift-bar .gb-win { color: #fbbf24; }

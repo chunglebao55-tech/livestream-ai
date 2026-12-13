@@ -71,6 +71,9 @@ def sold_out(p: dict | None) -> bool:
 _QTY = re.compile(r"(?:^|\D)(\d{1,2})\s*(?:cai|chiec|bo|doi|sp|hop|san pham|ao|quan|goi|chai|lo|tui|cuon|set)\b")
 
 
+GENERIC_JOIN = {"khach", "khach facebook", "khach test", "ban", "user", ""}
+
+
 def order_qty(folded: str) -> int:
     """'chốt 2 cái' -> 2. Không ghi số lượng -> 1 (tối đa 20 cho an toàn)."""
     m = _QTY.search(folded)
@@ -124,6 +127,8 @@ class Engine:
         self.tts_health: dict | None = None
         self._cur_pipe: dict | None = None  # bình luận đang xử lý: đi qua từng khâu
         self.flash: dict | None = None  # flash sale đang chạy: {name, price, old, until, minutes, orders, warned}
+        self.gift: dict | None = None  # minigame quay số đang mở
+        self.gift_last: dict | None = None  # kết quả lần quay gần nhất (cho bảng điều khiển)
         from .reply_cache import ReplyCache
         self.reply_cache = ReplyCache()
         self.last_pipe: dict | None = None
@@ -208,7 +213,8 @@ class Engine:
             return {"running": False}
         base = f"http://127.0.0.1:{self.overlay.port}/overlay"
         return {"running": True, "port": self.overlay.port,
-                "urls": {**{w: f"{base}?w={w}" for w in ("all", "product", "subtitle", "alerts", "avatar", "clock", "video")},
+                "urls": {**{w: f"{base}?w={w}" for w in ("all", "product", "subtitle", "alerts", "avatar", "clock", "video",
+                                                          "giveaway")},
                          "avatarlive": f"{base}?w=avatarlive&port={int(self.settings.get('avatar_real_port') or 17891)}"}}
 
     def _run_loop(self) -> None:
@@ -643,7 +649,7 @@ class Engine:
     @staticmethod
     def _new_session() -> dict:
         return {"started": time.time(), "commenters": {}, "orders": [], "gifts": [], "returning": [],
-                "peak_viewers": 0, "timeline": {}, "saved_min": -1, "flashes": []}
+                "peak_viewers": 0, "timeline": {}, "saved_min": -1, "flashes": [], "giveaways": []}
 
     # cột trong từng phút của timeline: bình luận, AI đáp, chốt đơn, người xem (cao nhất), quà
     _TL = {"c": 0, "r": 1, "o": 2, "v": 3, "g": 4}
@@ -719,6 +725,7 @@ class Engine:
             "top_gifters": sorted(gifters.items(), key=lambda kv: kv[1], reverse=True)[:10],
             "returning": ses["returning"],
             "flashes": list(ses.get("flashes") or []),
+            "giveaways": list(ses.get("giveaways") or []),
             "questions": history.questions_since(ses["started"])[-60:],
         }
 
@@ -843,6 +850,8 @@ class Engine:
         blocked = [w.strip() for w in (s.get("blocked_words") or "").split(",") if w.strip()]
         if any(_fold(w) in folded for w in blocked):
             return
+        if self.gift and self._gift_join(name, platform, folded, buyer):
+            return  # bình luận chỉ để tham gia minigame: không cần AI trả lời
         is_order = self._is_order(s, folded)
         is_question = not is_order and any(_fold(h) in folded + " " for h in QUESTION_HINTS)
         history.log_comment(platform, name, text, is_question)
@@ -1389,6 +1398,135 @@ class Engine:
                             else f"Flash sale {f['name']} đã kết thúc, cảm ơn cả nhà đã ủng hộ nha!")
         self._emit_pin()
 
+    # ---------- minigame quay số ----------
+    def giveaway_start(self, prize: str, keyword: str, minutes: float, winners: int = 1,
+                       announce: bool = True, skip_bom: bool = True) -> dict:
+        """Blocking (UI): mở minigame, khách bình luận từ khóa để tham gia, hết giờ tự quay."""
+        prize = " ".join((prize or "").split())[:120]
+        if not prize:
+            return {"ok": False, "error": "Nhập phần quà."}
+        keyword = " ".join((keyword or "").split())[:40]
+        minutes = max(0.5, min(60.0, float(minutes or 3)))
+        winners = max(1, min(20, int(winners or 1)))
+
+        def _go():
+            if self.gift:
+                self._gift_end("replaced", say=False)
+            self.gift = {"prize": prize, "keyword": keyword, "kw": _fold(keyword).strip(), "winners": winners,
+                         "minutes": minutes, "started": time.time(), "until": time.time() + minutes * 60,
+                         "entrants": {}, "announce": announce, "skip_bom": skip_bom, "skipped": 0,
+                         "warned": minutes * 60 <= 45}
+            ai_mod.GIVEAWAY.clear()
+            ai_mod.GIVEAWAY.update({"prize": prize, "keyword": keyword, "winners": winners,
+                                    "until": self.gift["until"]})
+            self.log(f"🎁 Minigame: {prize} ({winners} người trúng), "
+                     f"{'bình luận “' + keyword + '”' if keyword else 'bình luận bất kỳ'} để tham gia, quay sau {minutes:g} phút.",
+                     "success")
+            self._gift_emit("open")
+            if announce:
+                how = f"bình luận {keyword}" if keyword else "bình luận bất kỳ"
+                m = f"{minutes:g}".replace(".", ",")
+                n = f"{winners} bạn may mắn" if winners > 1 else "một bạn may mắn"
+                self._flash_say(f"Minigame bắt đầu rồi cả nhà ơi! {how.capitalize()} để tham gia quay số, "
+                                f"{n} sẽ nhận {prize}. {m} phút nữa shop quay nha!")
+        self.loop.call_soon_threadsafe(_go)
+        return {"ok": True}
+
+    def giveaway_draw(self) -> None:
+        self.loop.call_soon_threadsafe(self._gift_draw)
+
+    def giveaway_cancel(self) -> None:
+        self.loop.call_soon_threadsafe(lambda: self._gift_end("cancelled"))
+
+    def giveaway_state(self) -> dict | None:
+        g = self.gift
+        if g:
+            return {"phase": "open", "prize": g["prize"], "keyword": g["keyword"], "winners": g["winners"],
+                    "until": g["until"], "count": len(g["entrants"])}
+        return dict(self.gift_last) if self.gift_last else None
+
+    def _gift_emit(self, phase: str, **extra) -> None:
+        g = self.gift or {}
+        self.emit("giveaway", {"phase": phase, "prize": g.get("prize", extra.pop("prize", "")),
+                               "keyword": g.get("keyword", ""), "winners": g.get("winners", 0),
+                               "until": g.get("until", 0), "count": len(g.get("entrants") or {}),
+                               "at": time.time(), **extra})
+
+    def _gift_join(self, name: str, platform: str, folded: str, buyer: dict) -> bool:
+        """Ghi nhận người tham gia. True = bình luận chỉ là từ khóa (bỏ qua AI)."""
+        g = self.gift
+        if time.time() >= g["until"]:
+            return False
+        kw = g["kw"]
+        if kw and not re.search(r"(^|\W)" + re.escape(kw) + r"($|\W)", folded):
+            return False
+        k = customers.key(name)
+        if k and k not in g["entrants"] and _fold(name).strip() not in GENERIC_JOIN:
+            if g["skip_bom"] and buyer.get("tag") == "bom":
+                g["skipped"] += 1
+            else:
+                g["entrants"][k] = {"name": " ".join(name.split()), "platform": platform}
+                n = len(g["entrants"])
+                if n <= 3 or n % 5 == 0 or time.time() - g.get("emitted", 0) > 2:
+                    g["emitted"] = time.time()
+                    self._gift_emit("open")
+        return bool(kw) and len(folded.strip()) <= len(kw) + 4
+
+    def _gift_tick(self) -> None:
+        g = self.gift
+        if not g:
+            return
+        left = g["until"] - time.time()
+        if left <= 0:
+            self._gift_draw()
+        elif left <= 30 and not g["warned"]:
+            g["warned"] = True
+            if g["announce"]:
+                how = f"bình luận {g['keyword']}" if g["keyword"] else "bình luận"
+                self._flash_say(f"Còn 30 giây nữa là quay số trúng {g['prize']} rồi, ai chưa {how} thì nhanh tay nha!")
+
+    def _gift_draw(self) -> None:
+        g = self.gift
+        if not g:
+            return
+        import secrets
+        rng = secrets.SystemRandom()  # ngẫu nhiên thật, không đoán trước được
+        pool = list(g["entrants"].values())
+        picked = rng.sample(pool, min(g["winners"], len(pool))) if pool else []
+        names = [p["name"] for p in picked]
+        reel = [p["name"] for p in rng.sample(pool, min(40, len(pool)))]
+        self._gift_end("drawn", say=False, winners=picked)
+        self.emit("giveaway", {"phase": "draw", "prize": g["prize"], "winners": names, "reel": reel,
+                               "count": len(pool), "at": time.time()})
+        if not names:
+            self.log(f"🎁 Minigame {g['prize']}: không có ai tham gia.", "warn")
+            if g["announce"]:
+                self._flash_say(f"Minigame {g['prize']} chưa có bạn nào tham gia, lần sau cả nhà nhớ bình luận nha!")
+            return
+        self.log(f"🏆 Trúng {g['prize']}: {', '.join(names)} (trong {len(pool)} người tham gia).", "success")
+        if g["announce"]:
+            text = (f"Chúc mừng {', '.join(names)} đã trúng {g['prize']}! "
+                    "Shop sẽ nhắn tin để gửi quà nha, cảm ơn cả nhà đã tham gia!")
+            self.loop.call_later(4.5, lambda: self._flash_say(text))  # đợi màn hình quay tên xong mới đọc
+
+    def _gift_end(self, why: str, say: bool = True, winners: list | None = None) -> None:
+        g, self.gift = self.gift, None
+        ai_mod.GIVEAWAY.clear()
+        if not g:
+            return
+        rec = {"prize": g["prize"], "keyword": g["keyword"], "count": len(g["entrants"]),
+               "winners": [w["name"] for w in winners or []],
+               "winner_platforms": [w["platform"] for w in winners or []],
+               "start": time.strftime("%H:%M", time.localtime(g["started"])), "why": why, "skipped": g["skipped"]}
+        self.session.setdefault("giveaways", []).append(rec)
+        self.gift_last = {"phase": why, "prize": g["prize"], "winners": rec["winners"], "count": rec["count"],
+                          "at": time.time()}
+        if why != "drawn":
+            self.emit("giveaway", {"phase": why, "prize": g["prize"], "at": time.time()})
+            self.log(f"🎁 Đã hủy minigame {g['prize']}.", "info")
+            if say and g["announce"] and why == "cancelled":
+                self._flash_say(f"Minigame {g['prize']} tạm dừng nha cả nhà, shop sẽ tổ chức lại sau!")
+
     def _take_stock(self, name: str, qty: int, who: str = "") -> None:
         """Trừ kho sản phẩm vừa được chốt; hết hàng thì báo và (nếu đang tự chuyển ghim) chuyển sang món còn hàng."""
         products = self.settings.get("products") or []
@@ -1516,6 +1654,7 @@ class Engine:
             except Exception as exc:  # noqa: BLE001
                 self.log(f"Lỗi kịch bản tự làm mới: {exc}", "error")
             self._flash_tick()
+            self._gift_tick()
             if not self.auto_on:
                 continue
             s = self.settings.all()

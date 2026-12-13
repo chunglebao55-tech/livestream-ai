@@ -11,12 +11,35 @@
   body[data-w="all"] .w { display: block; }
   /* một phần riêng: chỉ hiện đúng phần được chọn, phủ kín khung Browser source */
   body[data-w="product"] #product, body[data-w="subtitle"] #subtitle,
-  body[data-w="alerts"] #alerts, body[data-w="avatar"] #avatar, body[data-w="clock"] #clock, body[data-w="video"] #pvideo {
+  body[data-w="alerts"] #alerts, body[data-w="avatar"] #avatar, body[data-w="clock"] #clock, body[data-w="video"] #pvideo, body[data-w="giveaway"] #giveaway {
     display: flex; inset: 0; align-items: center; justify-content: center; }
   body[data-w="all"] #alerts { top: 4%; left: 0; right: 0; display: flex; justify-content: center; }
   body[data-w="all"] #product { left: 3%; bottom: 32%; }
   body[data-w="all"] #avatar { right: 2%; bottom: 20%; width: 34vw; height: 34vw; }
   body[data-w="all"] #clock { top: 2%; left: 3%; right: 3%; }
+  body[data-w="all"] #giveaway { top: 12%; right: 3%; }
+  #giveaway { pointer-events: none; }
+  .gw { min-width: calc(300px * var(--s)); max-width: 44vw; text-align: center; padding: calc(14px * var(--s)) calc(22px * var(--s));
+    border-radius: calc(18px * var(--s)); background: linear-gradient(135deg, #062a1aee, #1a1030ee);
+    box-shadow: 0 0 0 2px #22c55e99, 0 8px 30px #0008, 0 0 30px #22c55e55;
+    transform: scale(.3); opacity: 0; transition: transform .45s cubic-bezier(.2,1.5,.4,1), opacity .3s; }
+  .gw.show { transform: none; opacity: 1; }
+  .gw .gh { display: inline-block; font-weight: 900; letter-spacing: 1px; font-size: calc(14px * var(--s)); padding: 5px 12px; border-radius: 8px;
+    background: linear-gradient(90deg, #22c55e, #fbbf24); color: #111; animation: pulse 1.6s infinite; }
+  .gw .gp { font-weight: 800; font-size: calc(24px * var(--s)); margin-top: calc(8px * var(--s)); text-shadow: 0 2px 8px #000; }
+  .gw .gk { font-size: calc(18px * var(--s)); margin-top: calc(6px * var(--s)); text-shadow: 0 2px 6px #000; }
+  .gw .gk b { color: #fbbf24; font-size: 1.35em; }
+  .gw .gc { display: flex; justify-content: center; gap: calc(14px * var(--s)); margin-top: calc(8px * var(--s)); font-weight: 800;
+    font-size: calc(18px * var(--s)); font-variant-numeric: tabular-nums; }
+  .gw .gc span { background: #000a; padding: calc(3px * var(--s)) calc(10px * var(--s)); border-radius: calc(8px * var(--s)); }
+  .gw .gc .urgent { color: #ff5470; }
+  .gw .reel { margin-top: calc(10px * var(--s)); font-weight: 900; font-size: calc(30px * var(--s)); line-height: 1.2; min-height: 1.2em;
+    padding: calc(8px * var(--s)) calc(12px * var(--s)); border-radius: calc(12px * var(--s)); background: #000b; color: #fff;
+    border: 2px dashed #fbbf2488; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .gw .reel.win { color: #fbbf24; border-style: solid; text-shadow: 0 0 16px #fbbf24aa; white-space: normal; animation: winPop .6s cubic-bezier(.2,1.8,.4,1); }
+  @keyframes winPop { from { transform: scale(.4); } }
+  .gw.drawing .gk, .gw.drawing .gc, .gw.result .gk, .gw.result .gc { display: none; }
+  .gw:not(.drawing):not(.result) .reel { display: none; }
   body[data-w="all"] #avlive { display: none !important; }
   body[data-w="avatarlive"] #avlive { display: block; inset: 0; background: #000; }
   #avlive img { width: 100%; height: 100%; object-fit: contain; }
@@ -126,6 +149,8 @@
     <img class="idle" id="avIdle" alt=""><img class="talk" id="avTalk" alt="">
   </div></div>
   <div class="w" id="avlive"><img id="avliveImg" alt=""></div>
+  <div class="w" id="giveaway"><div class="gw" id="gw"><div class="gh" id="gwHead">🎁 MINIGAME</div><div class="gp" id="gwPrize"></div>
+    <div class="gk" id="gwKw"></div><div class="gc"><span id="gwCount"></span><span id="gwTime"></span></div><div class="reel" id="gwReel"></div></div></div>
   <div class="w off" id="clock"><div class="clk classic m" id="clk"><span class="tm" id="clkT"></span><span class="dt" id="clkD"></span></div></div>
   <div class="w" id="pvideo"><video id="pv" muted playsinline preload="auto"></video></div>
   <div class="w" id="subtitle"><div class="sub" id="sub"><div class="q" id="sq"></div><div class="t" id="st"></div></div></div>
@@ -263,6 +288,57 @@ if (document.body.dataset.w === "avatarlive") {  // hình avatar người thật
   img.onerror = () => setTimeout(load, 2000);
   load();
 }
+// minigame quay số
+let gwUntil = 0, gwHideT = 0, gwSpin = 0;
+function gwTick() {
+  if (!gwUntil) return;
+  const s = Math.max(0, Math.round(gwUntil - Date.now() / 1000));
+  const el = $("#gwTime");
+  el.textContent = `⏱ ${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  el.classList.toggle("urgent", s <= 30);
+}
+setInterval(gwTick, 1000);
+function gwHide(ms) { clearTimeout(gwHideT); gwHideT = setTimeout(() => { $("#gw").classList.remove("show"); gwUntil = 0; }, ms); }
+function giveaway(d) {
+  const box = $("#gw");
+  clearTimeout(gwHideT);
+  if (d.phase === "open") {
+    clearTimeout(gwSpin);
+    box.className = "gw show";
+    $("#gwHead").textContent = "🎁 MINIGAME";
+    $("#gwPrize").textContent = d.prize;
+    $("#gwKw").innerHTML = d.keyword ? `Bình luận <b>${esc(d.keyword)}</b> để tham gia` : "Bình luận bất kỳ để tham gia";
+    $("#gwCount").textContent = `👥 ${d.count || 0}`;
+    gwUntil = d.until; gwTick();
+    return;
+  }
+  if (d.phase !== "draw") { clearTimeout(gwSpin); gwHide(0); return; }
+  gwUntil = 0;
+  const reel = $("#gwReel"), win = d.winners || [];
+  $("#gwPrize").textContent = d.prize;
+  const done = () => {
+    box.className = "gw show result";
+    $("#gwHead").textContent = win.length ? "🏆 CHÚC MỪNG" : "🎁 MINIGAME";
+    reel.className = "reel win";
+    reel.textContent = win.length ? win.join(" · ") : "Chưa có ai tham gia";
+    gwHide(win.length ? 20000 : 6000);
+  };
+  if (d.replay) { if (Date.now() / 1000 - (d.at || 0) < 20) done(); else box.classList.remove("show"); return; }
+  const names = (d.reel || []).length ? d.reel : win;
+  if (!names.length) { done(); return; }
+  box.className = "gw show drawing";
+  $("#gwHead").textContent = "🎲 ĐANG QUAY SỐ...";
+  reel.className = "reel";
+  let i = 0, delay = 50;
+  const t0 = Date.now();
+  const step = () => {
+    reel.textContent = names[i++ % names.length];
+    if (Date.now() - t0 > 4000) { done(); return; }
+    delay = Math.min(380, delay * 1.09);  // chạy nhanh rồi chậm dần
+    gwSpin = setTimeout(step, delay);
+  };
+  step();
+}
 function connect() {
   const es = new EventSource("/events");
   es.onmessage = (m) => {
@@ -274,6 +350,7 @@ function connect() {
     else if (type === "avatar") avatarCfg(data);
     else if (type === "clock") clockCfg(data);
     else if (type === "pvideo") pvideo(data);
+    else if (type === "giveaway") giveaway(data);
   };
   es.onerror = () => { es.close(); setTimeout(connect, 2000); };
 }

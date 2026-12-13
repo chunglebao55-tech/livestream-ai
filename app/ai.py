@@ -83,6 +83,12 @@ def build_system_prompt(s: dict) -> str:
         lines.append(f"Thông tin shop (giao hàng, đổi trả, khuyến mãi...):\n{s['shop_info']}")
     else:  # nói rõ là CHƯA có, để AI (nhất là model nhỏ chạy trên máy) không tự bịa chính sách
         lines.append("Thông tin shop: CHƯA có (shop chưa ghi chính sách giao hàng, COD, đổi trả, bảo hành, khuyến mãi).")
+    g = GIVEAWAY
+    if g and g.get("until", 0) > __import__("time").time():
+        how = f"bình luận \"{g['keyword']}\"" if g.get("keyword") else "bình luận bất kỳ"
+        lines.append(f"ĐANG CÓ MINIGAME QUAY SỐ: {how} để tham gia, giải thưởng: {g['prize']}, "
+                     f"{g['winners']} người trúng, quay sau khoảng {max(1, round((g['until'] - __import__('time').time()) / 60))} phút."
+                     " Khách hỏi về minigame/quà thì hướng dẫn cách tham gia.")
     products = [p for p in s.get("products") or [] if p.get("name")]
     if products:
         lines.append("Danh sách sản phẩm đang bán:")
@@ -150,6 +156,8 @@ COMPAT_PRESETS = {
 
 # Flash sale đang chạy (engine đặt): {"name", "price", "old", "until"(epoch)}; rỗng = không có
 FLASH: dict = {}
+# Minigame quay số đang mở (engine đặt): {"prize", "keyword", "winners", "until"}; rỗng = không có
+GIVEAWAY: dict = {}
 
 
 def flash_for(name: str) -> dict | None:

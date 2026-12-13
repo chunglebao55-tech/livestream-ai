@@ -17,7 +17,7 @@ from .config import config_dir
 
 IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif"}
 
-PUBLISHED = {"pinned", "reply", "event", "speaking", "avatar", "clock", "pvideo"}
+PUBLISHED = {"pinned", "reply", "event", "speaking", "avatar", "clock", "pvideo", "giveaway"}
 VIDEO_TYPES = {".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".m4v": "video/mp4"}
 MEDIA_TYPES = {**VIDEO_TYPES, ".wav": "audio/wav", ".mp3": "audio/mpeg"}  # audio: nghe thử đoạn kịch bản trên giao diện
 
@@ -200,7 +200,7 @@ class OverlayServer:
     def publish(self, kind: str, data: dict) -> None:
         if kind not in PUBLISHED or not self._server:
             return
-        if kind in ("pinned", "avatar", "clock"):
+        if kind in ("pinned", "avatar", "clock", "giveaway"):
             self.state[kind] = data
         with self._lock:
             for q in list(self._clients):
