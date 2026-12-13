@@ -3278,6 +3278,42 @@ $("#studioOpen").addEventListener("click", async () => {
   toast(!r.ok ? r.error : r.already ? "LIVE Studio đang mở sẵn" : "Đang mở TikTok LIVE Studio…");
   setTimeout(studioRefresh, 4000);
 });
+let stmTimer = null;
+function stmRender(r) {
+  const ico = { ok: "✓", run: "…", warn: "!", bad: "✕" };
+  $("#stmSteps").innerHTML = (r.steps || []).map((s) => `<div class="stm-step ${s.state}"><span class="stm-ico">${ico[s.state] || ""}</span>
+    <b>${esc(s.label)}</b><span class="hint">${esc(s.detail || "")}</span></div>`).join("");
+  $("#stmFix").classList.toggle("hidden", !(r.steps || []).some((s) => s.key === "vcam" && s.fix));
+  const img = $("#stmPrev");
+  if (r.preview) { if (img.dataset.src !== r.preview) { img.src = r.preview; img.dataset.src = r.preview; } img.classList.remove("hidden"); $("#stmPrevNote").classList.add("hidden"); }
+  else { img.removeAttribute("src"); delete img.dataset.src; img.classList.add("hidden"); $("#stmPrevNote").classList.remove("hidden"); }
+}
+async function stmPoll() {
+  if ($("#studioModal").classList.contains("hidden")) { clearInterval(stmTimer); stmTimer = null; return; }
+  try { stmRender(await api.studio_with_avatar(false)); } catch (e) { /* bỏ qua */ }
+}
+function stmClose() {
+  $("#studioModal").classList.add("hidden");
+  const img = $("#stmPrev"); img.removeAttribute("src"); delete img.dataset.src;  // ngắt luồng xem trước
+  clearInterval(stmTimer); stmTimer = null;
+}
+$("#studioAvatar").addEventListener("click", async () => {
+  await save();
+  $("#studioModal").classList.remove("hidden");
+  $("#stmSteps").innerHTML = '<span class="hint">Đang chuẩn bị…</span>';
+  stmRender(await api.studio_with_avatar(true));
+  clearInterval(stmTimer); stmTimer = setInterval(stmPoll, 3000);
+  setTimeout(studioRefresh, 4000);
+});
+$("#stmAgain").addEventListener("click", stmPoll);
+$("#stmFix").addEventListener("click", async () => {
+  const r = await api.vcam_fix();
+  toast(r && r.ok ? "Đã sửa camera ảo" : (r && r.error) || "Không sửa được camera ảo");
+  stmPoll();
+});
+$("#stmClose").addEventListener("click", stmClose);
+$("#stmDone").addEventListener("click", stmClose);
+$("#studioModal").addEventListener("click", (e) => { if (e.target.id === "studioModal") stmClose(); });
 $("#captchaNot").addEventListener("click", async () => {
   await api.studio_ignore();
   captchaHosts.delete("TikTok LIVE Studio"); renderCaptcha();

@@ -1017,6 +1017,22 @@ input[type=checkbox].sw:checked::after { left: 18px; background: #fff; }
 .sp-quick input { flex: 1; }
 .eg-good { color: var(--ok); }
 .eg-err { color: var(--err); font-size: 12px; }
+.stm-steps { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.stm-step { display: grid; grid-template-columns: 24px 150px 1fr; align-items: center; gap: 8px; padding: 8px 10px;
+  border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+.stm-ico { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 12px;
+  background: var(--border); color: var(--muted); }
+.stm-step.ok .stm-ico { background: color-mix(in srgb, var(--ok) 22%, transparent); color: var(--ok); }
+.stm-step.bad .stm-ico { background: color-mix(in srgb, var(--err) 22%, transparent); color: var(--err); }
+.stm-step.warn .stm-ico { background: color-mix(in srgb, #f5a623 25%, transparent); color: #f5a623; }
+.stm-step.run .stm-ico { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
+.stm-wrap { display: grid; grid-template-columns: 1fr 180px; gap: 16px; align-items: start; }
+.stm-guide h3 { margin: 0 0 8px; font-size: 14px; }
+.stm-guide ol { margin: 0 0 10px; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.stm-prev { aspect-ratio: 9 / 16; border: 1px dashed var(--border); border-radius: 10px; overflow: hidden; display: grid; place-items: center;
+  text-align: center; padding: 0; background: color-mix(in srgb, var(--muted) 10%, transparent); }
+.stm-prev img { width: 100%; height: 100%; object-fit: cover; }
+.stm-prev .hint { padding: 10px; }
 .ch-list { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
 .ch-row { display: grid; grid-template-columns: 130px 1fr auto; grid-template-areas: "name info on" "acts acts acts"; gap: 6px 12px;
   align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }

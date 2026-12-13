@@ -135,7 +135,8 @@
           <button class="btn sm ghost" id="giftCancel" type="button">✕ Hủy</button>
           <button class="btn sm ghost hidden" id="giftHide" type="button">Đóng</button>
         </div>
-        <div class="studio-row" data-plat="tiktok"><button class="btn sm" id="studioOpen" type="button">🎥 Mở TikTok LIVE Studio</button>
+        <div class="studio-row" data-plat="tiktok"><button class="btn sm primary" id="studioAvatar" type="button">🎥 Mở LIVE Studio + camera avatar</button>
+          <button class="btn sm ghost" id="studioOpen" type="button">Chỉ mở LIVE Studio</button>
           <label class="inline" style="gap:6px"><input type="checkbox" data-key="studio_watch"> Theo dõi LIVE Studio: hiện xác minh thì kêu, đưa lên trên, báo điện thoại</label>
           <span class="hint" id="studioState"></span></div>
       </div>
@@ -1525,6 +1526,30 @@
       <p class="hint" id="giftNote"></p>
     </div>
     <div class="modal-foot"><button class="btn primary" id="giftGo" type="button">🎁 Bắt đầu</button></div>
+  </div>
+</div>
+<div class="modal hidden" id="studioModal">
+  <div class="modal-box flash-box">
+    <div class="modal-head"><h1>🎥 LIVE Studio + camera avatar</h1><button class="btn ghost sm" id="stmClose" type="button">✕</button></div>
+    <div class="modal-body">
+      <div class="stm-steps" id="stmSteps"></div>
+      <div class="stm-wrap">
+        <div class="stm-guide">
+          <h3>Thêm camera avatar vào LIVE Studio <span class="hint">(chỉ làm lần đầu)</span></h3>
+          <ol>
+            <li>Trong LIVE Studio bấm <b>Thêm nguồn</b> (dấu <b>+</b> ở khung Nguồn / Sources).</li>
+            <li>Chọn <b>Camera</b>.</li>
+            <li>Ở ô thiết bị chọn <b>OBS Virtual Camera</b> rồi bấm Thêm. Kéo khung hình cho vừa màn hình dọc.</li>
+          </ol>
+          <p class="hint">LIVE Studio nhớ nguồn này trong cảnh, các buổi sau mở lên là có hình avatar.
+            Máy chỉ có camera ảo (không có webcam) thì LIVE Studio thường chọn sẵn OBS Virtual Camera.
+            Tiếng của người dẫn: chọn mic <b>CABLE Output</b> nếu đã bật VB-Cable ở trang Giọng đọc.</p>
+        </div>
+        <div class="stm-prev"><img id="stmPrev" alt=""><span class="hint" id="stmPrevNote">Hình camera ảo hiện ở đây khi người dẫn ảo chạy</span></div>
+      </div>
+    </div>
+    <div class="modal-foot"><button class="btn sm ghost hidden" id="stmFix" type="button">Sửa camera ảo</button>
+      <button class="btn ghost" id="stmAgain" type="button">↻ Kiểm tra lại</button><button class="btn primary" id="stmDone" type="button">Xong</button></div>
   </div>
 </div>
 <div class="modal hidden" id="reportModal">

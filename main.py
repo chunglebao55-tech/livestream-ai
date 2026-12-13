@@ -1090,6 +1090,49 @@ class Api:
         except Exception as exc:  # noqa: BLE001
             return {"ok": False, "error": str(exc)}
 
+    def studio_with_avatar(self, launch: bool = True):
+        """Chuẩn bị camera avatar rồi mở LIVE Studio. Trả từng bước {key, label, state: ok|run|warn|bad, detail}
+        để giao diện hướng dẫn người bán thêm nguồn Camera = OBS Virtual Camera (chỉ cần một lần trên mỗi máy)."""
+        from app import studio_watch
+        s, steps = self._settings.all(), []
+        vc = vcam.status()
+        steps.append({"key": "vcam", "label": "Camera ảo",
+                      "state": "ok" if vc["state"] == "ok" else "bad" if vc["state"] in ("bad", "na") else "warn",
+                      "detail": vc.get("detail", ""), "fix": bool(vc["state"] != "ok" and vc.get("can_fix"))})
+        av, preview = self._engine.avatar_real, ""
+        if not s.get("avatar_real_enabled"):
+            steps.append({"key": "avatar", "label": "Người dẫn ảo", "state": "warn",
+                          "detail": "Đang dùng người dẫn 2D (chỉ hiện trên overlay OBS), camera ảo sẽ không có hình. "
+                                    "Chọn Avatar người thật ở trang Người dẫn ảo."})
+        else:
+            st = av.status()
+            if st.get("running") and not st.get("error"):
+                steps.append({"key": "avatar", "label": "Người dẫn ảo", "state": "ok",
+                              "detail": f"Đang phát hình ra {st.get('vcam') or 'camera ảo'}"})
+                preview = st.get("preview") or ""
+            elif st.get("want"):
+                steps.append({"key": "avatar", "label": "Người dẫn ảo", "state": "run",
+                              "detail": "Đang khởi động (lần đầu với video mới mất vài phút)…"})
+            elif not launch:
+                steps.append({"key": "avatar", "label": "Người dẫn ảo", "state": "bad", "detail": "Chưa khởi động."})
+            else:
+                r = self._locked() or av.start()
+                steps.append({"key": "avatar", "label": "Người dẫn ảo", "state": "run" if r.get("ok") else "bad",
+                              "detail": "Đang khởi động (lần đầu với video mới mất vài phút)…" if r.get("ok") else r.get("error", "")})
+        installed = bool(studio_watch.find_launcher())
+        if not installed:
+            steps.append({"key": "studio", "label": "TikTok LIVE Studio", "state": "bad",
+                          "detail": "Chưa thấy LIVE Studio trên máy. Cài từ trang TikTok LIVE Studio rồi bấm lại."})
+        elif launch:
+            r = studio_watch.launch()
+            steps.append({"key": "studio", "label": "TikTok LIVE Studio", "state": "ok" if r.get("ok") else "bad",
+                          "detail": ("Đang mở sẵn" if r.get("already") else "Đang mở…") if r.get("ok") else r.get("error", "")})
+        else:
+            steps.append({"key": "studio", "label": "TikTok LIVE Studio",
+                          "state": "ok" if studio_watch.studio_windows() else "warn",
+                          "detail": "Đang mở" if studio_watch.studio_windows() else "Chưa mở"})
+        return {"ok": True, "steps": steps, "preview": preview}
+
     def studio_status(self):
         from app import studio_watch
         return {"installed": bool(studio_watch.find_launcher()), "running": bool(getattr(self._engine, "studio_running", False))}
