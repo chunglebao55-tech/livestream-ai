@@ -55,6 +55,8 @@ def builtin_url() -> str:
 def effective_provider(s: dict) -> str:
     """AI thật sự dùng: 'builtin' (khách không phải dán gì) khi chọn AI có sẵn HOẶC chưa dán khóa riêng."""
     p = s.get("ai_provider") or "builtin"
+    if p not in ENABLED_PROVIDERS:
+        p = "builtin"
     url = builtin_url()
     if p == "builtin":
         return "builtin" if url else "gemini"
@@ -176,6 +178,7 @@ PROVIDERS = {
     **{p: {"label": v["label"], "key": f"{p}_api_key", "model": f"{p}_model", "who": v["label"]}
        for p, v in COMPAT_PRESETS.items()},
 }
+ENABLED_PROVIDERS = ("builtin", "openai", "gemini")  # chỉ dùng ChatGPT + Gemini (AI có sẵn = Gemini qua máy chủ LiveMate)
 _COMPAT_SKIP = re.compile(r"embed|whisper|tts|guard|vision|image|audio|ocr|moderation|rerank|transcribe|realtime|"
                           r"search|-vl|speech|dall-e|stable-diffusion", re.I)
 
@@ -329,7 +332,7 @@ class AIResponder:
         out = []
         for t in s.get("ai_tiers") or []:
             p = (t or {}).get("p")
-            if not (t or {}).get("on") or p not in PROVIDERS or p in out:
+            if not (t or {}).get("on") or p not in ENABLED_PROVIDERS or p in out:
                 continue
             if provider_ready(s, p):
                 out.append(p)

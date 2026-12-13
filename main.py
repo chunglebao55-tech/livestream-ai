@@ -147,10 +147,12 @@ class Api:
 
         from app.ai import provider_ready
         prov = s.get("ai_provider") or "builtin"
-        from app.ai import PROVIDERS
-        key_name = "compat_base_url" if prov == "compat" else (PROVIDERS.get(prov) or {}).get("key") or None
+        from app.ai import ENABLED_PROVIDERS, PROVIDERS
+        if prov not in ENABLED_PROVIDERS:
+            prov = "builtin"
+        key_name = (PROVIDERS.get(prov) or {}).get("key") or None
         any_tier = any((t or {}).get("on") and provider_ready(s, (t or {}).get("p")) for t in s.get("ai_tiers") or []
-                       if (t or {}).get("p") in PROVIDERS)
+                       if (t or {}).get("p") in ENABLED_PROVIDERS)
         h = e.ai_health
         if not s.get("ai_enabled"):
             add("ai", "AI trả lời bình luận", "off", "Đang tắt — chỉ trả lời nhanh theo từ khóa.", goto="ai#cardAI",

@@ -59,10 +59,51 @@ function log(message, level = "info", time = now()) {
 }
 
 // ---------- navigation ----------
+// thanh bên gọn: mỗi mục chính gom vài trang, các trang con thành tab ở đầu trang
+const NAV_GROUP = { script: ["script", "program"], voice: ["voice", "avatar"], live: ["live", "sources"],
+  history: ["history", "customers"], settings: ["settings", "ai", "policy", "license"] };
+const NAV_PARENT = {};
+Object.entries(NAV_GROUP).forEach(([k, v]) => v.forEach((p) => (NAV_PARENT[p] = k)));
 function goPage(name) {
-  $$(".nav-item").forEach((x) => x.classList.toggle("active", x.dataset.page === name));
+  const parent = NAV_PARENT[name] || name;
+  $$(".nav-item").forEach((x) => x.classList.toggle("active", x.dataset.page === parent));
   $$(".page").forEach((p) => p.classList.toggle("active", p.id === "page-" + name));
+  $$(".subnav-btn").forEach((b) => b.classList.toggle("on", b.dataset.subGo === name));
   tpPlace();
+}
+(function buildSubnav() {
+  const navBtn = (p) => $(`.nav-item[data-page="${p}"]`);
+  Object.values(NAV_GROUP).forEach((pages) => {
+    const html = pages.map((p) => {
+      const b = navBtn(p);
+      const label = (b && (b.dataset.sub || b.querySelector(".nav-txt").textContent)) || p;
+      const ico = (b && b.querySelector(".ico").textContent) || "";
+      return `<button class="subnav-btn" type="button" data-sub-go="${p}">${ico} ${esc(label)}<span class="nav-dot" data-dot-mirror="${p}"></span></button>`;
+    }).join("");
+    pages.forEach((p) => {
+      const pg = $("#page-" + p);
+      if (!pg) return;
+      const bar = document.createElement("div");
+      bar.className = "subnav";
+      bar.innerHTML = html;
+      pg.insertBefore(bar, pg.firstChild);
+    });
+  });
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-sub-go]");
+    if (b) { const n = navBtn(b.dataset.subGo); if (n) n.click(); }
+  });
+})();
+function navDotsMerge() {  // chấm của trang con hiện ở tab con, mục chính lấy chấm xấu nhất trong nhóm
+  const rank = { bad: 4, warn: 3, run: 2, ok: 1 };
+  const stOf = (p) => { const d = $(`.nav-item[data-page="${p}"] .nav-dot`); return d ? (d.className.split(" ")[1] || "") : ""; };
+  $$("[data-dot-mirror]").forEach((d) => { const v = stOf(d.dataset.dotMirror); d.className = "nav-dot" + (v ? " " + v : ""); });
+  Object.entries(NAV_GROUP).forEach(([k, pages]) => {
+    const dot = $(`.nav-item[data-page="${k}"] .nav-dot`);
+    if (!dot) return;
+    const worst = pages.map(stOf).filter(Boolean).sort((a, b) => (rank[b] || 0) - (rank[a] || 0))[0] || "";
+    dot.className = "nav-dot" + (worst ? " " + worst : "");
+  });
 }
 // ---------- dải trạng thái đầu trang (hiện ở mọi trang) ----------
 function tpPlace() {
@@ -2583,10 +2624,13 @@ async function tierInfoLoad() {
   tierRender(tierRead().length ? tierRead() : (settings.ai_tiers || []));
   keyRender();
 }
+const AI_ENABLED = ["builtin", "openai", "gemini"];
+$$(".key-card").forEach((c) => { if (!AI_ENABLED.includes(c.dataset.prov)) c.remove(); });
 function tierRender(list) {
+  list = (list || []).filter((t) => AI_ENABLED.includes(t.p));
   list = list.map((t) => ({ ...t }));
   const seen = new Set(list.map((t) => t.p));
-  Object.keys(TIER_LABEL).forEach((p) => { if (!seen.has(p)) list.push({ p, on: p in AI_PRESETS }); });
+  Object.keys(TIER_LABEL).forEach((p) => { if (!seen.has(p) && AI_ENABLED.includes(p)) list.push({ p, on: true }); });
   if (!settings.ai_fallback && settings.ai_provider && !tierRender._mig) {  // bản cũ chỉ dùng 1 nhà cung cấp: đưa nó lên đầu
     tierRender._mig = true;
     const i = list.findIndex((t) => t.p === settings.ai_provider);
@@ -3431,7 +3475,7 @@ function navDots(r) {
   });
 }
 const _renderReady = renderReady;
-renderReady = function (r) { _renderReady(r); navDots(r); };
+renderReady = function (r) { _renderReady(r); navDots(r); navDotsMerge(); };
 
 // ---------- nhãn có số (vd "Tốc độ (0%)") không bị gãy thành nhiều dòng ----------
 (function joinLabelText() {
