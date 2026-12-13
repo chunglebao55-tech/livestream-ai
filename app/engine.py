@@ -111,6 +111,9 @@ class Engine:
         self.reload_customers()
         self._greeted: set[str] = set()
         self._last_activity = time.monotonic()
+        self._last_comment = time.monotonic()  # chỉ bình luận thật của khách (không tính lúc bot nói)
+        self.engage_log: deque = deque(maxlen=40)  # các lần mồi / shop đăng: {at, t, text, how, replies, ok}
+        self._eng = {"live_since": 0.0, "last": 0.0, "i": -1, "sp": {}}
         self._started = threading.Event()
         # Live tự động + ghim sản phẩm
         self.auto_on = False
@@ -726,6 +729,7 @@ class Engine:
             "returning": ses["returning"],
             "flashes": list(ses.get("flashes") or []),
             "giveaways": list(ses.get("giveaways") or []),
+            "engage": list(ses.get("engage") or []),
             "questions": history.questions_since(ses["started"])[-60:],
         }
 
@@ -836,6 +840,11 @@ class Engine:
         self.recent.append(f"{name}: {text}")
         self._last_activity = time.monotonic()
         self.session["commenters"][name] = self.session["commenters"].get(name, 0) + 1
+        self._last_comment = time.monotonic()
+        last = self.engage_log[-1] if self.engage_log else None
+        if last and last["how"] != "shop" and time.time() - last["at"] <= 60 and name not in last["who"]:
+            last["who"].append(name)  # khách bình luận trong 1 phút sau câu mồi: tính là mồi có tác dụng
+            last["replies"] = len(last["who"])
         if regular and name not in self._greeted:
             self._greeted.add(name)
             self.session["returning"].append(name)
@@ -1527,6 +1536,145 @@ class Engine:
             if say and g["announce"] and why == "cancelled":
                 self._flash_say(f"Minigame {g['prize']} tạm dừng nha cả nhà, shop sẽ tổ chức lại sau!")
 
+    # ---------- mồi tương tác ----------
+    def is_live(self) -> bool:
+        return self.auto_on or any(v == "connected" for v in self.source_state.values())
+
+    def _engage_line(self, s: dict) -> str:
+        import random
+        lines = [ln.strip() for ln in s.get("engage_lines") or [] if ln.strip()]
+        p = self._pinned()
+        if not p:  # chưa có sản phẩm ghim: bỏ các câu cần tên sản phẩm
+            lines = [ln for ln in lines if "{product}" not in ln and "{name}" not in ln and "{price}" not in ln] or lines
+        if not lines:
+            return ""
+        e = self._eng
+        if len(lines) > 1:  # không lặp lại câu vừa nói
+            choices = [i for i in range(len(lines)) if i != e["i"]]
+            e["i"] = random.choice(choices)
+        else:
+            e["i"] = 0
+        return " ".join(self._fill(lines[e["i"]], p).split())
+
+    def _engage_tick(self) -> None:
+        s = self.settings.all()
+        live = self.is_live()
+        e = self._eng
+        now = time.monotonic()
+        if not live:
+            e["live_since"] = 0.0
+            return
+        if not e["live_since"]:
+            e["live_since"] = now
+            e["sp"] = {}
+        # bình luận của shop theo lịch
+        if s.get("shop_posts_on") and self.web.browser_open:
+            for i, p in enumerate(s.get("shop_posts") or []):
+                text = " ".join((p.get("text") or "").split())
+                every = max(1.0, float(p.get("every") or 10))
+                if not (p.get("on") and text):
+                    continue
+                key = f"{i}:{text}"
+                if now - e["sp"].get(key, e["live_since"]) >= every * 60:
+                    if self._shop_post(text, "shop"):
+                        e["sp"][key] = now
+                    break  # mỗi giây tối đa một bình luận
+        # live vắng: hỏi khách một câu
+        if not s.get("engage_on"):
+            return
+        quiet = max(20.0, float(s.get("engage_quiet_sec") or 90))
+        gap = max(0.5, float(s.get("engage_gap_min") or 3)) * 60
+        since = max(self._last_comment, e["live_since"], e["last"])
+        if now - since < quiet or now - e["last"] < gap:
+            return
+        if self.queue is None or self.queue.qsize() > 0 or self.gift:
+            return
+        self.engage_now(_from_loop=True)
+
+    def engage_now(self, _from_loop: bool = False) -> dict:
+        """Mồi ngay một câu (UI bấm tay hoặc vòng tự động khi live vắng)."""
+        s = self.settings.all()
+        text = self._engage_line(s)
+        if not text:
+            return {"ok": False, "error": "Chưa có câu mồi nào. Thêm câu ở mục Mồi tương tác."}
+        self._eng["last"] = time.monotonic()
+        how = "voice+post" if s.get("engage_post") and self.web.browser_open else "voice"
+        self.engage_log.append({"at": time.time(), "t": time.strftime("%H:%M:%S"), "text": text, "how": how,
+                                "replies": 0, "who": [], "ok": True})
+        self.session.setdefault("engage", []).append({"t": time.strftime("%H:%M"), "text": text})
+        job = Job("promo", reply=text)
+        if _from_loop:
+            asyncio.ensure_future(self._enqueue(job, force=True), loop=self.loop)
+        else:
+            self.loop.call_soon_threadsafe(lambda: asyncio.ensure_future(self._enqueue(job, force=True)))
+        if how == "voice+post":
+            self._shop_post(text, "engage", log_entry=False)
+        self.log(f"📣 Mồi tương tác: {text}")
+        self.emit("engage", self.engage_state())
+        return {"ok": True, "text": text}
+
+    def _shop_post(self, text: str, how: str, log_entry: bool = True, manual: bool = False) -> bool:
+        """Nick shop gõ một bình luận vào khung chat trang live. False = chưa tới lượt (giãn cách chống spam)."""
+        s = self.settings.all()
+        now = time.monotonic()
+        gap = 3.0 if manual else float(s.get("post_reply_gap_sec") or 10)
+        if now - getattr(self, "_last_post", -1e9) < gap:
+            return False
+        self._last_post = now
+        entry = {"at": time.time(), "t": time.strftime("%H:%M:%S"), "text": text, "how": "shop",
+                 "replies": 0, "who": [], "ok": None}
+        if log_entry:
+            self.engage_log.append(entry)
+
+        async def run():
+            try:
+                res = await self.web.post_text(text)
+            except Exception as exc:  # noqa: BLE001
+                res = {"ok": False, "error": str(exc)}
+            entry["ok"] = bool(res.get("ok"))
+            if res.get("ok"):
+                self.stats["posted"] = self.stats.get("posted", 0) + 1
+            else:
+                entry["error"] = res.get("error") or "lỗi"
+                self.log(f"Bình luận của shop: {entry['error']}", "warn")
+                if res.get("captcha"):
+                    self._captcha_alert(res.get("host") or "trang live", res.get("tab", ""))
+            self.emit("engage", self.engage_state())
+        if self._in_loop():
+            asyncio.ensure_future(run(), loop=self.loop)
+        else:  # gọi từ luồng giao diện
+            asyncio.run_coroutine_threadsafe(run(), self.loop)
+        return True
+
+    def _in_loop(self) -> bool:
+        try:
+            return asyncio.get_running_loop() is self.loop
+        except RuntimeError:
+            return False
+
+    def shop_post_now(self, text: str) -> dict:
+        text = " ".join((text or "").split())[:300]
+        if not text:
+            return {"ok": False, "error": "Nhập nội dung bình luận."}
+        if not self.web.browser_open:
+            return {"ok": False, "error": "Trình duyệt của app chưa mở. Mở trang live bằng nick shop ở Điều khiển live."}
+        if not (self.settings.get("reply_selectors") or {}):
+            return {"ok": False, "error": "Chưa dạy ô bình luận. Vào Hỏi đáp › Gõ trả lời lên trang live để dạy."}
+        if not self._shop_post(text, "shop", manual=True):
+            return {"ok": False, "error": "Vừa gõ xong, đợi vài giây rồi gửi tiếp (tránh bị sàn coi là spam)."}
+        return {"ok": True}
+
+    def engage_state(self) -> dict:
+        s = self.settings.all()
+        return {"live": self.is_live(), "browser": bool(self.web.browser_open),
+                "box": bool(s.get("reply_selectors")),
+                "quiet": int(time.monotonic() - self._last_comment),
+                "log": [{k: v for k, v in x.items() if k != "who"} for x in reversed(self.engage_log)]}
+
+    def engage_ai_lines(self) -> list[str]:
+        """Blocking (UI): AI viết thêm câu mồi cho sản phẩm đang ghim."""
+        return self.call(self.ai.engage_lines(self.settings.all(), self._pinned() or {})).result(timeout=120)
+
     def _take_stock(self, name: str, qty: int, who: str = "") -> None:
         """Trừ kho sản phẩm vừa được chốt; hết hàng thì báo và (nếu đang tự chuyển ghim) chuyển sang món còn hàng."""
         products = self.settings.get("products") or []
@@ -1655,6 +1803,10 @@ class Engine:
                 self.log(f"Lỗi kịch bản tự làm mới: {exc}", "error")
             self._flash_tick()
             self._gift_tick()
+            try:
+                self._engage_tick()
+            except Exception as exc:  # noqa: BLE001 - mồi tương tác không được làm dừng vòng live
+                self.log(f"Mồi tương tác: {exc}", "warn")
             if not self.auto_on:
                 continue
             s = self.settings.all()

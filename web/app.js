@@ -280,6 +280,7 @@ window.onBackend = ({ type, data }) => {
     case "pipe": renderPipe(data); break;
     case "pinned": setPinned(data); break;
     case "giveaway": onGiveaway(data); break;
+    case "engage": egRender(data); break;
     case "stock": onStock(data); break;
     case "alert": onAlert(data); break;
     case "update_progress": onUpdateProgress(data); break;
@@ -584,6 +585,8 @@ function fillForm() {
   $("#bounceVal").textContent = settings.avatar_bounce;
   $("#username").value = settings.tiktok_username || "";
   $("#generalLines").value = (settings.general_lines || []).join("\n");
+  $("#engageLines").value = (settings.engage_lines || []).join("\n");
+  spRender(settings.shop_posts || []);
   psSets = JSON.parse(JSON.stringify(settings.product_sets || []));
   psIdx = settings.product_set_idx || 0;
   psRender();
@@ -627,6 +630,8 @@ function readForm() {
   out.ai_provider = firstOn ? firstOn.p : "builtin";
   out.qa_general = qaGenRead();
   out.general_lines = $("#generalLines").value.split("\n").map((s) => s.trim()).filter(Boolean);
+  out.engage_lines = $("#engageLines").value.split("\n").map((s) => s.trim()).filter(Boolean);
+  out.shop_posts = spRead();
   out.rules = [...$$("#ruleList .row")].map((r) => ({
     keywords: r.querySelector(".r-keys").value.trim(),
     answer: r.querySelector(".r-ans").value.trim(),
@@ -1064,6 +1069,7 @@ function reportHtml(r, review) {
       <div class="rp-sec"><h3>🔥 Sản phẩm được chốt nhiều</h3>${list(r.orders_by_product, ([n, c]) => `<li>${esc(n)}: <b>${c}</b> sản phẩm</li>`, "Chưa có dữ liệu (khách chưa gõ mã, và chưa bật Live tự động để biết món đang ghim).")}</div>
       <div class="rp-sec"><h3>💬 Khách tương tác nhiều nhất</h3>${list(r.top_commenters, ([n, c]) => `<li>${esc(n)}: ${c} bình luận</li>`, "Chưa có.")}</div>
       <div class="rp-sec"><h3>🎁 Khách tặng quà</h3>${list(r.top_gifters, ([n, d]) => `<li>${esc(n)}: ${d} kim cương</li>`, "Chưa có.")}</div>
+      ${(r.engage || []).length ? `<div class="rp-sec"><h3>📣 Mồi tương tác (${r.engage.length} lần)</h3><p class="hint">${r.engage.slice(-8).map((x) => `${esc(x.t)} · ${esc(x.text)}`).join("<br>")}</p></div>` : ""}
       ${(r.giveaways || []).length ? `<div class="rp-sec"><h3>🎁 Minigame quay số (${r.giveaways.length})</h3><ol>${r.giveaways.map((g) => `<li>${esc(g.start)} · <b>${esc(g.prize)}</b>${g.keyword ? ` · từ khóa "${esc(g.keyword)}"` : ""} · ${g.count} người tham gia · ${g.why === "drawn" ? (g.winners.length ? `trúng: <b>${g.winners.map(esc).join(", ")}</b>` : "không có ai") : "đã hủy"}</li>`).join("")}</ol></div>` : ""}
       ${(r.flashes || []).length ? `<div class="rp-sec"><h3>⚡ Flash sale (${r.flashes.length})</h3><ol>${r.flashes.map((f) => `<li>${esc(f.start)} · <b>${esc(f.name)}</b> giá ${esc(f.price)}${f.old ? ` (gốc ${esc(f.old)})` : ""} · ${f.minutes} phút · chốt <b>${f.orders}</b></li>`).join("")}</ol></div>` : ""}
       <div class="rp-sec"><h3>⭐ Khách quen quay lại (${r.returning.length})</h3><p>${r.returning.map(esc).join(", ") || '<span class="hint">Chưa có.</span>'}</p></div>
@@ -1171,6 +1177,85 @@ $("#hsTable").addEventListener("click", async (e) => {
   }
 });
 $$('[data-page="history"]').forEach((b) => b.addEventListener("click", hsLoad));
+
+// ---------- mồi tương tác ----------
+function spRow(p) {
+  return `<div class="sp-row"><input type="checkbox" class="sp-on"${p.on ? " checked" : ""} title="Bật câu này">
+    <input class="sp-text" value="${esc(p.text || "")}" maxlength="300" placeholder="Nội dung bình luận của shop">
+    <label class="sp-every">mỗi <input type="number" class="sp-min" min="1" max="120" value="${Number(p.every) || 10}"> phút</label>
+    <button class="btn sm" type="button" data-sp-send title="Gửi câu này ngay">Gửi</button>
+    <button class="btn sm ghost" type="button" data-sp-del title="Xóa">✕</button></div>`;
+}
+function spRender(list) { $("#spList").innerHTML = list.map(spRow).join("") || '<p class="hint">Chưa có câu nào.</p>'; }
+function spRead() {
+  return [...$$("#spList .sp-row")].map((r) => ({ text: r.querySelector(".sp-text").value.trim(), every: Number(r.querySelector(".sp-min").value) || 10,
+    on: r.querySelector(".sp-on").checked })).filter((p) => p.text);
+}
+$("#spAdd").addEventListener("click", () => {
+  if (!$("#spList .sp-row")) $("#spList").innerHTML = "";
+  $("#spList").insertAdjacentHTML("beforeend", spRow({ text: "", every: 10, on: true }));
+  $("#spList .sp-row:last-child .sp-text").focus();
+});
+async function spSend(text) {
+  const r = await api.shop_post_now(text);
+  if (!r.ok) { toast(r.error); return false; }
+  toast("Đang gõ vào khung chat…");
+  setTimeout(egLoad, 2500);
+  return true;
+}
+$("#spList").addEventListener("click", (e) => {
+  const row = e.target.closest(".sp-row");
+  if (!row) return;
+  if (e.target.closest("[data-sp-del]")) { row.remove(); if (!$("#spList .sp-row")) spRender([]); }
+  else if (e.target.closest("[data-sp-send]")) spSend(row.querySelector(".sp-text").value);
+});
+$("#spQuick").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (await spSend($("#spQuickText").value)) $("#spQuickText").value = "";
+});
+const EG_HOW = { voice: "🎙 Người dẫn hỏi", "voice+post": "🎙 Hỏi + 💬 gõ chat", shop: "💬 Shop đăng" };
+function egRender(st) {
+  if (!st) return;
+  const pill = (ok, t) => `<span class="eg-pill ${ok ? "ok" : ""}">${ok ? "●" : "○"} ${t}</span>`;
+  const q = st.quiet;
+  $("#egStatus").innerHTML = pill(st.live, st.live ? "Đang live" : "Chưa live (bật Live tự động hoặc kết nối sàn)")
+    + pill(st.browser, st.browser ? "Trình duyệt app đang mở" : "Trình duyệt app chưa mở")
+    + pill(st.box, st.box ? "Đã dạy ô bình luận" : "Chưa dạy ô bình luận")
+    + `<span class="eg-pill">💬 Bình luận gần nhất: ${q < 60 ? q + " giây" : Math.floor(q / 60) + " phút"} trước</span>`;
+  $("#spState").textContent = st.browser && st.box ? "sẵn sàng gõ" : "chưa gõ được";
+  const log = st.log || [];
+  $("#egEmpty").classList.toggle("hidden", log.length > 0);
+  $("#egLog").innerHTML = !log.length ? "" : `<thead><tr><th>Giờ</th><th>Kiểu</th><th>Nội dung</th><th class="n">Khách bình luận sau đó</th><th></th></tr></thead><tbody>`
+    + log.map((x) => {
+      const mine = x.how === "shop";
+      const status = x.ok === null ? '<span class="hint">đang gõ…</span>' : x.ok === false ? `<span class="eg-err" title="${esc(x.error || "")}">✕ không gõ được</span>` : "";
+      return `<tr><td>${esc(x.t)}</td><td>${EG_HOW[x.how] || x.how}</td><td>${esc(x.text)}</td>
+        <td class="n">${mine ? '<span class="hint">—</span>' : `<b class="${x.replies ? "eg-good" : ""}">${x.replies}</b>`}</td><td>${status}</td></tr>`;
+    }).join("") + "</tbody>";
+}
+async function egLoad() { if (api) egRender(await api.engage_state()); }
+setInterval(() => { if ($("#page-engage").classList.contains("active")) egLoad(); }, 3000);
+$$('[data-page="engage"]').forEach((b) => b.addEventListener("click", egLoad));
+$("#egNow").addEventListener("click", async () => {
+  await save();  // dùng đúng câu đang sửa
+  const r = await api.engage_now();
+  if (!r.ok) { toast(r.error); return; }
+  toast("📣 " + r.text);
+  egLoad();
+});
+$("#egAi").addEventListener("click", async () => {
+  const b = $("#egAi");
+  b.disabled = true; $("#egAiNote").textContent = "AI đang viết…";
+  try {
+    const r = await api.engage_ai_lines();
+    if (!r.ok) { $("#egAiNote").textContent = r.error; return; }
+    const cur = $("#engageLines").value.split("\n").map((s) => s.trim()).filter(Boolean);
+    const add = r.lines.filter((l) => !cur.includes(l));
+    $("#engageLines").value = [...cur, ...add].join("\n");
+    $("#engageLines").dispatchEvent(new Event("input", { bubbles: true }));
+    $("#egAiNote").textContent = `Đã thêm ${add.length} câu. Đọc lại, sửa cho hợp shop rồi bấm Lưu.`;
+  } finally { b.disabled = false; }
+});
 
 // ---------- khách hàng ----------
 let cuItems = [], cuFilter = "";

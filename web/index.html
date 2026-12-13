@@ -27,6 +27,7 @@
         <button class="nav-item active" data-page="live"><span class="ico">📊</span><span class="nav-txt">Tổng quan live</span><span class="nav-dot" data-dot="live"></span></button>
         <button class="nav-item" data-page="sources"><span class="ico">🕹️</span><span class="nav-txt">Điều khiển live</span><span class="nav-dot" data-dot="source"></span></button>
         <button class="nav-item" data-page="rules"><span class="ico">💬</span><span class="nav-txt">Hỏi đáp</span></button>
+        <button class="nav-item" data-page="engage"><span class="ico">📣</span><span class="nav-txt">Mồi tương tác</span></button>
         <button class="nav-item" data-page="history"><span class="ico">📚</span><span class="nav-txt">Lịch sử live</span></button>
         <button class="nav-item" data-page="customers"><span class="ico">👥</span><span class="nav-txt">Khách hàng</span></button>
       </div>
@@ -518,6 +519,43 @@
           <select id="hsPlat"><option value="">Mọi sàn</option><option value="tiktok">TikTok</option><option value="shopee">Shopee</option><option value="facebook">Facebook</option></select></div>
         <div class="hs-table-wrap"><table class="hs-table" id="hsTable"></table></div>
         <p class="hint" id="hsEmpty">Chưa có buổi live nào. Khi có bình luận đến, app sẽ tự lưu buổi live vào đây (mỗi phút một lần, và khi tắt app).</p>
+      </div>
+    </section>
+
+    <section class="page" id="page-engage">
+      <header class="page-head">
+        <div class="head-title"><h1>Mồi tương tác</h1><p class="head-sub">Kéo người xem bình luận: người dẫn hỏi khách khi live vắng, nick shop tự nhắc cách mua trong khung chat</p></div>
+        <button class="btn primary save-btn">Lưu</button>
+      </header>
+      <div class="eg-status" id="egStatus"></div>
+      <div class="eg-grid">
+        <div class="card">
+          <div class="vc-head"><h2>🎙 Hỏi khách khi live vắng</h2><button class="btn sm" id="egNow" type="button">📣 Mồi ngay</button></div>
+          <label class="switch-row"><input type="checkbox" data-key="engage_on"> Bật: không có bình luận một lúc thì người dẫn hỏi khách một câu dễ trả lời</label>
+          <div class="form-grid">
+            <label>Vắng bao lâu thì hỏi (giây)<input type="number" data-key="engage_quiet_sec" min="20" max="900" step="10"></label>
+            <label>Cách nhau ít nhất (phút)<input type="number" data-key="engage_gap_min" min="0.5" max="60" step="0.5"></label>
+          </div>
+          <label class="switch-row"><input type="checkbox" data-key="engage_post"> Gõ luôn câu hỏi vào khung chat bằng nick shop</label>
+          <label class="eg-lines-label">Câu hỏi mồi <span class="hint">(mỗi dòng một câu, bot đọc ngẫu nhiên, không lặp câu vừa đọc · {product} = sản phẩm đang ghim)</span>
+            <textarea id="engageLines" rows="8"></textarea></label>
+          <div class="eg-acts"><button class="btn sm" id="egAi" type="button">✨ AI viết thêm câu cho sản phẩm đang ghim</button><span class="hint" id="egAiNote"></span></div>
+        </div>
+        <div class="card">
+          <div class="vc-head"><h2>💬 Bình luận của shop</h2><span class="ready-sum" id="spState"></span></div>
+          <p class="hint">Nick shop đang đăng nhập trong trình duyệt của app tự gõ các câu dưới đây vào khung chat theo lịch, hiện đúng tên shop.
+            Cần mở trang live bằng nick shop (Điều khiển live) và dạy ô bình luận một lần (Hỏi đáp › Gõ trả lời lên trang live).</p>
+          <label class="switch-row"><input type="checkbox" data-key="shop_posts_on"> Bật: tự đăng theo lịch khi đang live</label>
+          <div id="spList" class="sp-list"></div>
+          <button class="btn sm ghost" id="spAdd" type="button">+ Thêm câu</button>
+          <form class="sp-quick" id="spQuick"><input id="spQuickText" placeholder="Gõ nhanh một bình luận của shop rồi Enter…" maxlength="300">
+            <button class="btn sm primary" type="submit">Gửi ngay</button></form>
+        </div>
+      </div>
+      <div class="card">
+        <div class="vc-head"><h2>📈 Mồi có tác dụng không?</h2><span class="ready-sum">số khách bình luận trong 1 phút sau mỗi câu mồi</span></div>
+        <div class="hs-table-wrap"><table class="hs-table" id="egLog"></table></div>
+        <p class="hint" id="egEmpty">Chưa có lần mồi nào trong phiên này.</p>
       </div>
     </section>
 

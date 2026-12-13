@@ -677,6 +677,23 @@ class Api:
     def giveaway_state(self):
         return self._engine.giveaway_state()
 
+    # ---------- mồi tương tác ----------
+    def engage_state(self):
+        return self._engine.engage_state()
+
+    def engage_now(self):
+        return self._engine.engage_now()
+
+    def shop_post_now(self, text: str):
+        return self._engine.shop_post_now(str(text or ""))
+
+    def engage_ai_lines(self):
+        try:
+            lines = self._engine.engage_ai_lines()
+            return {"ok": bool(lines), "lines": lines, "error": "" if lines else "AI không trả về câu nào."}
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": describe_error(exc)}
+
     # ---------- lịch sử buổi live ----------
     def sessions_list(self):
         from app import sessions

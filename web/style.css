@@ -998,3 +998,22 @@ input[type=checkbox].sw:checked::after { left: 18px; background: #fff; }
 .gift-bar .fb-count.urgent { color: var(--err); animation: pulse 1s infinite; }
 .gift-bar.done { border-color: #fbbf2488; background: linear-gradient(90deg, #fbbf2422, transparent); }
 .gift-bar .gb-win { color: #fbbf24; }
+
+/* ---------- mồi tương tác ---------- */
+.eg-status { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.eg-pill { font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+.eg-pill.ok { color: var(--ok); border-color: #2ecc7166; }
+.eg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+.eg-grid .card { display: flex; flex-direction: column; gap: 10px; }
+.eg-lines-label { display: flex; flex-direction: column; gap: 6px; }
+.eg-lines-label textarea { width: 100%; resize: vertical; }
+.eg-acts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sp-list { display: flex; flex-direction: column; gap: 6px; }
+.sp-row { display: flex; align-items: center; gap: 6px; }
+.sp-row .sp-text { flex: 1; min-width: 0; }
+.sp-row .sp-every { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.sp-row .sp-min { width: 58px; }
+.sp-quick { display: flex; gap: 6px; margin-top: 4px; }
+.sp-quick input { flex: 1; }
+.eg-good { color: var(--ok); }
+.eg-err { color: var(--err); font-size: 12px; }

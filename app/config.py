@@ -194,7 +194,27 @@ DEFAULT_SETTINGS: dict = {
     "products": [],  # [{name, price, desc, script, pin_minutes}] — sản phẩm của bộ đang dùng
     "product_sets": [],  # [{name, products}] nhiều bộ sản phẩm (mỗi nick/sàn một bộ)
     "product_set_idx": 0,
-    "stock_low": 3,  # còn ít hơn hoặc bằng số này thì báo "chỉ còn N"
+    "stock_low": 3,
+    # Mồi tương tác: live vắng bình luận thì người dẫn hỏi khách một câu dễ trả lời
+    "engage_on": False,
+    "engage_quiet_sec": 90,  # bao lâu không có bình luận thì mồi
+    "engage_gap_min": 3,  # tối thiểu giữa 2 lần mồi (phút)
+    "engage_post": False,  # gõ luôn câu mồi vào khung chat bằng nick shop
+    "engage_lines": [
+        "Cả nhà đang xem live thả giúp shop một chữ \"có\" để shop biết mọi người nghe rõ không nha!",
+        "Bạn nào thích {product} bình luận số 1, chưa ưng chỗ nào thì bình luận số 2 để shop tư vấn thêm nha!",
+        "Cả nhà đang ở tỉnh nào, bình luận cho shop biết với nha!",
+        "Bạn nào muốn xem cận cảnh {product} thì bình luận chữ \"xem\", shop cho xem liền!",
+        "Cả nhà bình luận chiều cao cân nặng, shop tư vấn size chuẩn cho từng bạn nè!",
+        "Cả nhà muốn shop lên mẫu nào tiếp theo, bình luận cho shop biết nha!",
+    ],
+    # Bình luận của shop: nick shop đăng nhập trong trình duyệt app tự gõ theo lịch (hiện đúng tên shop)
+    "shop_posts_on": False,
+    "shop_posts": [
+        {"text": "🛒 Bấm giỏ hàng để xem giá và chọn mẫu nha cả nhà!", "every": 8, "on": True},
+        {"text": "📌 Chốt đơn: bình luận tên sản phẩm + size, shop ghi đơn liền nha!", "every": 10, "on": True},
+        {"text": "❤️ Theo dõi shop để không lỡ buổi live sau nha!", "every": 15, "on": False},
+    ],  # còn ít hơn hoặc bằng số này thì báo "chỉ còn N"
     # Hỏi–đáp chung (mọi sản phẩm). Q&A riêng nằm trong từng sản phẩm: products[i].qa = [{q, a}]
     "qa_general": [],
     "qa_direct_min": 0.6,  # độ giống tối thiểu để đọc thẳng câu trả lời có sẵn (không gọi AI)

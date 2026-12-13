@@ -737,6 +737,20 @@ class AIResponder:
                 "qa": [{"q": x["q"].strip(), "a": clean_text(s, x["a"].strip()) or ""}
                        for x in data.get("qa") or [] if x.get("q") and x.get("a")]}
 
+    async def engage_lines(self, s: dict, product: dict) -> list[str]:
+        """8 câu hỏi mồi bình luận (dễ trả lời, trung thực) cho người dẫn đọc khi live vắng."""
+        from .policy import clean_text
+        info = (f"Sản phẩm đang ghim: {product.get('name', '')} | giá {product.get('price', '')} | {product.get('desc', '')}"
+                if product.get("name") else "Chưa ghim sản phẩm nào.")
+        schema = {"type": "object", "properties": {"lines": {"type": "array", "items": {"type": "string"}}},
+                  "required": ["lines"], "additionalProperties": False}
+        prompt = ("Viết 8 câu ngắn (≤ 30 chữ) để người dẫn livestream bán hàng đọc to khi phiên live đang vắng bình luận, "
+                  "mời người xem bình luận bằng câu hỏi RẤT dễ trả lời (chọn 1 hay 2, màu nào, tỉnh nào, size nào, "
+                  "muốn xem mẫu nào). Không bịa giảm giá, quà tặng, số lượng có hạn; không giả vờ có khách đang mua. "
+                  "Có thể dùng {product} thay cho tên sản phẩm đang ghim.\n\n" + info)
+        data = await self._ask_json({**s, "max_reply_chars": 2000}, prompt, schema) or {}
+        return [x for x in (clean_text(s, " ".join(str(v).split())) for v in data.get("lines") or []) if x][:12]
+
     async def generate_script(self, s: dict, product: dict) -> list[str]:
         info = f"Tên: {product.get('name', '')}\nGiá: {product.get('price', '')}\nMô tả: {product.get('desc', '')}"
         text = await self._ask(
